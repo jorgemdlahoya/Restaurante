@@ -256,6 +256,24 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Platillos
   (activos e inactivos no eliminados), agregar y guardar; `UniqueViolation` → `ConflictoCamposException`
   (`nombreCorto` o `nombre`); textos en `MensajesPlatillo`.
 
+## Variantes de platillo (feature 007)
+
+Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes`, aditiva):
+
+- `variantes`: `id`, `restaurante_id` (FK a `restaurantes`, `Restrict`), `platillo_id` (FK a `platillos`,
+  `Restrict`), `nombre` varchar(24), `nombre_normalizado`, `precio` `numeric(10,2)` con check `ck_variantes_precio`
+  (`precio >= 0 and precio <= 99999.99`), `sku` varchar(40) nulo, `sku_normalizado` nulo, `activa`, `creada_en`,
+  `eliminada_en` nulo (borrado lógico, filtrado por `FiltrosGlobales`).
+- Índices únicos parciales (`eliminada_en IS NULL`): `ix_variantes_platillo_nombre` (`platillo_id`,
+  `nombre_normalizado`) e `ix_variantes_restaurante_sku` (`restaurante_id`, `sku_normalizado`; además
+  `sku IS NOT NULL`); índice no único `ix_variantes_platillo_precio_nombre`.
+- Relleno en el `Up` de la migración (`migrationBuilder.Sql`): una variante `Regular` inactiva, a `0.00` y sin SKU
+  por cada platillo no eliminado existente (`gen_random_uuid()`, PostgreSQL 13+). `Down` borra la tabla.
+- `VarianteRepository` (puerto `IVarianteRepository` en Application): obtener, listar por platillo (`Precio`,
+  `Nombre`, `Id`), existencia de nombre (por platillo) y de SKU (por restaurante), contar por platillo, agregar y
+  guardar; `UniqueViolation` → `ConflictoCamposException` (`sku` para su índice, otro `nombre`); textos en
+  `MensajesVariante`.
+
 ## Frontend (`apps/web`)
 
 React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, limpieza en

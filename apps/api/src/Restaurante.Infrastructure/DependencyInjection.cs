@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<ICierreTemporalRepository, CierreTemporalRepository>();
         services.AddScoped<ICategoriaRepository, CategoriaRepository>();
         services.AddScoped<IPlatilloRepository, PlatilloRepository>();
+        services.AddScoped<IVarianteRepository, VarianteRepository>();
         services.AddScoped<AplicadorMigraciones>();
         services.AddScoped<InicializadorAdministrador>();
         services.AddSingleton<IReloj, Reloj>();
