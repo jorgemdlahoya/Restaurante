@@ -8,6 +8,7 @@ bin/
 obj/
 apps/web/test-results/
 apps/web/playwright-report/
+apps/web/*.tsbuildinfo
 # Restos de ejecutar herramientas de pruebas desde la raíz del repositorio.
 /node_modules/
 /test-results/
