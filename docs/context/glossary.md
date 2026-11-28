@@ -168,3 +168,8 @@
 - **Variante Regular**: variante automática `Variante.Regular(...)` de nombre `Regular`, sin SKU, con el precio base del platillo (RF-01).
 - **Variantes a la venta** (`VariantesALaVenta.De`, RF-14): variantes activas y no eliminadas del platillo, si categoría y platillo
   están activos y no eliminados; ordenadas por precio, nombre (ordinal) e id.
+- **VarianteDto / DatosVarianteDto / CrearVarianteCommand** (007/RF-02..RF-04, RF-06, RF-12): `VarianteDto(Id, PlatilloId, Nombre,
+  Precio, Sku, Activa)`; `DatosVarianteDto(Nombre?, Precio?, Sku?)` + `ValidadorDatosVariante` (claves planas `nombre`, `precio` vía
+  `PrecioVariante.Errores`, `sku`); `ComprobadorUnicidadVariante` lanza un solo 409 con `nombre` (por platillo) y/o `sku` (por
+  restaurante). `POST /api/r/{slug}/platillos/{platilloId}/variantes` (`{ nombre, precio, sku }`, sólo `administrador_general`;
+  precio sólo numérico JSON) → 201 + `Location: /api/r/{slug}/variantes/{id}`; 404 `Platillo no encontrado`.

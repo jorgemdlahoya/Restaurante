@@ -514,3 +514,14 @@ el precio base del platillo (007/RF-01).
 
 `VariantesALaVenta.De(categoria, platillo, variantes)` (007/RF-14): las variantes activas y no eliminadas del platillo, sólo
 si la categoría y el platillo están activos y no eliminados; ordenadas por `Precio`, `Nombre` (ordinal) e `Id`.
+
+## VarianteDto / CrearVarianteCommand
+
+`VarianteDto(Id, PlatilloId, Nombre, Precio, Sku, Activa)` (Application; `Desde(Variante)`). `DatosVarianteDto(Nombre?,
+Precio?, Sku?)` son los datos tal como llegan (todo anulable; `ADominio()` produce `DatosVariante`) y
+`ValidadorDatosVariante` valida su formato con claves planas `nombre`, `precio` (vía `PrecioVariante.Errores`) y `sku`
+(`Variante.PatronSku`). `ComprobadorUnicidadVariante.ComprobarAsync(platilloId, nombre, sku, excluirId)` lanza una sola
+`ConflictoCamposException` con `nombre` (único por platillo) y/o `sku` (único por restaurante). `POST
+/api/r/{slug}/platillos/{platilloId}/variantes` (`CrearVarianteCommand(PlatilloId, Datos)`, cuerpo `{ nombre, precio, sku }`;
+sólo `administrador_general`; el precio debe ser número JSON, un texto da 400 en `precio`) responde 201 con `Location:
+/api/r/{slug}/variantes/{id}` y el `VarianteDto`; 404 `Platillo no encontrado` (007/RF-02, RF-03, RF-04, RF-06, RF-12).

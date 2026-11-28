@@ -1,0 +1,41 @@
+@baseUrl = http://localhost:5000
+@slug = la-esquina
+# Autocontenido: la petición "login" de abajo produce @token. Ejecútala primero, con las
+# credenciales del administrador general. Sustituir los marcadores sólo en local; no commitear datos reales.
+# @platilloId: id de un platillo del restaurante (ver platillos.http, "Crear platillo" o "Listar los platillos").
+@platilloId = <ID_PLATILLO>
+
+### Iniciar sesión como administrador general en su restaurante. Produce el token de este archivo.
+# @name login
+POST {{baseUrl}}/api/r/{{slug}}/auth/login
+Content-Type: application/json
+
+{
+  "nombreUsuario": "<NOMBRE_USUARIO_ADMIN>",
+  "contrasena": "<CONTRASENA_ADMIN>"
+}
+
+### Token capturado para las peticiones siguientes
+@token = {{login.response.body.$.token}}
+
+### Crear variante de un platillo (007/RF-02, RF-03, RF-04, RF-06, RF-12). Sólo administrador general; otro rol o token de plataforma recibe 403.
+# Responde 201 con Location: /api/r/{slug}/variantes/{id} y { id, platilloId, nombre, precio, sku, activa }; nace activa.
+# nombre: 1-24 caracteres tras recortar espacios (obligatorio). precio: número JSON de 0.00 a 99,999.99 con hasta
+# 2 decimales (obligatorio; 1.005 da 400 "El precio debe tener como máximo 2 decimales", nunca se redondea; un texto
+# como "45" o "abc" da 400 en "precio" con "El cuerpo de la petición no es válido."). sku: opcional, letras, números,
+# guion y guion bajo (hasta 40); en blanco = sin SKU.
+# 400 por campo si un formato es inválido (errors.nombre, errors.precio, errors.sku).
+# 404 { "title": "No encontrado", "detail": "Platillo no encontrado" } si el platillo no existe, está eliminado o es
+# de otro restaurante.
+# 409 si el nombre ya existe en el platillo o el SKU ya existe en el restaurante (sin distinguir mayúsculas ni
+# espacios; entre variantes no eliminadas): { "title": "Conflicto", "errors": { "nombre": [...], "sku": [...] } }.
+# @name crearVariante
+POST {{baseUrl}}/api/r/{{slug}}/platillos/{{platilloId}}/variantes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "<NOMBRE_VARIANTE>",
+  "precio": 45.5,
+  "sku": "<SKU_OPCIONAL>"
+}

@@ -5,6 +5,7 @@ using Restaurante.Application.Comun.Behaviors;
 using Restaurante.Application.Features.Categorias;
 using Restaurante.Application.Features.Platillos;
 using Restaurante.Application.Features.Usuarios;
+using Restaurante.Application.Features.Variantes;
 
 namespace Restaurante.Application;
 
@@ -26,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<ResolutorActor>();
         services.AddScoped<ComprobadorUnicidadCategoria>();
         services.AddScoped<ComprobadorUnicidadPlatillo>();
+        services.AddScoped<ComprobadorUnicidadVariante>();
 
         return services;
     }
