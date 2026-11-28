@@ -273,6 +273,10 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   `Nombre`, `Id`), existencia de nombre (por platillo) y de SKU (por restaurante), contar por platillo, agregar y
   guardar; `UniqueViolation` → `ConflictoCamposException` (`sku` para su índice, otro `nombre`); textos en
   `MensajesVariante`.
+- Casos de uso en `Application/Features/Variantes/` (`ListarVariantes`, `EditarVariante`, `CambiarEstadoVariante`) y
+  rutas en `VariantesController` (`GET platillos/{platilloId}/variantes`, `PUT variantes/{id}`, `PUT variantes/{id}/estado`).
+  Editar y cambiar estado cargan la variante y comprueban que su platillo siga disponible (si no, 404 `Variante no
+  encontrada`); la edición comprueba unicidad excluyendo la propia variante.
 
 ## Frontend (`apps/web`)
 

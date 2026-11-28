@@ -525,3 +525,14 @@ Precio?, Sku?)` son los datos tal como llegan (todo anulable; `ADominio()` produ
 /api/r/{slug}/platillos/{platilloId}/variantes` (`CrearVarianteCommand(PlatilloId, Datos)`, cuerpo `{ nombre, precio, sku }`;
 sólo `administrador_general`; el precio debe ser número JSON, un texto da 400 en `precio`) responde 201 con `Location:
 /api/r/{slug}/variantes/{id}` y el `VarianteDto`; 404 `Platillo no encontrado` (007/RF-02, RF-03, RF-04, RF-06, RF-12).
+
+## ListarVariantesQuery / EditarVarianteCommand / CambiarEstadoVarianteCommand
+
+`ListarVariantesQuery(PlatilloId)` → `GET /api/r/{slug}/platillos/{platilloId}/variantes`: lista sin paginar de las
+variantes no eliminadas del platillo, activas e inactivas, ordenadas por `precio`, `nombre` e `id`; 404 `Platillo no
+encontrado` si el platillo no existe, está eliminado o es de otro restaurante (007/RF-05, RF-06). `EditarVarianteCommand(Id,
+Datos)` → `PUT /api/r/{slug}/variantes/{id}` con el cuerpo del alta (`EditarVariantePeticion`): orden 400, 404 `Variante no
+encontrada` (también si su platillo ya no está disponible), 409 comparando contra las demás variantes (excluye la propia, así
+que cambiar sólo mayúsculas no choca) (007/RF-07, RF-11). `CambiarEstadoVarianteCommand(Id, Activa?)` → `PUT
+/api/r/{slug}/variantes/{id}/estado` con `{ activa }`; sin `activa` da 400 `El estado es obligatorio` en `activa`; una
+inactiva sigue en la lista y conserva nombre y SKU reservados, y desactivar la única activa se permite (007/RF-08).

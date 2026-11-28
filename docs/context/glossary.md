@@ -173,3 +173,8 @@
   `PrecioVariante.Errores`, `sku`); `ComprobadorUnicidadVariante` lanza un solo 409 con `nombre` (por platillo) y/o `sku` (por
   restaurante). `POST /api/r/{slug}/platillos/{platilloId}/variantes` (`{ nombre, precio, sku }`, sólo `administrador_general`;
   precio sólo numérico JSON) → 201 + `Location: /api/r/{slug}/variantes/{id}`; 404 `Platillo no encontrado`.
+- **ListarVariantesQuery / EditarVarianteCommand / CambiarEstadoVarianteCommand** (007/RF-05..RF-08, RF-11): `GET
+  /api/r/{slug}/platillos/{platilloId}/variantes` (lista sin paginar, activas e inactivas, por `precio`, `nombre`, `id`; 404
+  `Platillo no encontrado`); `PUT /api/r/{slug}/variantes/{id}` (campos del alta; 400 → 404 `Variante no encontrada`, también si
+  su platillo no está disponible → 409 excluyendo su id); `PUT /api/r/{slug}/variantes/{id}/estado` con `{ activa }` (sin `activa`
+  → 400 `El estado es obligatorio`; desactivar la única activa se permite; la inactiva conserva nombre y SKU reservados).

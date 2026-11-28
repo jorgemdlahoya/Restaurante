@@ -4,6 +4,8 @@
 # credenciales del administrador general. Sustituir los marcadores sólo en local; no commitear datos reales.
 # @platilloId: id de un platillo del restaurante (ver platillos.http, "Crear platillo" o "Listar los platillos").
 @platilloId = <ID_PLATILLO>
+# @varianteId: id de una variante del restaurante (ver "Listar las variantes de un platillo").
+@varianteId = <ID_VARIANTE>
 
 ### Iniciar sesión como administrador general en su restaurante. Produce el token de este archivo.
 # @name login
@@ -38,4 +40,43 @@ Content-Type: application/json
   "nombre": "<NOMBRE_VARIANTE>",
   "precio": 45.5,
   "sku": "<SKU_OPCIONAL>"
+}
+
+### Listar las variantes de un platillo (007/RF-05, RF-06, RF-12). Sólo administrador general.
+# Responde 200 con un arreglo sin paginar de { id, platilloId, nombre, precio, sku, activa }: variantes no eliminadas,
+# activas e inactivas, ordenadas por precio, nombre e id.
+# 404 { "title": "No encontrado", "detail": "Platillo no encontrado" } si el platillo no existe, está eliminado o es de
+# otro restaurante.
+# @name listarVariantes
+GET {{baseUrl}}/api/r/{{slug}}/platillos/{{platilloId}}/variantes
+Authorization: Bearer {{token}}
+
+### Editar una variante (007/RF-07, RF-11, RF-12). Sólo administrador general.
+# Cuerpo igual al del alta (nombre, precio, sku con las mismas reglas). Responde 200 con la variante.
+# Orden de respuestas: 400 por campo -> 404 { "detail": "Variante no encontrada" } (inexistente, eliminada, de otro
+# restaurante o de un platillo eliminado) -> 409 si el nombre o el SKU ya los tiene otra variante (la propia no cuenta:
+# cambiar sólo mayúsculas es válido).
+# @name editarVariante
+PUT {{baseUrl}}/api/r/{{slug}}/variantes/{{varianteId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "<NOMBRE_VARIANTE>",
+  "precio": 49.9,
+  "sku": "<SKU_OPCIONAL>"
+}
+
+### Activar o desactivar una variante (007/RF-08, RF-11, RF-12). Sólo administrador general.
+# Cuerpo { "activa": true|false } (booleano JSON; sin "activa" da 400 "El estado es obligatorio" y un texto da 400 en
+# "activa"). Responde 200 con la variante. Desactivar la única variante activa se permite (el platillo deja de
+# mostrarse a los clientes). Una inactiva sigue en la lista y conserva su nombre y su SKU reservados.
+# 404 { "detail": "Variante no encontrada" } igual que en la edición.
+# @name estadoVariante
+PUT {{baseUrl}}/api/r/{{slug}}/variantes/{{varianteId}}/estado
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "activa": false
 }
