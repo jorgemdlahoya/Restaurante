@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { borrarSesion, guardarSesion } from '../sesion/almacenSesion';
@@ -28,12 +29,16 @@ function montar() {
   );
 }
 
-function simularApi() {
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {
+/** `eliminarProhibido`: DELETE responde 403. */
+function simularApi(eliminarProhibido = false) {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada, init) => {
     const url = new URL(String(entrada), 'http://localhost');
     let status = 404;
     let cuerpo: unknown = { status: 404, title: 'No encontrado' };
-    if (url.pathname.endsWith('/platillos/p1')) {
+    if (init?.method === 'DELETE' && eliminarProhibido) {
+      status = 403;
+      cuerpo = { status: 403, title: 'Acceso denegado' };
+    } else if (url.pathname.endsWith('/platillos/p1')) {
       status = 200;
       cuerpo = {
         id: 'p1',
@@ -84,5 +89,17 @@ describe('VariantesPagina', () => {
     expect(await screen.findByRole('cell', { name: '$1,234.50' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: '$25.00' })).toBeInTheDocument();
     expect(screen.queryByText('Este platillo no tiene variantes activas: no se muestra a los clientes.')).not.toBeInTheDocument();
+  });
+
+  it('007/RF-17: un 403 al eliminar muestra que no hay permiso', async () => {
+    vi.restoreAllMocks();
+    simularApi(true);
+    montar();
+
+    const filaVaso = (await screen.findAllByRole('row')).find((f) => f.textContent?.includes('Vaso'))!;
+    await userEvent.click(within(filaVaso).getByRole('button', { name: 'Eliminar' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Eliminar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^No tienes permiso para esta acción\.$/);
   });
 });

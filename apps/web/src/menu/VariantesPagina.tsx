@@ -1,13 +1,20 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router';
 import { ErrorApi } from '../api/cliente';
+import { DialogoConfirmacion } from '../componentes/DialogoConfirmacion';
 import type { Identidad } from '../restaurante/api';
 import { MarcoRestaurante } from '../restaurante/MarcoRestaurante';
 import { RutaProtegida } from '../rutas/RutaProtegida';
 import { useSesion } from '../sesion/ProveedorSesion';
 import { obtenerPlatillo } from './apiPlatillos';
-import { claveVariantes, listarVariantes, type Variante } from './apiVariantes';
+import {
+  cambiarEstadoVariante,
+  claveVariantes,
+  eliminarVariante,
+  listarVariantes,
+  type Variante,
+} from './apiVariantes';
 import { FormularioVariante } from './FormularioVariante';
 import { mensajeDeError } from './mensajeError';
 import { formatearPrecio } from './precio';
@@ -35,6 +42,7 @@ function ListaVariantes({ slugRestaurante, platilloId }: { slugRestaurante: stri
   const token = sesion?.token ?? '';
   const consultas = useQueryClient();
   const [edicion, setEdicion] = useState<Edicion>(null);
+  const [porEliminar, setPorEliminar] = useState<Variante | null>(null);
   const enlaceCategorias = `/r/${slugRestaurante}/menu/categorias`;
 
   const platillo = useQuery({
@@ -55,6 +63,32 @@ function ListaVariantes({ slugRestaurante, platilloId }: { slugRestaurante: stri
     setEdicion(null);
     refrescar();
   }
+
+  const cambiarEstado = useMutation({
+    mutationFn: ({ id, activa }: { id: string; activa: boolean }) =>
+      cambiarEstadoVariante(token, slugRestaurante, id, activa),
+    onSettled: refrescar,
+  });
+
+  const eliminar = useMutation({
+    mutationFn: (id: string) => eliminarVariante(token, slugRestaurante, id),
+    onSettled: refrescar,
+  });
+
+  function alternarEstado(v: Variante) {
+    eliminar.reset(); // sólo se muestra el error de la última acción
+    cambiarEstado.mutate({ id: v.id, activa: !v.activa });
+  }
+
+  function confirmarEliminacion() {
+    if (porEliminar) {
+      cambiarEstado.reset();
+      eliminar.mutate(porEliminar.id);
+    }
+    setPorEliminar(null);
+  }
+
+  const errorAccion = cambiarEstado.error ?? eliminar.error;
 
   if (platillo.isPending) return <p>Cargando…</p>;
   if (platillo.isError) {
@@ -109,6 +143,7 @@ function ListaVariantes({ slugRestaurante, platilloId }: { slugRestaurante: stri
 
       {lista.isPending && <p>Cargando…</p>}
       {lista.isError && <p role="alert">{mensajeDeError(lista.error, 'No se pudo cargar la lista de variantes.')}</p>}
+      {errorAccion && <p role="alert">{mensajeDeAccion(errorAccion)}</p>}
 
       {variantes && (
         <div className={estilos.tablaContenedor}>
@@ -135,6 +170,12 @@ function ListaVariantes({ slugRestaurante, platilloId }: { slugRestaurante: stri
                     <button type="button" className={estilos.secundario} onClick={() => setEdicion({ modo: 'editar', variante: v })}>
                       Editar
                     </button>
+                    <button type="button" className={estilos.secundario} onClick={() => alternarEstado(v)}>
+                      {v.activa ? 'Desactivar' : 'Activar'}
+                    </button>
+                    <button type="button" className={estilos.peligro} onClick={() => setPorEliminar(v)}>
+                      Eliminar
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -142,6 +183,25 @@ function ListaVariantes({ slugRestaurante, platilloId }: { slugRestaurante: stri
           </table>
         </div>
       )}
+
+      {porEliminar && (
+        <DialogoConfirmacion
+          titulo={`¿Eliminar ${porEliminar.nombre}?`}
+          mensaje="No se podrá recuperar. Si sólo quieres ocultarla, desactívala."
+          confirmar="Eliminar"
+          onConfirmar={confirmarEliminacion}
+          onCancelar={() => setPorEliminar(null)}
+        />
+      )}
     </>
   );
+}
+
+/** Un 409 (la única variante) muestra el detalle del servidor; un 403, que no hay permiso. */
+function mensajeDeAccion(error: unknown): string {
+  const alternativo =
+    error instanceof ErrorApi && error.estado === 409
+      ? (error.detalle ?? error.titulo)
+      : 'No se pudo completar la acción. Inténtalo de nuevo.';
+  return mensajeDeError(error, alternativo);
 }
