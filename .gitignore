@@ -8,5 +8,8 @@ bin/
 obj/
 apps/web/test-results/
 apps/web/playwright-report/
+# Restos de ejecutar herramientas de pruebas desde la raíz del repositorio.
+/node_modules/
+/test-results/
 apps/web/dist/
 .env
