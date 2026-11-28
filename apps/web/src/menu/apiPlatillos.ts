@@ -41,11 +41,15 @@ export function listarPlatillos(
   );
 }
 
+export function obtenerPlatillo(token: string, slugRestaurante: string, id: string): Promise<Platillo> {
+  return pedirApi<Platillo>(`${raiz(slugRestaurante)}/platillos/${encodeURIComponent(id)}`, { token });
+}
+
 export function crearPlatillo(
   token: string,
   slugRestaurante: string,
   categoriaId: string,
-  datos: DatosPlatillo,
+  datos: DatosPlatillo & { precio: number },
 ): Promise<Platillo> {
   return pedirApi<Platillo>(`${raiz(slugRestaurante)}/categorias/${encodeURIComponent(categoriaId)}/platillos`, json('POST', datos, token));
 }
