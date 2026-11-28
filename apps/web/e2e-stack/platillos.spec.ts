@@ -63,6 +63,7 @@ test('006/RF-12: el administrador general crea un platillo, no puede eliminar su
   const formulario = page.getByRole('form', { name: 'Nuevo platillo' });
   await formulario.getByLabel('Nombre', { exact: true }).fill('Pozole rojo');
   await formulario.getByLabel('Orden').fill('1');
+  await formulario.getByLabel('Precio').fill('120');
   const ingrediente = formulario.getByLabel('Ingredientes incluidos');
   await ingrediente.fill('Crema');
   await formulario.getByRole('button', { name: 'Agregar ingrediente' }).click();

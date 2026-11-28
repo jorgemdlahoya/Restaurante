@@ -158,9 +158,13 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
     `Pozoles` queda en la primera fila, elimina `Bebidas` confirmando y vuelve a crear `Bebidas`
     (orden 2), reutilizando el nombre.
   - `platillos.spec.ts` (006/RF-01, RF-09, RF-12): el administrador general crea la categoría `Pozoles`,
-    abre `Platillos` y crea `Pozole rojo` con los ingredientes `Crema` y `Cebolla` (la tabla muestra `2`);
+    abre `Platillos` y crea `Pozole rojo` con precio `120` y los ingredientes `Crema` y `Cebolla` (la tabla muestra `2`);
     al eliminar `Pozoles` ve «Esta categoría tiene 1 platillo» y cancela; elimina `Pozole rojo`
     confirmando y entonces `Pozoles` se elimina y desaparece.
+  - `variantes.spec.ts` (007/RF-10): el administrador general crea la categoría `Bebidas` y el platillo
+    `Agua de horchata` con `Precio` `25`, abre `Variantes` y ve `Regular` con `$25.00`; agrega `1 litro`
+    a `45.50` (queda después de `Regular`), elimina `Regular` confirmando y al intentar eliminar `1 litro`
+    ve «No se puede eliminar la única variante del platillo».
 
 ## Dependencias de desarrollo con avisos
 
