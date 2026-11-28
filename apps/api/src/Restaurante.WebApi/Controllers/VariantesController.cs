@@ -5,6 +5,7 @@ using Restaurante.Application.Features.Variantes;
 using Restaurante.Application.Features.Variantes.CambiarEstadoVariante;
 using Restaurante.Application.Features.Variantes.CrearVariante;
 using Restaurante.Application.Features.Variantes.EditarVariante;
+using Restaurante.Application.Features.Variantes.EliminarVariante;
 using Restaurante.Application.Features.Variantes.ListarVariantes;
 using Restaurante.Domain.Usuarios;
 using Restaurante.WebApi.Filtros;
@@ -55,6 +56,15 @@ public sealed class VariantesController(IMediator mediador) : ControllerBase
     public async Task<ActionResult<VarianteDto>> CambiarEstado(
         string slug, Guid id, CambiarEstadoVariantePeticion peticion, CancellationToken ct) =>
         Ok(await mediador.Send(new CambiarEstadoVarianteCommand(id, peticion.Activa), ct));
+
+    [HttpDelete("variantes/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")] // Única variante del platillo
+    public async Task<IActionResult> Eliminar(string slug, Guid id, CancellationToken ct)
+    {
+        await mediador.Send(new EliminarVarianteCommand(id), ct);
+        return NoContent();
+    }
 
     [HttpPost("platillos/{platilloId:guid}/variantes")]
     [ProducesResponseType<VarianteDto>(StatusCodes.Status201Created)]

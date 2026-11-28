@@ -80,3 +80,13 @@ Content-Type: application/json
 {
   "activa": false
 }
+
+### Eliminar una variante (007/RF-09, RF-10, RF-11). Sólo administrador general; otro rol recibe 403.
+# Borrado lógico: responde 204 sin cuerpo, la variante sale de la lista y su nombre y SKU quedan libres.
+# 409 { "title": "Conflicto", "detail": "No se puede eliminar la única variante del platillo" } (sin "errors") si es la
+# única no eliminada del platillo, activa o inactiva. Con dos o más se puede eliminar cualquiera.
+# 404 { "detail": "Variante no encontrada" } si no existe, ya está eliminada (un segundo DELETE da 404), es de otro
+# restaurante o su platillo no está disponible. Eliminar el platillo elimina todas sus variantes (ver platillos.http).
+# @name eliminarVariante
+DELETE {{baseUrl}}/api/r/{{slug}}/variantes/{{varianteId}}
+Authorization: Bearer {{token}}

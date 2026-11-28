@@ -25,7 +25,8 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
             SinSucursalesActivasException e => Problema(StatusCodes.Status403Forbidden, "Sin sucursales activas", e.Message),
             ConflictoCamposException e => Conflicto(e),
             CategoriaConPlatillosException e => Conflicto(e),
-            ConflictoException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
+            UnicaVarianteException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
+            ConflictoException e =>Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             _ => ErrorInterno(context),
         };
         context.ExceptionHandled = true;

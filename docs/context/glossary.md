@@ -178,3 +178,7 @@
   `Platillo no encontrado`); `PUT /api/r/{slug}/variantes/{id}` (campos del alta; 400 → 404 `Variante no encontrada`, también si
   su platillo no está disponible → 409 excluyendo su id); `PUT /api/r/{slug}/variantes/{id}/estado` con `{ activa }` (sin `activa`
   → 400 `El estado es obligatorio`; desactivar la única activa se permite; la inactiva conserva nombre y SKU reservados).
+- **EliminarVarianteCommand / UnicaVarianteException** (007/RF-09..RF-11, RF-13): `DELETE /api/r/{slug}/variantes/{id}` → 204 (borrado
+  lógico; libera nombre y SKU); si es la única variante no eliminada del platillo lanza `UnicaVarianteException` → 409 `Conflicto`
+  `No se puede eliminar la única variante del platillo` (sin `errors`); 404 `Variante no encontrada`. `EliminarPlatilloHandler` elimina
+  también las variantes del platillo con la misma fecha y un solo guardado.

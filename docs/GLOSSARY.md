@@ -536,3 +536,13 @@ encontrada` (también si su platillo ya no está disponible), 409 comparando con
 que cambiar sólo mayúsculas no choca) (007/RF-07, RF-11). `CambiarEstadoVarianteCommand(Id, Activa?)` → `PUT
 /api/r/{slug}/variantes/{id}/estado` con `{ activa }`; sin `activa` da 400 `El estado es obligatorio` en `activa`; una
 inactiva sigue en la lista y conserva nombre y SKU reservados, y desactivar la única activa se permite (007/RF-08).
+
+## EliminarVarianteCommand / UnicaVarianteException
+
+`EliminarVarianteCommand(Id)` → `DELETE /api/r/{slug}/variantes/{id}` (sólo `administrador_general`): borrado lógico, 204 sin
+cuerpo; la variante sale de la lista y libera su nombre y SKU (007/RF-09). Si `IVarianteRepository.ContarPorPlatilloAsync` es 1
+(activas e inactivas no eliminadas) lanza `UnicaVarianteException` (`Restaurante.Application.Comun.Excepciones`, mensaje
+`No se puede eliminar la única variante del platillo`); `FiltroExcepciones` la traduce a 409 `Conflicto` sin `errors` ni
+extensiones (007/RF-10). 404 `Variante no encontrada` si no existe, ya está eliminada, es de otro restaurante o su platillo no
+está disponible (007/RF-11). `EliminarPlatilloHandler` también marca cada variante del platillo con la misma fecha y guarda una
+sola vez (mismo `DbContext`), así que sus SKU y nombres quedan libres (007/RF-13).

@@ -423,4 +423,119 @@ public sealed class VariantesEndpointsTests : IDisposable
         Assert.Equal("Regular", variante.Nombre);
         Assert.True(variante.Activa);
     }
+
+    [Fact(DisplayName = "007/RF-09: eliminar responde 204, la quita de la lista y libera nombre y SKU")]
+    public async Task Eliminar_responde_204_y_libera_nombre_y_sku()
+    {
+        var regular = SembrarVariante(_a.Id, _agua.Id, "Regular", "AGU-R");
+        SembrarVariante(_a.Id, _agua.Id, "Grande");
+        var cliente = AdminDeA();
+
+        var respuesta = await cliente.DeleteAsync(RutaVariante(regular.Id));
+
+        Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+        Assert.Equal(0, respuesta.Content.Headers.ContentLength ?? 0);
+        var lista = (await LeerAsync(await cliente.GetAsync(Ruta))).EnumerateArray().ToList();
+        Assert.DoesNotContain(lista, v => v.GetProperty("id").GetGuid() == regular.Id);
+        var alta = await PostJsonAsync(cliente, Ruta, """{"nombre":"Regular","precio":10,"sku":"agu-r"}""");
+        Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
+        Assert.NotNull(regular.EliminadaEn);
+    }
+
+    [Fact(DisplayName = "007/RF-10: eliminar la única variante da 409 y no la elimina")]
+    public async Task Eliminar_la_unica_variante_da_409()
+    {
+        var unica = SembrarVariante(_a.Id, _agua.Id, "Regular");
+
+        var respuesta = await AdminDeA().DeleteAsync(RutaVariante(unica.Id));
+
+        Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
+        var raiz = await LeerAsync(respuesta);
+        Assert.Equal("Conflicto", raiz.GetProperty("title").GetString());
+        Assert.Equal("No se puede eliminar la única variante del platillo", raiz.GetProperty("detail").GetString());
+        Assert.False(raiz.TryGetProperty("errors", out _));
+        Assert.Null(unica.EliminadaEn);
+    }
+
+    [Fact(DisplayName = "007/RF-10: con una inactiva y otra activa se puede eliminar cualquiera")]
+    public async Task Con_inactiva_y_activa_se_puede_eliminar_cualquiera()
+    {
+        var activa = SembrarVariante(_a.Id, _agua.Id, "Activa");
+        var inactiva = SembrarVariante(_a.Id, _agua.Id, "Inactiva");
+        inactiva.Desactivar();
+        var cliente = AdminDeA();
+
+        var primera = await cliente.DeleteAsync(RutaVariante(activa.Id));
+
+        Assert.Equal(HttpStatusCode.NoContent, primera.StatusCode);
+        var segunda = await cliente.DeleteAsync(RutaVariante(inactiva.Id));
+        Assert.Equal(HttpStatusCode.Conflict, segunda.StatusCode);
+        Assert.Null(inactiva.EliminadaEn);
+    }
+
+    [Theory(DisplayName = "007/RF-11: eliminar una variante inexistente o ya eliminada da 404")]
+    [InlineData("inexistente")]
+    [InlineData("eliminada")]
+    [InlineData("ajena")]
+    [InlineData("platillo-eliminado")]
+    public async Task Eliminar_no_disponible_da_404(string caso)
+    {
+        var id = caso switch
+        {
+            "eliminada" => EliminadaDeA().Id,
+            "ajena" => SembrarVariante(_b.Id, SembrarPlatillo(_b.Id, "Ajeno").Id, "Ajena").Id,
+            "platillo-eliminado" => DePlatilloEliminado().Id,
+            _ => Guid.NewGuid(),
+        };
+
+        var respuesta = await AdminDeA().DeleteAsync(RutaVariante(id));
+
+        Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+        var raiz = await LeerAsync(respuesta);
+        Assert.Equal("No encontrado", raiz.GetProperty("title").GetString());
+        Assert.Equal("Variante no encontrada", raiz.GetProperty("detail").GetString());
+    }
+
+    [Fact(DisplayName = "007/RF-12: eliminar exige administrador_general")]
+    public async Task Eliminar_con_cajero_da_403()
+    {
+        var variante = SembrarVariante(_a.Id, _agua.Id, "Regular");
+        SembrarVariante(_a.Id, _agua.Id, "Grande");
+
+        var respuesta = await ClienteComo(Rol.Cajero, _a.Id).DeleteAsync(RutaVariante(variante.Id));
+
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        Assert.Null(variante.EliminadaEn);
+    }
+
+    [Fact(DisplayName = "007/RF-13: eliminar un platillo elimina sus variantes")]
+    public async Task Eliminar_platillo_elimina_sus_variantes()
+    {
+        var uno = SembrarVariante(_a.Id, _agua.Id, "Regular");
+        var dos = SembrarVariante(_a.Id, _agua.Id, "Grande");
+        var otro = SembrarVariante(_a.Id, SembrarPlatillo(_a.Id, "Jugo").Id, "Regular");
+
+        var respuesta = await AdminDeA().DeleteAsync($"/api/r/resto-a/platillos/{_agua.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+        Assert.NotNull(_agua.EliminadaEn);
+        Assert.Equal(_agua.EliminadaEn, uno.EliminadaEn);
+        Assert.Equal(_agua.EliminadaEn, dos.EliminadaEn);
+        Assert.Null(otro.EliminadaEn);
+    }
+
+    [Fact(DisplayName = "007/RF-13: tras eliminar el platillo su SKU se puede usar en otro")]
+    public async Task Tras_eliminar_platillo_su_sku_se_puede_usar_en_otro()
+    {
+        SembrarVariante(_a.Id, _agua.Id, "Regular", "AGU-1");
+        var jugo = SembrarPlatillo(_a.Id, "Jugo");
+        var cliente = AdminDeA();
+
+        var antes = await PostJsonAsync(cliente, RutaDe(jugo.Id), """{"nombre":"Chico","precio":10,"sku":"agu-1"}""");
+        Assert.Equal(HttpStatusCode.Conflict, antes.StatusCode);
+        await cliente.DeleteAsync($"/api/r/resto-a/platillos/{_agua.Id}");
+        var despues = await PostJsonAsync(cliente, RutaDe(jugo.Id), """{"nombre":"Chico","precio":10,"sku":"agu-1"}""");
+
+        Assert.Equal(HttpStatusCode.Created, despues.StatusCode);
+    }
 }
