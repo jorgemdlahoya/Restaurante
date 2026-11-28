@@ -59,7 +59,15 @@ function ListaVariantes({ slugRestaurante, platilloId }: { slugRestaurante: stri
     return consultas.invalidateQueries({ queryKey: claveVariantes(slugRestaurante, platilloId) });
   }
 
+  function abrirFormulario(modo: Edicion) {
+    cambiarEstado.reset();
+    eliminar.reset();
+    setEdicion(modo);
+  }
+
   function alGuardar() {
+    cambiarEstado.reset();
+    eliminar.reset();
     setEdicion(null);
     refrescar();
   }
@@ -119,7 +127,7 @@ function ListaVariantes({ slugRestaurante, platilloId }: { slugRestaurante: stri
       </Link>
       <div className={estilos.cabecera}>
         <h1 className={estilos.titulo}>Variantes de {p.nombre}</h1>
-        <button type="button" className={estilos.principal} onClick={() => setEdicion({ modo: 'alta' })}>
+        <button type="button" className={estilos.principal} onClick={() => abrirFormulario({ modo: 'alta' })}>
           Nueva variante
         </button>
       </div>
@@ -167,7 +175,7 @@ function ListaVariantes({ slugRestaurante, platilloId }: { slugRestaurante: stri
                     <span className={v.activa ? estilos.activa : estilos.inactiva}>{v.activa ? 'Activa' : 'Inactiva'}</span>
                   </td>
                   <td className={estilos.acciones}>
-                    <button type="button" className={estilos.secundario} onClick={() => setEdicion({ modo: 'editar', variante: v })}>
+                    <button type="button" className={estilos.secundario} onClick={() => abrirFormulario({ modo: 'editar', variante: v })}>
                       Editar
                     </button>
                     <button type="button" className={estilos.secundario} onClick={() => alternarEstado(v)}>

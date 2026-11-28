@@ -34,6 +34,12 @@ describe('FormularioVariante', () => {
     expect(screen.getByText('5/24')).toBeInTheDocument();
   });
 
+  it('007/RF-17: el contador no cuenta los espacios de los extremos', async () => {
+    montar();
+    await userEvent.type(screen.getByLabelText('Nombre'), '  Jarra ');
+    expect(screen.getByText('5/24')).toBeInTheDocument();
+  });
+
   it.each(['', '1.005', '-1', 'abc'])('007/RF-17: un precio inválido se marca sin llamar a la API (%j)', async (precio) => {
     const espia = simularFetch(() => respuestaJson(201, {}));
     montar();

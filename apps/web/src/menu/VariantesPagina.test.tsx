@@ -51,6 +51,9 @@ function simularApi(eliminarProhibido = false) {
         ingredientes: [],
         activo: true,
       };
+    } else if (init?.method === 'POST' && url.pathname.endsWith('/platillos/p1/variantes')) {
+      status = 201;
+      cuerpo = { id: 'v3', platilloId: 'p1', nombre: 'Chica', precio: 10, sku: null, activa: true };
     } else if (url.pathname.endsWith('/platillos/p1/variantes')) {
       status = 200;
       cuerpo = [
@@ -91,7 +94,27 @@ describe('VariantesPagina', () => {
     expect(screen.queryByText('Este platillo no tiene variantes activas: no se muestra a los clientes.')).not.toBeInTheDocument();
   });
 
-  it('007/RF-17: un 403 al eliminar muestra que no hay permiso', async () => {
+  it('007/RF-17: al guardar el formulario desaparece el error de la acción anterior', async () => {
+    vi.restoreAllMocks();
+    simularApi(true);
+    montar();
+
+    const filaVaso = (await screen.findAllByRole('row')).find((f) => f.textContent?.includes('Vaso'))!;
+    await userEvent.click(within(filaVaso).getByRole('button', { name: 'Eliminar' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Eliminar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No tienes permiso para esta acción.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Nueva variante' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Chica');
+    await userEvent.type(screen.getByLabelText('Precio'), '10');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    await vi.waitFor(() => expect(screen.queryByRole('form', { name: 'Nueva variante' })).not.toBeInTheDocument());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('007/RF-18: un 403 al eliminar muestra que no hay permiso', async () => {
     vi.restoreAllMocks();
     simularApi(true);
     montar();

@@ -67,7 +67,7 @@ export function FormularioVariante({ slugRestaurante, token, platilloId, variant
       <div className={estilos.campos}>
         <div>
           <CampoFormulario etiqueta="Nombre" errores={errores.nombre} value={nombre} onChange={(e) => setNombre(e.target.value)} />
-          <p className={estilos.contador}>{nombre.length}/24</p>
+          <p className={estilos.contador}>{nombre.trim().length}/24</p>
         </div>
         <CampoFormulario
           etiqueta="Precio"

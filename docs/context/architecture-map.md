@@ -270,12 +270,17 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 - Relleno en el `Up` de la migración (`migrationBuilder.Sql`): una variante `Regular` inactiva, a `0.00` y sin SKU
   por cada platillo no eliminado existente (`gen_random_uuid()`, PostgreSQL 13+). `Down` borra la tabla.
 - `VarianteRepository` (puerto `IVarianteRepository` en Application): obtener, listar por platillo (`Precio`,
-  `Nombre`, `Id`), existencia de nombre (por platillo) y de SKU (por restaurante), contar por platillo, agregar y
-  guardar; `UniqueViolation` → `ConflictoCamposException` (`sku` para su índice, otro `nombre`); textos en
+  `Nombre`, `Id`), listar para modificar (`ListarParaModificarAsync`, con seguimiento de cambios, usada por la
+  eliminación en cascada), existencia de nombre (por platillo) y de SKU (por restaurante), contar por platillo,
+  agregar y guardar; `UniqueViolation` → `ConflictoCamposException` (`sku` para su índice, otro `nombre`); textos en
   `MensajesVariante`.
-- Casos de uso en `Application/Features/Variantes/` (`ListarVariantes`, `EditarVariante`, `CambiarEstadoVariante`) y
-  rutas en `VariantesController` (`GET platillos/{platilloId}/variantes`, `PUT variantes/{id}`, `PUT variantes/{id}/estado`).
-  Editar y cambiar estado cargan la variante y comprueban que su platillo siga disponible (si no, 404 `Variante no
+- Casos de uso en `Application/Features/Variantes/` (`ListarVariantes`, `CrearVariante`, `EditarVariante`, `CambiarEstadoVariante`,
+  `EliminarVariante`) y rutas en `VariantesController` (`GET` y `POST platillos/{platilloId}/variantes`,
+  `PUT variantes/{id}`, `PUT variantes/{id}/estado`, `DELETE variantes/{id}`). `EliminarVariante` (borrado lógico)
+  lanza `UnicaVarianteException` si es la única variante del platillo, que `FiltroExcepciones` traduce a 409.
+- Cambios de la feature 006: `CrearPlatillo` agrega la variante `Regular` en el mismo guardado que el platillo, y
+  `EliminarPlatillo` elimina sus variantes en cascada (borrado lógico, vía `ListarParaModificarAsync`).
+- Editar y cambiar estado cargan la variante y comprueban que su platillo siga disponible (si no, 404 `Variante no
   encontrada`); la edición comprueba unicidad excluyendo la propia variante.
 
 ## Frontend (`apps/web`)
