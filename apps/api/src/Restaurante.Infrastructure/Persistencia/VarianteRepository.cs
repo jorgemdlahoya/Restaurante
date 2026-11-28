@@ -21,6 +21,12 @@ public sealed class VarianteRepository(RestauranteDbContext contexto) : IVariant
             .OrderBy(v => v.Precio).ThenBy(v => v.Nombre).ThenBy(v => v.Id)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Variante>> ListarParaModificarAsync(Guid platilloId, CancellationToken ct) =>
+        await contexto.Variantes
+            .Where(v => v.PlatilloId == platilloId)
+            .OrderBy(v => v.Precio).ThenBy(v => v.Nombre).ThenBy(v => v.Id)
+            .ToListAsync(ct);
+
     public Task<bool> ExisteNombreAsync(Guid platilloId, string nombreNormalizado, Guid? excluirId, CancellationToken ct) =>
         contexto.Variantes.AnyAsync(
             v => v.PlatilloId == platilloId && v.NombreNormalizado == nombreNormalizado

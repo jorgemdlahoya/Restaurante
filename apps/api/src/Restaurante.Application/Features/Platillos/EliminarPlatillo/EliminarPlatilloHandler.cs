@@ -18,7 +18,7 @@ public sealed class EliminarPlatilloHandler(IPlatilloRepository platillos, IVari
 
         var ahora = reloj.Ahora;
         platillo.Eliminar(ahora);
-        foreach (var variante in await variantes.ListarPorPlatilloAsync(platillo.Id, cancellationToken))
+        foreach (var variante in await variantes.ListarParaModificarAsync(platillo.Id, cancellationToken))
         {
             variante.Eliminar(ahora);
         }

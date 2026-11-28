@@ -10,6 +10,12 @@ public interface IVarianteRepository
     /// <summary>Variantes del platillo ordenadas por precio, nombre e id.</summary>
     Task<IReadOnlyList<Variante>> ListarPorPlatilloAsync(Guid platilloId, CancellationToken ct);
 
+    /// <summary>
+    /// Las mismas variantes que <see cref="ListarPorPlatilloAsync"/> pero con seguimiento, para modificarlas y
+    /// guardarlas con el mismo contexto (p. ej. la eliminación en cascada del platillo).
+    /// </summary>
+    Task<IReadOnlyList<Variante>> ListarParaModificarAsync(Guid platilloId, CancellationToken ct);
+
     Task<bool> ExisteNombreAsync(Guid platilloId, string nombreNormalizado, Guid? excluirId, CancellationToken ct);
 
     Task<bool> ExisteSkuAsync(string skuNormalizado, Guid? excluirId, CancellationToken ct);

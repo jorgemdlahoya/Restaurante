@@ -25,6 +25,9 @@ public sealed class VarianteRepositoryEnMemoria(IContextoRestaurante? contexto =
         Task.FromResult<IReadOnlyList<Variante>>(Visibles.Where(v => v.PlatilloId == platilloId)
             .OrderBy(v => v.Precio).ThenBy(v => v.Nombre, StringComparer.Ordinal).ThenBy(v => v.Id).ToList());
 
+    public Task<IReadOnlyList<Variante>> ListarParaModificarAsync(Guid platilloId, CancellationToken ct) =>
+        ListarPorPlatilloAsync(platilloId, ct);
+
     public Task<bool> ExisteNombreAsync(Guid platilloId, string nombreNormalizado, Guid? excluirId, CancellationToken ct) =>
         Task.FromResult(Visibles.Any(v =>
             v.PlatilloId == platilloId && v.Id != excluirId && v.NombreNormalizado == nombreNormalizado));

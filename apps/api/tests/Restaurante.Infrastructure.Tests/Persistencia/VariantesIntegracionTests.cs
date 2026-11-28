@@ -2,7 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
+using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.Platillos.EliminarPlatillo;
+using Restaurante.Application.Features.Variantes;
+using Restaurante.Application.Features.Variantes.EditarVariante;
+using Restaurante.Application.Features.Variantes.EliminarVariante;
 using Restaurante.Domain.Menu;
 using Restaurante.Infrastructure.Persistencia;
 
@@ -230,5 +235,93 @@ public sealed class VariantesIntegracionTests(PostgresFixture postgres)
         Assert.False(lector.GetBoolean(6));
         Assert.True(lector.IsDBNull(7));
         Assert.False(await lector.ReadAsync());
+    }
+
+    private sealed class RelojDePrueba(DateTimeOffset ahora) : IReloj
+    {
+        public DateTimeOffset Ahora { get; } = ahora;
+    }
+
+    private static async Task EliminarPlatilloRealAsync(string cadena, Guid restauranteId, Guid platilloId, DateTimeOffset hora)
+    {
+        await using var ctx = PostgresFixture.CrearContexto(cadena, restauranteId);
+        var handler = new EliminarPlatilloHandler(new PlatilloRepository(ctx), new VarianteRepository(ctx), new RelojDePrueba(hora));
+        await handler.Handle(new EliminarPlatilloCommand(platilloId), CancellationToken.None);
+    }
+
+    [Fact(DisplayName = "007/RF-13: eliminar un platillo elimina sus variantes en la base")]
+    public async Task Eliminar_platillo_elimina_sus_variantes_en_la_base()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var c = await SembrarCategoriaAsync(cadena, r, "Sopas");
+        var p = await SembrarPlatilloAsync(cadena, r, c, "Pozole");
+        var otro = await SembrarPlatilloAsync(cadena, r, c, "Menudo");
+        await GuardarAsync(cadena, r, Nueva(r, p, "Grande", 10m, "sku-1"));
+        await GuardarAsync(cadena, r, Nueva(r, p, "Chica", 5m));
+        await GuardarAsync(cadena, r, Nueva(r, otro, "Regular", 5m));
+        var hora = Ahora.AddDays(3);
+
+        await EliminarPlatilloRealAsync(cadena, r, p, hora);
+
+        await using var ctx = PostgresFixture.CrearContexto(cadena, r);
+        var repo = new VarianteRepository(ctx);
+        Assert.Empty(await repo.ListarPorPlatilloAsync(p, CancellationToken.None));
+        Assert.Single(await repo.ListarPorPlatilloAsync(otro, CancellationToken.None));
+        await using var sinFiltro = PostgresFixture.CrearContexto(cadena, r);
+        var eliminadas = await sinFiltro.Variantes.IgnoreQueryFilters().AsNoTracking()
+            .Where(v => v.PlatilloId == p).ToListAsync();
+        Assert.Equal(2, eliminadas.Count);
+        Assert.All(eliminadas, v => Assert.Equal(hora, v.EliminadaEn));
+    }
+
+    [Fact(DisplayName = "007/RF-13: tras eliminar el platillo su SKU se puede usar en otro")]
+    public async Task Tras_eliminar_platillo_su_sku_se_puede_usar_en_otro()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var c = await SembrarCategoriaAsync(cadena, r, "Sopas");
+        var p = await SembrarPlatilloAsync(cadena, r, c, "Pozole");
+        var otro = await SembrarPlatilloAsync(cadena, r, c, "Menudo");
+        await GuardarAsync(cadena, r, Nueva(r, p, "Grande", 10m, "sku-1"));
+
+        await EliminarPlatilloRealAsync(cadena, r, p, Ahora.AddDays(3));
+
+        await GuardarAsync(cadena, r, Nueva(r, otro, "Grande", 10m, "SKU-1"));
+    }
+
+    [Fact(DisplayName = "007/RF-07: editar y eliminar una variante con los manejadores reales se persiste")]
+    public async Task Editar_y_eliminar_variante_con_manejadores_reales_se_persiste()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var c = await SembrarCategoriaAsync(cadena, r, "Sopas");
+        var p = await SembrarPlatilloAsync(cadena, r, c, "Pozole");
+        var grande = Nueva(r, p, "Grande", 10m);
+        await GuardarAsync(cadena, r, grande);
+        await GuardarAsync(cadena, r, Nueva(r, p, "Chica", 5m));
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            var variantes = new VarianteRepository(ctx);
+            var editar = new EditarVarianteHandler(new PlatilloRepository(ctx), variantes, new ComprobadorUnicidadVariante(variantes));
+            await editar.Handle(
+                new EditarVarianteCommand(grande.Id, new DatosVarianteDto("Gigante", 12.5m, null)), CancellationToken.None);
+        }
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            var recargada = await new VarianteRepository(ctx).ObtenerPorIdAsync(grande.Id, CancellationToken.None);
+            Assert.Equal("Gigante", recargada!.Nombre);
+            Assert.Equal(12.5m, recargada.Precio);
+            var eliminar = new EliminarVarianteHandler(
+                new PlatilloRepository(ctx), new VarianteRepository(ctx), new RelojDePrueba(Ahora.AddDays(1)));
+            await eliminar.Handle(new EliminarVarianteCommand(grande.Id), CancellationToken.None);
+        }
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            Assert.Null(await new VarianteRepository(ctx).ObtenerPorIdAsync(grande.Id, CancellationToken.None));
+        }
     }
 }

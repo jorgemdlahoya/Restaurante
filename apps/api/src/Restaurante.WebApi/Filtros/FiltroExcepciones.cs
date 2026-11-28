@@ -26,7 +26,7 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
             ConflictoCamposException e => Conflicto(e),
             CategoriaConPlatillosException e => Conflicto(e),
             UnicaVarianteException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
-            ConflictoException e =>Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
+            ConflictoException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             _ => ErrorInterno(context),
         };
         context.ExceptionHandled = true;
