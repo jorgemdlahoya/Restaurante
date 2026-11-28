@@ -33,10 +33,10 @@ async function entrar(page: Page, rol = 'administrador_general') {
 }
 
 /** Simula categorías, platillos y variantes; devuelve los registros de todos. */
-async function simularMenu(page: Page, variantes: VarianteSimulada[] = [LITRO, MEDIO]) {
+async function simularMenu(page: Page, variantes: VarianteSimulada[] = [LITRO, MEDIO], eliminarUnica = false) {
   const apiCategorias = await simularCategorias(page, 'la-esquina', [BEBIDAS]);
   const apiPlatillos = await simularPlatillos(page, 'la-esquina', apiCategorias.categorias, [HORCHATA]);
-  const apiVariantes = await simularVariantes(page, 'la-esquina', apiPlatillos.platillos, variantes);
+  const apiVariantes = await simularVariantes(page, 'la-esquina', apiPlatillos.platillos, variantes, { eliminarUnica });
   return { apiCategorias, apiPlatillos, apiVariantes };
 }
 
@@ -155,4 +155,68 @@ test('007/RF-19: un platillo que no existe muestra Platillo no encontrado', asyn
   await expect(page.getByText('Platillo no encontrado')).toBeVisible();
   await page.getByRole('link', { name: 'Categorías' }).click();
   await expect(page).toHaveURL(/\/r\/la-esquina\/menu\/categorias$/);
+});
+
+test('007/RF-18: eliminar una variante pide confirmación y quita la fila', async ({ page }) => {
+  const { apiVariantes } = await simularMenu(page);
+  await entrar(page);
+  await page.goto('/r/la-esquina/menu/platillos/p1/variantes');
+
+  await fila(page, '1 litro').getByRole('button', { name: 'Eliminar' }).click();
+  const dialogo = page.getByRole('dialog', { name: '¿Eliminar 1 litro?' });
+  await expect(dialogo).toContainText('No se podrá recuperar. Si sólo quieres ocultarla, desactívala.');
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(dialogo).toHaveCount(0);
+  expect(apiVariantes.eliminaciones).toEqual([]);
+
+  await fila(page, '1 litro').getByRole('button', { name: 'Eliminar' }).click();
+  await page.getByRole('dialog', { name: '¿Eliminar 1 litro?' }).getByRole('button', { name: 'Eliminar' }).click();
+
+  await expect(fila(page, '1 litro')).toHaveCount(0);
+  await expect(fila(page, '1/2 litro')).toBeVisible();
+  expect(apiVariantes.eliminaciones).toEqual(['v1']);
+});
+
+test('007/RF-18: desactivar y activar no piden confirmación', async ({ page }) => {
+  const { apiVariantes } = await simularMenu(page);
+  await entrar(page);
+  await page.goto('/r/la-esquina/menu/platillos/p1/variantes');
+
+  await fila(page, '1 litro').getByRole('button', { name: 'Desactivar' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(fila(page, '1 litro')).toContainText('Inactiva');
+
+  await fila(page, '1 litro').getByRole('button', { name: 'Activar' }).click();
+  await expect(fila(page, '1 litro')).not.toContainText('Inactiva');
+  await expect(fila(page, '1 litro')).toContainText('Activa');
+  expect(apiVariantes.cambiosDeEstado).toEqual([
+    { id: 'v1', cuerpo: { activa: false } },
+    { id: 'v1', cuerpo: { activa: true } },
+  ]);
+});
+
+test('007/RF-08: desactivar la única variante activa muestra el aviso', async ({ page }) => {
+  await simularMenu(page, [LITRO]);
+  await entrar(page);
+  await page.goto('/r/la-esquina/menu/platillos/p1/variantes');
+
+  const aviso = page.getByText('Este platillo no tiene variantes activas: no se muestra a los clientes.');
+  await expect(aviso).toHaveCount(0);
+  await fila(page, '1 litro').getByRole('button', { name: 'Desactivar' }).click();
+
+  await expect(fila(page, '1 litro')).toContainText('Inactiva');
+  await expect(aviso).toBeVisible();
+});
+
+test('007/RF-10: eliminar la única variante muestra que no se puede', async ({ page }) => {
+  const { apiVariantes } = await simularMenu(page, [LITRO], true);
+  await entrar(page);
+  await page.goto('/r/la-esquina/menu/platillos/p1/variantes');
+
+  await fila(page, '1 litro').getByRole('button', { name: 'Eliminar' }).click();
+  await page.getByRole('dialog', { name: '¿Eliminar 1 litro?' }).getByRole('button', { name: 'Eliminar' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('No se puede eliminar la única variante del platillo');
+  await expect(fila(page, '1 litro')).toBeVisible();
+  expect(apiVariantes.eliminaciones).toEqual(['v1']);
 });
