@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, type RouteObject, RouterProvider } from 
 import { PaginaNoEncontrada } from './componentes/PaginaNoEncontrada';
 import { CategoriasPagina } from './menu/CategoriasPagina';
 import { PlatillosPagina } from './menu/PlatillosPagina';
+import { VariantesPagina } from './menu/VariantesPagina';
 import { LoginPlataforma } from './plataforma/LoginPlataforma';
 import { RestaurantesPagina } from './plataforma/RestaurantesPagina';
 import { DisenoRestaurante } from './restaurante/DisenoRestaurante';
@@ -37,6 +38,7 @@ export const rutas: RouteObject[] = [
       { path: 'usuarios', element: <UsuariosPagina /> },
       { path: 'menu/categorias', element: <CategoriasPagina /> },
       { path: 'menu/categorias/:categoriaId/platillos', element: <PlatillosPagina /> },
+      { path: 'menu/platillos/:platilloId/variantes', element: <VariantesPagina /> },
       { path: '*', element: <PaginaNoEncontrada /> },
     ],
   },
