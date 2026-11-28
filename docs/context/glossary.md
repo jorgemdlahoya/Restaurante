@@ -182,3 +182,7 @@
   lógico; libera nombre y SKU); si es la única variante no eliminada del platillo lanza `UnicaVarianteException` → 409 `Conflicto`
   `No se puede eliminar la única variante del platillo` (sin `errors`); 404 `Variante no encontrada`. `EliminarPlatilloHandler` elimina
   también las variantes del platillo con la misma fecha y un solo guardado.
+- **CrearPlatilloCommand(CategoriaId, Datos, Precio?)** (007/RF-01): el alta de platillo exige `precio` (número JSON estricto;
+  `CrearPlatilloValidator` lo valida con `PrecioVariante.Errores` bajo la clave `precio`) y crea junto al platillo su
+  `Variante.Regular` con ese precio en un solo guardado. Orden de errores intacto: 400 → 404 categoría → 400 inactiva → 409.
+  `PlatilloDto` no cambia.

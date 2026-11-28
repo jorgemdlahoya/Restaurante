@@ -56,7 +56,43 @@ public sealed class PlatillosEndpointsTests : IDisposable
             restauranteId, categoriaId, new DatosPlatillo(nombre, corto, null, 1, []), DateTimeOffset.UtcNow));
 
     private const string CuerpoValido =
-        """{"nombre":"Pozole rojo","nombreCorto":"Pozole","descripcion":"Con maciza","orden":1,"ingredientes":["Crema","Cebolla"]}""";
+        """{"nombre":"Pozole rojo","nombreCorto":"Pozole","descripcion":"Con maciza","orden":1,"precio":45,"ingredientes":["Crema","Cebolla"]}""";
+
+    [Fact(DisplayName = "007/RF-01: tras crear el platillo su lista de variantes tiene la Regular")]
+    public async Task Tras_crear_el_platillo_su_lista_de_variantes_tiene_la_Regular()
+    {
+        var cliente = AdminDeA();
+        var alta = await PostJsonAsync(
+            cliente, Ruta, """{"nombre":"Pozole rojo","orden":1,"precio":45.5}""");
+        Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
+        using var creado = JsonDocument.Parse(await alta.Content.ReadAsStringAsync());
+        var id = creado.RootElement.GetProperty("id").GetGuid();
+
+        var lista = await cliente.GetAsync($"/api/r/resto-a/platillos/{id}/variantes");
+
+        Assert.Equal(HttpStatusCode.OK, lista.StatusCode);
+        using var json = JsonDocument.Parse(await lista.Content.ReadAsStringAsync());
+        var regular = Assert.Single(json.RootElement.EnumerateArray());
+        Assert.Equal("Regular", regular.GetProperty("nombre").GetString());
+        Assert.Equal(45.5m, regular.GetProperty("precio").GetDecimal());
+        Assert.Equal(id, regular.GetProperty("platilloId").GetGuid());
+        Assert.True(regular.GetProperty("activa").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, regular.GetProperty("sku").ValueKind);
+    }
+
+    [Theory(DisplayName = "007/RF-01: POST de platillo sin precio o con precio inválido da 400 en precio")]
+    [InlineData("""{"nombre":"Pozole","orden":1}""", "El precio es obligatorio")]
+    [InlineData("""{"nombre":"Pozole","orden":1,"precio":-1}""", "El precio no puede ser negativo")]
+    [InlineData("""{"nombre":"Pozole","orden":1,"precio":1.005}""", "El precio debe tener como máximo 2 decimales")]
+    [InlineData("""{"nombre":"Pozole","orden":1,"precio":"45"}""", "El cuerpo de la petición no es válido.")]
+    public async Task Sin_precio_o_precio_invalido_da_400_en_precio(string cuerpo, string mensaje)
+    {
+        var respuesta = await PostJsonAsync(AdminDeA(), Ruta, cuerpo);
+
+        await AssertValidacionAsync(respuesta, "precio", mensaje);
+        Assert.Empty(_fabrica.Platillos.Platillos);
+        Assert.Empty(_fabrica.Variantes.Variantes);
+    }
 
     [Fact(DisplayName = "006/RF-01: POST devuelve 201 con Location y el platillo")]
     public async Task Alta_responde_201_con_location_y_el_platillo()
@@ -84,7 +120,7 @@ public sealed class PlatillosEndpointsTests : IDisposable
     [Fact(DisplayName = "006/RF-01: sin ingredientes se guarda una lista vacía")]
     public async Task SinIngredientes_se_guarda_una_lista_vacia()
     {
-        var respuesta = await PostJsonAsync(AdminDeA(), Ruta, """{"nombre":"Pozole","orden":1}""");
+        var respuesta = await PostJsonAsync(AdminDeA(), Ruta, """{"nombre":"Pozole","orden":1,"precio":45}""");
 
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
         using var json = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
@@ -101,19 +137,19 @@ public sealed class PlatillosEndpointsTests : IDisposable
         string.Join(",", Enumerable.Range(1, 31).Select(i => $"\"i{i}\""));
 
     [Theory(DisplayName = "006/RF-02: datos inválidos dan 400 por campo")]
-    [InlineData("""{"nombre":"","orden":1}""", "nombre", "El nombre es obligatorio")]
-    [InlineData("""{"nombre":"   ","orden":1}""", "nombre", "El nombre es obligatorio")]
-    [InlineData("""{"nombre":"Largo61","orden":1}""", "nombre", "El nombre no puede superar 60 caracteres")]
-    [InlineData("""{"nombre":"Ok","nombreCorto":"Largo25","orden":1}""", "nombreCorto", "El nombre corto no puede superar 24 caracteres")]
-    [InlineData("""{"nombre":"Ok","descripcion":"Largo301","orden":1}""", "descripcion", "La descripción no puede superar 300 caracteres")]
-    [InlineData("""{"nombre":"Ok"}""", "orden", "El orden es obligatorio")]
-    [InlineData("""{"nombre":"Ok","orden":0}""", "orden", "El orden debe ser un entero mayor o igual que 1")]
-    [InlineData("""{"nombre":"Ok","orden":1.5}""", "orden", "El cuerpo de la petición no es válido.")]
-    [InlineData("""{"nombre":"Ok","orden":"3"}""", "orden", "El cuerpo de la petición no es válido.")]
-    [InlineData("""{"nombre":"Ok","orden":1,"ingredientes":[Treinta1]}""", "ingredientes", "No puede haber más de 30 ingredientes")]
-    [InlineData("""{"nombre":"Ok","orden":1,"ingredientes":["Sal","  "]}""", "ingredientes", "El ingrediente 2 está vacío")]
-    [InlineData("""{"nombre":"Ok","orden":1,"ingredientes":["Largo41"]}""", "ingredientes", "El ingrediente 1 no puede superar 40 caracteres")]
-    [InlineData("""{"nombre":"Ok","orden":1,"ingredientes":[" crema ","Crema"]}""", "ingredientes", "El ingrediente 2 está repetido")]
+    [InlineData("""{"nombre":"","orden":1,"precio":45}""", "nombre", "El nombre es obligatorio")]
+    [InlineData("""{"nombre":"   ","orden":1,"precio":45}""", "nombre", "El nombre es obligatorio")]
+    [InlineData("""{"nombre":"Largo61","orden":1,"precio":45}""", "nombre", "El nombre no puede superar 60 caracteres")]
+    [InlineData("""{"nombre":"Ok","nombreCorto":"Largo25","orden":1,"precio":45}""", "nombreCorto", "El nombre corto no puede superar 24 caracteres")]
+    [InlineData("""{"nombre":"Ok","descripcion":"Largo301","orden":1,"precio":45}""", "descripcion", "La descripción no puede superar 300 caracteres")]
+    [InlineData("""{"nombre":"Ok","precio":45}""", "orden", "El orden es obligatorio")]
+    [InlineData("""{"nombre":"Ok","orden":0,"precio":45}""", "orden", "El orden debe ser un entero mayor o igual que 1")]
+    [InlineData("""{"nombre":"Ok","orden":1.5,"precio":45}""", "orden", "El cuerpo de la petición no es válido.")]
+    [InlineData("""{"nombre":"Ok","orden":"3","precio":45}""", "orden", "El cuerpo de la petición no es válido.")]
+    [InlineData("""{"nombre":"Ok","orden":1,"precio":45,"ingredientes":[Treinta1]}""", "ingredientes", "No puede haber más de 30 ingredientes")]
+    [InlineData("""{"nombre":"Ok","orden":1,"precio":45,"ingredientes":["Sal","  "]}""", "ingredientes", "El ingrediente 2 está vacío")]
+    [InlineData("""{"nombre":"Ok","orden":1,"precio":45,"ingredientes":["Largo41"]}""", "ingredientes", "El ingrediente 1 no puede superar 40 caracteres")]
+    [InlineData("""{"nombre":"Ok","orden":1,"precio":45,"ingredientes":[" crema ","Crema"]}""", "ingredientes", "El ingrediente 2 está repetido")]
     public async Task DatosInvalidos_dan_400_por_campo(string cuerpo, string campo, string mensaje)
     {
         var json = cuerpo.Replace("Largo61", Largo61).Replace("Largo25", Largo25)
@@ -171,7 +207,7 @@ public sealed class PlatillosEndpointsTests : IDisposable
         SembrarPlatillo(_a.Id, _pozoles.Id, "Pozole rojo", "Pozole");
 
         var respuesta = await PostJsonAsync(
-            AdminDeA(), Ruta, """{"nombre":" POZOLE ROJO ","nombreCorto":" pozole ","orden":2}""");
+            AdminDeA(), Ruta, """{"nombre":" POZOLE ROJO ","nombreCorto":" pozole ","orden":2,"precio":45}""");
 
         Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
         Assert.Equal("application/problem+json", respuesta.Content.Headers.ContentType?.MediaType);
@@ -191,7 +227,7 @@ public sealed class PlatillosEndpointsTests : IDisposable
     [Fact(DisplayName = "006/RF-04: un platillo puede llamarse como una categoría")]
     public async Task Platillo_puede_llamarse_como_una_categoria()
     {
-        var respuesta = await PostJsonAsync(AdminDeA(), Ruta, """{"nombre":"Pozoles","orden":1}""");
+        var respuesta = await PostJsonAsync(AdminDeA(), Ruta, """{"nombre":"Pozoles","orden":1,"precio":45}""");
 
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
     }
@@ -552,7 +588,7 @@ public sealed class PlatillosEndpointsTests : IDisposable
         Assert.Equal(["Pozole rojo"], Nombres(lista));
         Assert.False(lista.GetProperty("elementos")[0].GetProperty("activo").GetBoolean());
 
-        var repetido = await PostJsonAsync(cliente, Ruta, """{"nombre":"pozole rojo","orden":2}""");
+        var repetido = await PostJsonAsync(cliente, Ruta, """{"nombre":"pozole rojo","orden":2,"precio":45}""");
         Assert.Equal(HttpStatusCode.Conflict, repetido.StatusCode);
 
         var encender = await PutJsonAsync(cliente, $"{RutaPlatillo(platillo.Id)}/estado", """{"activo":true}""");
@@ -626,7 +662,7 @@ public sealed class PlatillosEndpointsTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
         Assert.Equal(0, respuesta.Content.Headers.ContentLength ?? 0);
         Assert.Empty((await LeerAsync(await cliente.GetAsync(Ruta))).GetProperty("elementos").EnumerateArray());
-        var alta = await PostJsonAsync(cliente, Ruta, """{"nombre":"Pozole rojo","orden":1}""");
+        var alta = await PostJsonAsync(cliente, Ruta, """{"nombre":"Pozole rojo","orden":1,"precio":45}""");
         Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
         Assert.NotNull(platillo.EliminadaEn);
         Assert.Contains(platillo, _fabrica.Platillos.Platillos);

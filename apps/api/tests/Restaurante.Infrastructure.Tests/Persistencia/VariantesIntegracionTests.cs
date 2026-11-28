@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.Platillos;
+using Restaurante.Application.Features.Platillos.CrearPlatillo;
 using Restaurante.Application.Features.Platillos.EliminarPlatillo;
 using Restaurante.Application.Features.Variantes;
 using Restaurante.Application.Features.Variantes.EditarVariante;
@@ -322,6 +324,38 @@ public sealed class VariantesIntegracionTests(PostgresFixture postgres)
         await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
         {
             Assert.Null(await new VarianteRepository(ctx).ObtenerPorIdAsync(grande.Id, CancellationToken.None));
+        }
+    }
+
+    [Fact(DisplayName = "007/RF-01: platillo y Regular se guardan en el mismo guardado")]
+    public async Task Platillo_y_Regular_se_guardan_en_el_mismo_guardado()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var c = await SembrarCategoriaAsync(cadena, r, "Sopas");
+
+        Guid platilloId;
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            var platillos = new PlatilloRepository(ctx);
+            var handler = new CrearPlatilloHandler(
+                new CategoriaRepository(ctx), platillos, new VarianteRepository(ctx),
+                new ComprobadorUnicidadPlatillo(platillos), new RelojDePrueba(Ahora), new ContextoRestauranteFijo(r));
+            var dto = await handler.Handle(
+                new CrearPlatilloCommand(c, new DatosPlatilloDto("Pozole", null, null, 1, null), 45.5m),
+                CancellationToken.None);
+            platilloId = dto.Id;
+        }
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            Assert.NotNull(await new PlatilloRepository(ctx).ObtenerPorIdAsync(platilloId, CancellationToken.None));
+            var lista = await new VarianteRepository(ctx).ListarPorPlatilloAsync(platilloId, CancellationToken.None);
+            var regular = Assert.Single(lista);
+            Assert.Equal("Regular", regular.Nombre);
+            Assert.Equal(45.50m, regular.Precio);
+            Assert.True(regular.Activa);
+            Assert.Equal(Ahora, regular.CreadaEn);
         }
     }
 }

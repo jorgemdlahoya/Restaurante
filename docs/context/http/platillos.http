@@ -25,6 +25,9 @@ Content-Type: application/json
 # como 1.5 o "3" da 400 en "orden"). ingredientes: opcional (ausente = lista vacía), hasta 30, cada uno de 1-40
 # caracteres, sin repetidos sin distinguir mayúsculas ni espacios; se guardan recortados y en su orden.
 # 400 por campo si un formato es inválido (errors.ingredientes: "El ingrediente 2 está repetido", ...).
+# precio (007/RF-01): obligatorio, número JSON estricto de 0.00 a 99,999.99 con hasta 2 decimales; se guarda como precio de la
+# variante "Regular" que se crea junto con el platillo (mismo guardado). Ausente, negativo, > 99,999.99 o con 3 decimales da
+# 400 en "precio" ("El precio es obligatorio", ...); un texto como "45" da 400 en "precio" ("El cuerpo de la petición no es válido.").
 # 404 "Categoría no encontrada" si la categoría no existe, está eliminada o es de otro restaurante.
 # 400 en categoriaId ("La categoría está inactiva") si la categoría está inactiva.
 # 409 si el nombre o el nombre corto ya existen entre los platillos del restaurante (sin distinguir mayúsculas ni
@@ -40,6 +43,7 @@ Content-Type: application/json
   "nombreCorto": "<NOMBRE_CORTO_OPCIONAL>",
   "descripcion": "<DESCRIPCION_OPCIONAL>",
   "orden": 1,
+  "precio": 45.5,
   "ingredientes": ["<INGREDIENTE_1>", "<INGREDIENTE_2>"]
 }
 

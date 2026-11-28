@@ -546,3 +546,12 @@ cuerpo; la variante sale de la lista y libera su nombre y SKU (007/RF-09). Si `I
 extensiones (007/RF-10). 404 `Variante no encontrada` si no existe, ya está eliminada, es de otro restaurante o su platillo no
 está disponible (007/RF-11). `EliminarPlatilloHandler` también marca cada variante del platillo con la misma fecha y guarda una
 sola vez (mismo `DbContext`), así que sus SKU y nombres quedan libres (007/RF-13).
+
+## CrearPlatilloCommand (precio y variante Regular)
+
+`CrearPlatilloCommand(CategoriaId, Datos, Precio?)` → `POST /api/r/{slug}/categorias/{id}/platillos` (007/RF-01). El cuerpo suma
+`precio` (número JSON estricto: `"45"` entre comillas da 400 en `precio` con `El cuerpo de la petición no es válido.`).
+`CrearPlatilloValidator` añade la clave `precio` traduciendo `PrecioVariante.Errores` (obligatorio, no negativo, máximo 99,999.99,
+2 decimales). El orden de errores no cambia (400 → 404 categoría → 400 categoría inactiva → 409) y, si todo pasa, el handler agrega
+el platillo y `Variante.Regular(...)` con ese precio mediante `IVarianteRepository.Agregar` y guarda una sola vez (mismo
+`DbContext`). La respuesta (`PlatilloDto`) no cambia.
