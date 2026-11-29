@@ -283,6 +283,23 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 - Editar y cambiar estado cargan la variante y comprueban que su platillo siga disponible (si no, 404 `Variante no
   encontrada`); la edición comprueba unicidad excluyendo la propia variante.
 
+### Grupos de modificadores: persistencia (009, migración `GruposModificadores`)
+
+- `grupos_modificadores`: `id`, `restaurante_id` (FK `Restrict`), `nombre` varchar(24), `nombre_normalizado`, `minimo`,
+  `maximo`, `activo`, `creado_en`, `eliminada_en` nulo (borrado lógico). Check `ck_grupos_modificadores_regla`
+  (`minimo >= 0 and maximo between 1 and 10 and minimo <= maximo`) e índice único parcial
+  `ix_grupos_modificadores_restaurante_nombre` (`restaurante_id`, `nombre_normalizado`, `eliminada_en IS NULL`).
+- `grupos_platillo` (PK compuesta `pk_grupos_platillo` = `grupo_id`, `platillo_id`; `restaurante_id`, `vinculado_en`;
+  índice `ix_grupos_platillo_platillo` por `platillo_id`, `vinculado_en`) y `grupos_variante` (PK
+  `pk_grupos_variante` = `grupo_id`, `variante_id`; índice `ix_grupos_variante_variante`). Todas las FK son `Restrict`.
+- Las tres tablas quedan bajo el filtro global de restaurante (`IEntidadDeRestaurante`); `grupos_modificadores`
+  además bajo el de eliminados (`IEliminable`).
+- `GrupoModificadoresRepository` (puerto `IGrupoModificadoresRepository`): `platillosQueLoUsan` se calcula en SQL en
+  una sola consulta (unión de `grupos_platillo` y `grupos_variante` → `variantes`, platillos no eliminados, sin
+  duplicar un platillo vinculado por varias rutas). Obtener, `…ParaModificar` y `ObtenerVinculo…` usan seguimiento
+  (necesario para quitar vínculos en cascada); los `Listar…` usan `AsNoTracking`. `UniqueViolation` del nombre →
+  `ConflictoCamposException` (`nombre`); de una PK de vínculo → `ConflictoException` (`MensajesGrupo.YaVinculado`).
+
 ## Directorio público de sucursales (feature 008)
 
 - `GET /api/r/{slug}/directorio` (`DirectorioController`, `[EndpointAnonimo]`, sin token): lista las sucursales

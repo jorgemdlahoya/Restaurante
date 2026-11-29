@@ -92,6 +92,119 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("Restaurante.Domain.Menu.GrupoModificadores", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateTimeOffset?>("EliminadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("eliminada_en");
+
+                    b.Property<int>("Maximo")
+                        .HasColumnType("integer")
+                        .HasColumnName("maximo");
+
+                    b.Property<int>("Minimo")
+                        .HasColumnType("integer")
+                        .HasColumnName("minimo");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("NombreNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("nombre_normalizado");
+
+                    b.Property<Guid>("RestauranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("restaurante_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RestauranteId", "NombreNormalizado")
+                        .IsUnique()
+                        .HasDatabaseName("ix_grupos_modificadores_restaurante_nombre")
+                        .HasFilter("eliminada_en IS NULL");
+
+                    b.ToTable("grupos_modificadores", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_grupos_modificadores_regla", "minimo >= 0 and maximo between 1 and 10 and minimo <= maximo");
+                        });
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.Menu.GrupoPlatillo", b =>
+                {
+                    b.Property<Guid>("GrupoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grupo_id");
+
+                    b.Property<Guid>("PlatilloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("platillo_id");
+
+                    b.Property<Guid>("RestauranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("restaurante_id");
+
+                    b.Property<DateTimeOffset>("VinculadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vinculado_en");
+
+                    b.HasKey("GrupoId", "PlatilloId")
+                        .HasName("pk_grupos_platillo");
+
+                    b.HasIndex("RestauranteId");
+
+                    b.HasIndex("PlatilloId", "VinculadoEn")
+                        .HasDatabaseName("ix_grupos_platillo_platillo");
+
+                    b.ToTable("grupos_platillo", (string)null);
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.Menu.GrupoVariante", b =>
+                {
+                    b.Property<Guid>("GrupoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grupo_id");
+
+                    b.Property<Guid>("VarianteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variante_id");
+
+                    b.Property<Guid>("RestauranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("restaurante_id");
+
+                    b.Property<DateTimeOffset>("VinculadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vinculado_en");
+
+                    b.HasKey("GrupoId", "VarianteId")
+                        .HasName("pk_grupos_variante");
+
+                    b.HasIndex("RestauranteId");
+
+                    b.HasIndex("VarianteId", "VinculadoEn")
+                        .HasDatabaseName("ix_grupos_variante_variante");
+
+                    b.ToTable("grupos_variante", (string)null);
+                });
+
             modelBuilder.Entity("Restaurante.Domain.Menu.Platillo", b =>
                 {
                     b.Property<Guid>("Id")
@@ -601,6 +714,57 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                     b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
                         .WithMany()
                         .HasForeignKey("RestauranteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.Menu.GrupoModificadores", b =>
+                {
+                    b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
+                        .WithMany()
+                        .HasForeignKey("RestauranteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.Menu.GrupoPlatillo", b =>
+                {
+                    b.HasOne("Restaurante.Domain.Menu.GrupoModificadores", null)
+                        .WithMany()
+                        .HasForeignKey("GrupoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Menu.Platillo", null)
+                        .WithMany()
+                        .HasForeignKey("PlatilloId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
+                        .WithMany()
+                        .HasForeignKey("RestauranteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.Menu.GrupoVariante", b =>
+                {
+                    b.HasOne("Restaurante.Domain.Menu.GrupoModificadores", null)
+                        .WithMany()
+                        .HasForeignKey("GrupoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
+                        .WithMany()
+                        .HasForeignKey("RestauranteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Menu.Variante", null)
+                        .WithMany()
+                        .HasForeignKey("VarianteId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
