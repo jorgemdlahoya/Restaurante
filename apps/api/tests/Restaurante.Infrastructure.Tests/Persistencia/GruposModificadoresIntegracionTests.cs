@@ -362,4 +362,76 @@ public sealed class GruposModificadoresIntegracionTests(PostgresFixture postgres
         Assert.Empty(await repo.ListarConUsoAsync(CancellationToken.None));
         Assert.Empty(await repo.ListarDePlatilloAsync(p, CancellationToken.None));
     }
+
+    private sealed class RelojDePrueba(DateTimeOffset ahora) : Restaurante.Application.Abstracciones.IReloj
+    {
+        public DateTimeOffset Ahora { get; } = ahora;
+    }
+
+    [Fact(DisplayName = "009/RF-15: eliminar un platillo con variantes vinculadas borra los vínculos en la base")]
+    public async Task Eliminar_platillo_con_variantes_vinculadas_borra_los_vinculos_en_la_base()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var p = await SembrarPlatilloAsync(cadena, r, "Pozole");
+        var otro = await SembrarPlatilloAsync(cadena, r, "Menudo");
+        var v1 = await SembrarVarianteAsync(cadena, r, p, "Grande");
+        var v2 = await SembrarVarianteAsync(cadena, r, p, "Chica");
+        var vOtro = await SembrarVarianteAsync(cadena, r, otro, "Unica");
+        var g = await GuardarGrupoAsync(cadena, r, "Picoso");
+        var h = await GuardarGrupoAsync(cadena, r, "Extras");
+        await VincularPlatilloAsync(cadena, r, g.Id, p, Ahora);
+        await VincularVarianteAsync(cadena, r, h.Id, v1, Ahora);
+        await VincularVarianteAsync(cadena, r, h.Id, v2, Ahora);
+        await VincularVarianteAsync(cadena, r, h.Id, vOtro, Ahora);
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            var handler = new Restaurante.Application.Features.Platillos.EliminarPlatillo.EliminarPlatilloHandler(
+                new PlatilloRepository(ctx), new VarianteRepository(ctx), new GrupoModificadoresRepository(ctx),
+                new RelojDePrueba(Ahora.AddDays(1)));
+            await handler.Handle(
+                new Restaurante.Application.Features.Platillos.EliminarPlatillo.EliminarPlatilloCommand(p),
+                CancellationToken.None);
+        }
+
+        await using var nuevo = PostgresFixture.CrearContexto(cadena, r);
+        var lector = new GrupoModificadoresRepository(nuevo);
+        Assert.Empty(await lector.ListarDePlatilloAsync(p, CancellationToken.None));
+        Assert.Empty(await lector.ListarDeVariantesAsync([v1, v2], CancellationToken.None));
+        Assert.False(await lector.TieneVinculosAsync(g.Id, CancellationToken.None));
+        // El vínculo de otro platillo sigue y el grupo cuenta sólo ese platillo.
+        Assert.Equal(vOtro, Assert.Single(await lector.ListarDeVariantesAsync([vOtro], CancellationToken.None)).VarianteId);
+        Assert.Equal(1, await nuevo.Set<GrupoVariante>().IgnoreQueryFilters().CountAsync());
+        Assert.Equal(0, await nuevo.Set<GrupoPlatillo>().IgnoreQueryFilters().CountAsync());
+        Assert.Equal(1, await lector.ContarPlatillosQueLoUsanAsync(h.Id, CancellationToken.None));
+    }
+
+    [Fact(DisplayName = "009/RF-15: eliminar una variante borra sus vínculos en la base")]
+    public async Task Eliminar_variante_borra_sus_vinculos_en_la_base()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var p = await SembrarPlatilloAsync(cadena, r, "Pozole");
+        var v1 = await SembrarVarianteAsync(cadena, r, p, "Grande");
+        var v2 = await SembrarVarianteAsync(cadena, r, p, "Chica");
+        var g = await GuardarGrupoAsync(cadena, r, "Picoso");
+        await VincularVarianteAsync(cadena, r, g.Id, v1, Ahora);
+        await VincularVarianteAsync(cadena, r, g.Id, v2, Ahora);
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            var handler = new Restaurante.Application.Features.Variantes.EliminarVariante.EliminarVarianteHandler(
+                new PlatilloRepository(ctx), new VarianteRepository(ctx), new GrupoModificadoresRepository(ctx),
+                new RelojDePrueba(Ahora.AddDays(1)));
+            await handler.Handle(
+                new Restaurante.Application.Features.Variantes.EliminarVariante.EliminarVarianteCommand(v1),
+                CancellationToken.None);
+        }
+
+        await using var nuevo = PostgresFixture.CrearContexto(cadena, r);
+        var lector = new GrupoModificadoresRepository(nuevo);
+        Assert.Equal(v2, Assert.Single(await lector.ListarDeVariantesAsync([v1, v2], CancellationToken.None)).VarianteId);
+        Assert.Equal(1, await nuevo.Set<GrupoVariante>().IgnoreQueryFilters().CountAsync());
+    }
 }

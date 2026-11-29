@@ -11,11 +11,18 @@ public class EliminarPlatilloTests
     private static readonly Guid RestauranteId = Guid.NewGuid();
     private readonly ContextoRestauranteFalso _contexto = new(RestauranteId);
     private readonly PlatilloRepositoryEnMemoria _platillos;
+    private readonly VarianteRepositoryEnMemoria _variantes;
+    private readonly GrupoModificadoresRepositoryEnMemoria _grupos;
     private readonly RelojFijo _reloj = new();
 
-    public EliminarPlatilloTests() => _platillos = new(_contexto);
+    public EliminarPlatilloTests()
+    {
+        _platillos = new(_contexto);
+        _variantes = new(_contexto);
+        _grupos = new(_contexto, _platillos, _variantes);
+    }
 
-    private EliminarPlatilloHandler Handler() => new(_platillos, new VarianteRepositoryEnMemoria(_contexto), _reloj);
+    private EliminarPlatilloHandler Handler() => new(_platillos, _variantes, _grupos, _reloj);
 
     private Platillo Sembrar(string nombre, Guid? restauranteId = null)
     {
@@ -50,6 +57,33 @@ public class EliminarPlatilloTests
         Assert.Equal(MensajesPlatillo.NoEncontrado, ex.Message);
         Assert.Null(p.EliminadaEn);
         Assert.Equal(0, _platillos.GuardadosLlamados);
+    }
+
+    [Fact(DisplayName = "009/RF-15: eliminar un platillo quita sus vínculos y los de sus variantes")]
+    public async Task EliminarQuitaSusVinculosYLosDeSusVariantes()
+    {
+        var p = Sembrar("Pozole");
+        var otro = Sembrar("Tacos");
+        var v1 = Variante.Crear(RestauranteId, p.Id, new DatosVariante("Chica", 10m, null), _reloj.Ahora);
+        var v2 = Variante.Crear(RestauranteId, p.Id, new DatosVariante("Grande", 20m, null), _reloj.Ahora);
+        var vAjena = Variante.Crear(RestauranteId, otro.Id, new DatosVariante("Chica", 10m, null), _reloj.Ahora);
+        _variantes.Agregar(v1);
+        _variantes.Agregar(v2);
+        _variantes.Agregar(vAjena);
+        var grupo = GrupoModificadores.Crear(RestauranteId, new DatosGrupoModificadores("Salsas", 0, 2), _reloj.Ahora);
+        _grupos.Agregar(grupo);
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, grupo.Id, p.Id, _reloj.Ahora));
+        _grupos.AgregarVinculo(GrupoVariante.Crear(RestauranteId, grupo.Id, v1.Id, _reloj.Ahora));
+        _grupos.AgregarVinculo(GrupoVariante.Crear(RestauranteId, grupo.Id, v2.Id, _reloj.Ahora));
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, grupo.Id, otro.Id, _reloj.Ahora));
+        _grupos.AgregarVinculo(GrupoVariante.Crear(RestauranteId, grupo.Id, vAjena.Id, _reloj.Ahora));
+
+        await Handler().Handle(new EliminarPlatilloCommand(p.Id), CancellationToken.None);
+
+        var restante = Assert.Single(_grupos.VinculosPlatillo);
+        Assert.Equal(otro.Id, restante.PlatilloId);
+        Assert.Equal(vAjena.Id, Assert.Single(_grupos.VinculosVariante).VarianteId);
+        Assert.Equal(1, await _grupos.ContarPlatillosQueLoUsanAsync(grupo.Id, CancellationToken.None));
     }
 
     [Fact(DisplayName = "006/RF-10: un platillo ya eliminado lanza no encontrado")]

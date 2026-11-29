@@ -226,3 +226,9 @@
   inactivo sí se vincula) → 409 `El grupo ya está vinculado` → (variante) 409 `El grupo ya aplica a todo el platillo`. Vincular al
   platillo absorbe los `GrupoVariante` del mismo grupo en sus variantes no eliminadas, en un solo guardado. Desvincular: 404
   destino → 404 `Vínculo no encontrado`.
+- **GruposDePlatilloDto / GruposDeVarianteDto / ObtenerGruposDePlatilloQuery / ObtenerGruposDeVarianteQuery** (009/RF-15..RF-17):
+  `GET platillos/{id}/grupos-modificadores` → 200 `{ platillo: GrupoModificadoresDto[], variantes: [{ varianteId, nombre, grupos }] }`
+  (variantes en el orden de 007/RF-05, `grupos: []` si no tienen); `GET variantes/{id}/grupos-modificadores` → 200 con los grupos
+  efectivos (primero los del platillo, después los propios). 404 `Platillo no encontrado` / `Variante no encontrada`. Sin N+1:
+  `ListarDePlatilloAsync` + `ListarDeVariantesAsync(ids)`. `EliminarPlatilloHandler` y `EliminarVarianteHandler` quitan los vínculos
+  (lecturas `…ParaModificarAsync` con seguimiento) en el mismo guardado que la eliminación.

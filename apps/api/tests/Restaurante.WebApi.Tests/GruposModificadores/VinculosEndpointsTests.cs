@@ -305,6 +305,141 @@ public sealed class VinculosEndpointsTests : IDisposable
         Assert.Empty(_fabrica.Grupos.VinculosVariante);
     }
 
+    private static async Task<JsonElement> LeerAsync(HttpResponseMessage respuesta)
+    {
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        using var json = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+        return json.RootElement.Clone();
+    }
+
+    private static string[] Nombres(JsonElement lista) =>
+        lista.EnumerateArray().Select(g => g.GetProperty("nombre").GetString()!).ToArray();
+
+    [Fact(DisplayName = "009/RF-16: GET de platillo devuelve sus grupos y los de cada variante")]
+    public async Task Get_de_platillo_devuelve_sus_grupos_y_los_de_cada_variante()
+    {
+        var platillo = SembrarPlatillo(_a.Id);
+        var chica = SembrarVariante(_a.Id, platillo.Id, "Chica");
+        var grande = SembrarVariante(_a.Id, platillo.Id, "Grande");
+        var salsas = SembrarGrupo(_a.Id);
+        var tamano = SembrarGrupo(_a.Id, "Tamaño");
+        var cliente = AdminDeA();
+        await VincularAsync(cliente, RutaPlatillo(platillo.Id), salsas.Id);
+        await VincularAsync(cliente, RutaVariante(chica.Id), tamano.Id);
+
+        var cuerpo = await LeerAsync(await cliente.GetAsync(RutaPlatillo(platillo.Id)));
+
+        Assert.Equal(["Salsas"], Nombres(cuerpo.GetProperty("platillo")));
+        var variantes = cuerpo.GetProperty("variantes").EnumerateArray().ToArray();
+        Assert.Equal(2, variantes.Length);
+        Assert.Equal(chica.Id, variantes[0].GetProperty("varianteId").GetGuid());
+        Assert.Equal("Chica", variantes[0].GetProperty("nombre").GetString());
+        Assert.Equal(["Tamaño"], Nombres(variantes[0].GetProperty("grupos")));
+        Assert.Equal(grande.Id, variantes[1].GetProperty("varianteId").GetGuid());
+        Assert.Equal(JsonValueKind.Array, variantes[1].GetProperty("grupos").ValueKind);
+        Assert.Equal(0, variantes[1].GetProperty("grupos").GetArrayLength());
+        var primero = cuerpo.GetProperty("platillo")[0];
+        Assert.Equal(1, primero.GetProperty("platillosQueLoUsan").GetInt32());
+        Assert.Equal(salsas.Id, primero.GetProperty("id").GetGuid());
+    }
+
+    [Fact(DisplayName = "009/RF-17: GET de variante devuelve primero los del platillo y después los propios")]
+    public async Task Get_de_variante_devuelve_primero_los_del_platillo()
+    {
+        var platillo = SembrarPlatillo(_a.Id);
+        var variante = SembrarVariante(_a.Id, platillo.Id);
+        var propio = SembrarGrupo(_a.Id, "Aderezos");
+        var delPlatillo = SembrarGrupo(_a.Id, "Salsas");
+        var cliente = AdminDeA();
+        await VincularAsync(cliente, RutaVariante(variante.Id), propio.Id);
+        await VincularAsync(cliente, RutaPlatillo(platillo.Id), delPlatillo.Id);
+
+        var cuerpo = await LeerAsync(await cliente.GetAsync(RutaVariante(variante.Id)));
+
+        Assert.Equal(["Salsas", "Aderezos"], Nombres(cuerpo));
+    }
+
+    [Fact(DisplayName = "009/RF-17: el grupo de una variante sólo aparece al consultar esa variante")]
+    public async Task Grupo_de_una_variante_solo_aparece_en_esa_variante()
+    {
+        var platillo = SembrarPlatillo(_a.Id);
+        var chica = SembrarVariante(_a.Id, platillo.Id, "Chica");
+        var grande = SembrarVariante(_a.Id, platillo.Id, "Grande");
+        var grupo = SembrarGrupo(_a.Id);
+        var cliente = AdminDeA();
+        await VincularAsync(cliente, RutaVariante(chica.Id), grupo.Id);
+
+        var deChica = await LeerAsync(await cliente.GetAsync(RutaVariante(chica.Id)));
+        var deGrande = await LeerAsync(await cliente.GetAsync(RutaVariante(grande.Id)));
+        var delPlatillo = await LeerAsync(await cliente.GetAsync(RutaPlatillo(platillo.Id)));
+
+        Assert.Equal(["Salsas"], Nombres(deChica));
+        Assert.Equal(0, deGrande.GetArrayLength());
+        Assert.Equal(0, delPlatillo.GetProperty("platillo").GetArrayLength());
+    }
+
+    [Fact(DisplayName = "009/RF-16: los GET dan 404 para destinos inexistentes o de otro restaurante")]
+    public async Task Get_da_404_para_destinos_no_disponibles()
+    {
+        var cliente = AdminDeA();
+        var platilloB = SembrarPlatillo(_b.Id);
+        var varianteB = SembrarVariante(_b.Id, platilloB.Id);
+
+        await AssertProblemaAsync(await cliente.GetAsync(RutaPlatillo(Guid.NewGuid())),
+            HttpStatusCode.NotFound, "No encontrado", "Platillo no encontrado");
+        await AssertProblemaAsync(await cliente.GetAsync(RutaPlatillo(platilloB.Id)),
+            HttpStatusCode.NotFound, "No encontrado", "Platillo no encontrado");
+        await AssertProblemaAsync(await cliente.GetAsync(RutaVariante(Guid.NewGuid())),
+            HttpStatusCode.NotFound, "No encontrado", "Variante no encontrada");
+        await AssertProblemaAsync(await cliente.GetAsync(RutaVariante(varianteB.Id)),
+            HttpStatusCode.NotFound, "No encontrado", "Variante no encontrada");
+    }
+
+    [Fact(DisplayName = "009/RF-15: eliminar un platillo quita sus vínculos y los de sus variantes")]
+    public async Task Eliminar_platillo_quita_sus_vinculos_y_el_grupo_se_puede_eliminar()
+    {
+        var platillo = SembrarPlatillo(_a.Id);
+        var variante = SembrarVariante(_a.Id, platillo.Id);
+        var enPlatillo = SembrarGrupo(_a.Id);
+        var enVariante = SembrarGrupo(_a.Id, "Extras");
+        var cliente = AdminDeA();
+        await VincularAsync(cliente, RutaPlatillo(platillo.Id), enPlatillo.Id);
+        await VincularAsync(cliente, RutaVariante(variante.Id), enVariante.Id);
+
+        var eliminado = await cliente.DeleteAsync($"/api/r/resto-a/platillos/{platillo.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, eliminado.StatusCode);
+        Assert.Empty(_fabrica.Grupos.VinculosPlatillo);
+        Assert.Empty(_fabrica.Grupos.VinculosVariante);
+        foreach (var grupo in new[] { enPlatillo, enVariante })
+        {
+            var respuesta = await cliente.DeleteAsync($"/api/r/resto-a/grupos-modificadores/{grupo.Id}");
+            Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+        }
+    }
+
+    [Fact(DisplayName = "009/RF-15: eliminar una variante quita sus vínculos; la única variante da 409 y no cambia nada")]
+    public async Task Eliminar_variante_quita_sus_vinculos()
+    {
+        var platillo = SembrarPlatillo(_a.Id);
+        var chica = SembrarVariante(_a.Id, platillo.Id, "Chica");
+        var grande = SembrarVariante(_a.Id, platillo.Id, "Grande");
+        var grupo = SembrarGrupo(_a.Id);
+        var cliente = AdminDeA();
+        await VincularAsync(cliente, RutaVariante(chica.Id), grupo.Id);
+        await VincularAsync(cliente, RutaVariante(grande.Id), grupo.Id);
+
+        var eliminada = await cliente.DeleteAsync($"/api/r/resto-a/variantes/{chica.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, eliminada.StatusCode);
+        Assert.Equal(grande.Id, Assert.Single(_fabrica.Grupos.VinculosVariante).VarianteId);
+
+        var unica = await cliente.DeleteAsync($"/api/r/resto-a/variantes/{grande.Id}");
+
+        Assert.Equal(HttpStatusCode.Conflict, unica.StatusCode);
+        Assert.Single(_fabrica.Grupos.VinculosVariante);
+    }
+
     [Fact(DisplayName = "009/RNF-01: no se vincula un grupo del restaurante A a un platillo del B")]
     public async Task No_se_vincula_entre_restaurantes()
     {

@@ -639,3 +639,15 @@ responden 204 (009/RF-10 a RF-14). Orden al vincular: 400 `El grupo es obligator
 inactivo es válido), 409 `El grupo ya está vinculado`, y sólo en variante 409 `El grupo ya aplica a todo el platillo`. Al vincular
 a un platillo se quitan los `GrupoVariante` del mismo grupo en sus variantes no eliminadas, en un solo guardado. Al desvincular:
 404 del destino y después 404 `Vínculo no encontrado`.
+
+## Grupos efectivos de un platillo y de una variante (GruposDePlatilloDto)
+
+`GET api/r/{slug}/platillos/{platilloId}/grupos-modificadores` (`ObtenerGruposDePlatilloQuery`) responde 200 con
+`GruposDePlatilloDto { platillo: GrupoModificadoresDto[], variantes: [{ varianteId, nombre, grupos }] }`: los grupos de todo el
+platillo y los de cada variante no eliminada, en el orden de 007/RF-05; una variante sin grupos trae `grupos: []`
+(009/RF-16). `GET api/r/{slug}/variantes/{varianteId}/grupos-modificadores` (`ObtenerGruposDeVarianteQuery`) responde 200 con la
+lista de grupos efectivos de la variante: primero los de su platillo y después los propios, por fecha de vínculo y grupo; el
+grupo de otra variante no aparece (009/RF-17). 404 `Platillo no encontrado` o `Variante no encontrada` (también de otro
+restaurante). Cada consulta usa un número fijo de lecturas, nunca una por grupo (RNF-02). Al eliminar un platillo, sus vínculos
+y los de sus variantes se quitan en el mismo guardado; al eliminar una variante, los suyos (después de la comprobación de la
+única variante) (009/RF-15).

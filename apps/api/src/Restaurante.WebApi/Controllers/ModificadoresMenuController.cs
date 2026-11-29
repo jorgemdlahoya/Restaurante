@@ -1,7 +1,10 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Restaurante.Application.Features.GruposModificadores;
 using Restaurante.Application.Features.GruposModificadores.DesvincularGrupoDePlatillo;
 using Restaurante.Application.Features.GruposModificadores.DesvincularGrupoDeVariante;
+using Restaurante.Application.Features.GruposModificadores.ObtenerGruposDePlatillo;
+using Restaurante.Application.Features.GruposModificadores.ObtenerGruposDeVariante;
 using Restaurante.Application.Features.GruposModificadores.VincularGrupoAPlatillo;
 using Restaurante.Application.Features.GruposModificadores.VincularGrupoAVariante;
 using Restaurante.Domain.Usuarios;
@@ -12,7 +15,7 @@ namespace Restaurante.WebApi.Controllers;
 /// <summary>Cuerpo del vínculo. <c>GrupoId</c> es anulable para que su ausencia la valide FluentValidation.</summary>
 public sealed record VinculoPeticion(Guid? GrupoId);
 
-/// <summary>Vincula y desvincula grupos de modificadores de platillos y variantes (009/RF-10 a RF-14).</summary>
+/// <summary>Vincula, desvincula y consulta grupos de modificadores de platillos y variantes (009/RF-10 a RF-17).</summary>
 [ApiController]
 [Route("api/r/{slug}")]
 [RequiereRol(Rol.AdministradorGeneral)]
@@ -21,6 +24,18 @@ public sealed record VinculoPeticion(Guid? GrupoId);
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")] // Destino, grupo o vínculo
 public sealed class ModificadoresMenuController(IMediator mediador) : ControllerBase
 {
+    [HttpGet("platillos/{platilloId:guid}/grupos-modificadores")]
+    [ProducesResponseType<GruposDePlatilloDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<GruposDePlatilloDto>> ObtenerDePlatillo(
+        string slug, Guid platilloId, CancellationToken ct) =>
+        Ok(await mediador.Send(new ObtenerGruposDePlatilloQuery(platilloId), ct));
+
+    [HttpGet("variantes/{varianteId:guid}/grupos-modificadores")]
+    [ProducesResponseType<IReadOnlyList<GrupoModificadoresDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<GrupoModificadoresDto>>> ObtenerDeVariante(
+        string slug, Guid varianteId, CancellationToken ct) =>
+        Ok(await mediador.Send(new ObtenerGruposDeVarianteQuery(varianteId), ct));
+
     [HttpPost("platillos/{platilloId:guid}/grupos-modificadores")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]

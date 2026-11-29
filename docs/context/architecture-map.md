@@ -279,7 +279,9 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   `PUT variantes/{id}`, `PUT variantes/{id}/estado`, `DELETE variantes/{id}`). `EliminarVariante` (borrado lógico)
   lanza `UnicaVarianteException` si es la única variante del platillo, que `FiltroExcepciones` traduce a 409.
 - Cambios de la feature 006: `CrearPlatillo` agrega la variante `Regular` en el mismo guardado que el platillo, y
-  `EliminarPlatillo` elimina sus variantes en cascada (borrado lógico, vía `ListarParaModificarAsync`).
+  `EliminarPlatillo` elimina sus variantes en cascada (borrado lógico, vía `ListarParaModificarAsync`). Desde 009 también quita
+  los vínculos de grupos de modificadores del platillo y de sus variantes (y `EliminarVariante` los de la variante) en el mismo
+  guardado, con `IGrupoModificadoresRepository.…ParaModificarAsync` (con seguimiento).
 - Editar y cambiar estado cargan la variante y comprueban que su platillo siga disponible (si no, 404 `Variante no
   encontrada`); la edición comprueba unicidad excluyendo la propia variante.
 

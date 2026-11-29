@@ -113,6 +113,20 @@ Content-Type: application/json
   "grupoId": "{{crearGrupo.response.body.$.id}}"
 }
 
+### Grupos de un platillo y de cada una de sus variantes (009/RF-16, RF-18). Sólo administrador general.
+# 200 { "platillo": [grupo], "variantes": [{ "varianteId", "nombre", "grupos": [grupo] }] }. Variantes en el orden de 007/RF-05; una
+# variante sin grupos trae "grupos": []. 404 "Platillo no encontrado" (también de otro restaurante).
+# @name obtenerGruposDePlatillo
+GET {{baseUrl}}/api/r/{{slug}}/platillos/{{platilloId}}/grupos-modificadores
+Authorization: Bearer {{token}}
+
+### Grupos efectivos de una variante (009/RF-17, RF-18). Sólo administrador general.
+# 200 con una lista de grupos: primero los vinculados a todo el platillo y después los de la variante (por fecha de vínculo y grupo).
+# El grupo de otra variante del platillo no aparece. 404 "Variante no encontrada".
+# @name obtenerGruposDeVariante
+GET {{baseUrl}}/api/r/{{slug}}/variantes/{{varianteId}}/grupos-modificadores
+Authorization: Bearer {{token}}
+
 ### Desvincular un grupo de una variante (009/RF-14, RF-18). Sólo administrador general.
 # 204 sin cuerpo. 404 "Variante no encontrada" va primero; después 404 "Vínculo no encontrado".
 # @name desvincularGrupoDeVariante
