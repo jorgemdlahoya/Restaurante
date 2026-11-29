@@ -118,6 +118,22 @@ public class CalculadoraEstadoAtencionTests
         Assert.Equal("Estamos cerrados por el momento", estado.Mensaje);
     }
 
+    [Fact(DisplayName = "008/RF-02: el detalle trae la próxima apertura")]
+    public void Detalle_trae_la_proxima_apertura()
+    {
+        var horario = Semana((DiaSemana.Lunes, "09:00", "18:00"), (DiaSemana.Martes, "09:00", "18:00"));
+
+        var cerrado = CalculadoraEstadoAtencion.CalcularDetalle(LocalCdmx(4, 19), Cdmx, horario, []);
+        var abierto = CalculadoraEstadoAtencion.CalcularDetalle(LocalCdmx(4, 12), Cdmx, horario, []);
+
+        Assert.False(cerrado.Abierta);
+        Assert.Equal("mañana", cerrado.DiaApertura);
+        Assert.Equal("09:00", cerrado.HoraApertura);
+        Assert.True(abierto.Abierta);
+        Assert.Null(abierto.DiaApertura);
+        Assert.Null(abierto.HoraApertura);
+    }
+
     [Fact(DisplayName = "003/RF-12: usa la zona de la sucursal")]
     public void Usa_la_zona_de_la_sucursal()
     {

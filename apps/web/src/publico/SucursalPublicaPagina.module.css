@@ -1,0 +1,25 @@
+.pagina {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-fondo);
+}
+
+.contenido {
+  flex: 1;
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+  box-sizing: border-box;
+}
+
+.titulo {
+  margin: 0 0 1rem;
+  color: var(--color-oscuro);
+}
+
+.aviso {
+  font-weight: 700;
+  color: var(--color-acento);
+}

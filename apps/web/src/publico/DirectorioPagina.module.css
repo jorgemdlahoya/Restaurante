@@ -1,0 +1,40 @@
+.pagina {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-fondo);
+}
+
+.contenido {
+  flex: 1;
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+  box-sizing: border-box;
+}
+
+.titulo {
+  margin: 0 0 1rem;
+  color: var(--color-oscuro);
+}
+
+.aviso {
+  margin: 0 0 1rem;
+  font-weight: 700;
+  color: var(--color-acento);
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 1rem;
+}
+
+.pie {
+  padding: 1rem;
+  text-align: center;
+}

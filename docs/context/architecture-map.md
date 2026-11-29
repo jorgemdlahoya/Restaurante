@@ -283,6 +283,24 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 - Editar y cambiar estado cargan la variante y comprueban que su platillo siga disponible (si no, 404 `Variante no
   encontrada`); la edición comprueba unicidad excluyendo la propia variante.
 
+## Directorio público de sucursales (feature 008)
+
+- `GET /api/r/{slug}/directorio` (`DirectorioController`, `[EndpointAnonimo]`, sin token): lista las sucursales
+  activas del restaurante de la ruta ordenadas por `Nombre` ordinal, sin paginar, como
+  `[{ nombre, slug, direccion, whatsApp, abierta, estado }]` (`DirectorioSucursalDto`). Nunca expone `id`,
+  `telefono`, `prefijo`, `phoneNumberId` ni `zonaHoraria`. Restaurante inexistente o inactivo: 404
+  `Restaurante no disponible` (lo resuelve `MiddlewareContextoRestaurante`, 002).
+- `ObtenerDirectorioHandler` (`Application/Features/Directorio/ObtenerDirectorio/`) filtra `Activa` sobre
+  `ISucursalRepository.ListarAsync` y pide el estado de cada una a `IEstadoAtencionPorSucursal`; el texto sale de
+  `TextoEstadoDirectorio`.
+- Ámbito por sucursal: el estado de atención depende del horario y los cierres de la sucursal del contexto, que en
+  esta ruta no existe. `EstadoAtencionPorSucursal` (WebApi, scoped) abre un ámbito hijo con `IServiceScopeFactory`,
+  fija en él `ContextoRestaurante` y `ContextoSucursal` y envía `ObtenerDetalleEstadoQuery` con el `IMediator` del
+  ámbito; así el filtro global y los repositorios resuelven esa sucursal y ningún horario afecta a otra (RNF-01).
+  No crea `DbContext` con `new` (Art. 8.3) ni usa `IgnoreQueryFilters` (Art. 12.3).
+- `ObtenerDetalleEstadoHandler` y `ObtenerEstadoAtencionHandler` (003) comparten la carga de horario, cierres y zona en
+  `CargadorEstadoAtencion`; el primero devuelve `EstadoAtencionDetalle` y el segundo conserva su mensaje de 003.
+
 ## Frontend (`apps/web`)
 
 React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, limpieza en
@@ -294,7 +312,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   pisaría la del restaurante.
 - `src/App.tsx`: enrutador (`react-router`; exporta `rutas`). Rutas: `/` (redirige a `/plataforma/login`),
   `/plataforma/login`, `/plataforma/restaurantes` (`RutaProtegida`, rol `administrador_plataforma`),
-  `/r/:slug` con hijas `login`, `inicio`, `elegir-sucursal`, `sucursales`, `sucursales/:sucursal`, `usuarios`, `menu/categorias` y
+  `/r/:slug` con índice `DirectorioPagina` (portada pública, sin `RutaProtegida`), `s/:sucursal` (`SucursalPublicaPagina`, pública) e hijas `login`, `inicio`, `elegir-sucursal`, `sucursales`, `sucursales/:sucursal`, `usuarios`, `menu/categorias` y
   `menu/categorias/:categoriaId/platillos` y `menu/platillos/:platilloId/variantes` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
 - `src/api/`: `cliente.ts` (`pedirApi`, `ErrorApi`, `urlApi`; el token se pasa en cada llamada, nunca
   implícito; `TITULO_SESION_INVALIDA` y `alSesionInvalida`, que avisa a los suscritos cuando una petición con
@@ -329,6 +347,15 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   (`$1,234.50`), aviso si no hay variantes activas, "Platillo no encontrado" ante 404), `FormularioVariante`
   (contador N/24, precio validado con `leerPrecio`), `apiVariantes.ts` (`claveVariantes`) y `precio.ts`. El alta de
   platillo pide "Precio" para la variante "Regular".
+- `src/publico/` (feature 008, sin sesión): `api.ts` (`obtenerDirectorio` sin token, `claveDirectorio`), `whatsApp.ts`
+  (`formatearWhatsApp`, `enlaceWhatsApp`), `TarjetaSucursal` (nombre, dirección, estado, WhatsApp en pestaña nueva y
+  "Pedir en línea": enlace a `/r/{slug}/s/{sucursal}` si está abierta, botón deshabilitado si no) y `DirectorioPagina`
+  (índice de `/r/:slug`: encabezado de marca propio, "Nuestras sucursales", aviso sin sucursales, error de carga que
+  conserva las tarjetas, `refetchInterval: 60_000`, aviso "Esa sucursal no está disponible." si
+  `location.state.sucursalNoDisponible`, y pie "Acceso del personal" hacia `login`), `SucursalPublicaPagina`
+  (`/r/{slug}/s/{sucursal}`: busca la sucursal en el mismo directorio en caché; si está, nombre, "El menú en línea
+  estará disponible pronto", WhatsApp y "Ver todas las sucursales"; si no, `Navigate` a `/r/{slug}` con
+  `state.sucursalNoDisponible`; mientras carga no redirige) y `EncabezadoPublico` (logo y nombre, sin sesión).
 - `src/rutas/`: `RutaProtegida.tsx` (exige rol y, en restaurante, el `slug`; si no, redirige al login).
 - `src/restaurante/`: `DisenoRestaurante` (layout de `/r/:slug`: carga la identidad con `api.ts`, aplica el
   tema con `ProveedorTema` y muestra `RestauranteNoDisponible` ante 404), `LoginRestaurante`,

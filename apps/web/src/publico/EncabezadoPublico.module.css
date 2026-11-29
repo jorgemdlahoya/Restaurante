@@ -1,0 +1,20 @@
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-bottom: 0.375rem solid var(--color-principal);
+}
+
+.logo {
+  max-width: 3rem;
+  max-height: 3rem;
+  object-fit: contain;
+}
+
+.nombre {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-oscuro);
+}

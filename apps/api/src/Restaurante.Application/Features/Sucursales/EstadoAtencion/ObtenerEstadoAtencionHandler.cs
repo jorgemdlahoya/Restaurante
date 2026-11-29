@@ -1,6 +1,5 @@
 using MediatR;
 using Restaurante.Application.Abstracciones;
-using Restaurante.Application.Comun.Excepciones;
 
 namespace Restaurante.Application.Features.Sucursales.EstadoAtencion;
 
@@ -11,15 +10,7 @@ public sealed class ObtenerEstadoAtencionHandler(
 {
     public async Task<EstadoAtencionDto> Handle(ObtenerEstadoAtencionQuery request, CancellationToken cancellationToken)
     {
-        var sucursal = contexto.SucursalId is { } id ? await sucursales.ObtenerPorIdAsync(id, cancellationToken) : null;
-        if (sucursal is null || !sucursal.Activa)
-        {
-            throw new SucursalNoDisponibleException();
-        }
-
-        var zona = TimeZoneInfo.FindSystemTimeZoneById(sucursal.ZonaHoraria);
-        var horario = await sucursales.ObtenerHorarioAsync(cancellationToken);
-        var vigentes = await cierres.ListarDesdeAsync(reloj.Ahora, cancellationToken);
-        return CalculadoraEstadoAtencion.Calcular(reloj.Ahora, zona, horario, vigentes);
+        var i = await CargadorEstadoAtencion.CargarAsync(sucursales, cierres, contexto, reloj, cancellationToken);
+        return CalculadoraEstadoAtencion.Calcular(i.Ahora, i.Zona, i.Horario, i.Cierres);
     }
 }
