@@ -6,6 +6,7 @@ import { VariantesPagina } from './menu/VariantesPagina';
 import { LoginPlataforma } from './plataforma/LoginPlataforma';
 import { RestaurantesPagina } from './plataforma/RestaurantesPagina';
 import { DirectorioPagina } from './publico/DirectorioPagina';
+import { SucursalPublicaPagina } from './publico/SucursalPublicaPagina';
 import { DisenoRestaurante } from './restaurante/DisenoRestaurante';
 import { InicioRestaurante } from './restaurante/InicioRestaurante';
 import { LoginRestaurante } from './restaurante/LoginRestaurante';
@@ -31,6 +32,7 @@ export const rutas: RouteObject[] = [
     element: <DisenoRestaurante />,
     children: [
       { index: true, element: <DirectorioPagina /> },
+      { path: 's/:sucursal', element: <SucursalPublicaPagina /> },
       { path: 'login', element: <LoginRestaurante /> },
       { path: 'inicio', element: <InicioRestaurante /> },
       { path: 'elegir-sucursal', element: <ElegirSucursalPagina /> },

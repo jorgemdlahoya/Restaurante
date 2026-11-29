@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useOutletContext } from 'react-router';
-import { urlApi } from '../api/cliente';
 import type { Identidad } from '../restaurante/api';
 import { claveDirectorio, obtenerDirectorio } from './api';
 import estilos from './DirectorioPagina.module.css';
+import { EncabezadoPublico } from './EncabezadoPublico';
 import { TarjetaSucursal } from './TarjetaSucursal';
 
 export const MENSAJE_SIN_SUCURSALES_DIRECTORIO = 'Por ahora no hay sucursales disponibles.';
@@ -26,12 +26,7 @@ export function DirectorioPagina() {
 
   return (
     <div className={estilos.pagina}>
-      <header className={estilos.marca}>
-        {identidad.logoUrl && (
-          <img className={estilos.logo} src={urlApi(identidad.logoUrl)} alt={`Logo de ${identidad.nombre}`} />
-        )}
-        <p className={estilos.nombre}>{identidad.nombre}</p>
-      </header>
+      <EncabezadoPublico identidad={identidad} />
       <main className={estilos.contenido}>
         <h1 className={estilos.titulo}>Nuestras sucursales</h1>
         {sucursalNoDisponible && (
