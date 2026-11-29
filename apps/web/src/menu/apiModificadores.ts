@@ -46,6 +46,56 @@ export function cambiarEstadoGrupo(
   );
 }
 
+export type GruposDeVariante = { varianteId: string; nombre: string; grupos: GrupoModificadores[] };
+export type GruposDePlatillo = { platillo: GrupoModificadores[]; variantes: GruposDeVariante[] };
+
+const raizMenu = (slugRestaurante: string) => `/api/r/${encodeURIComponent(slugRestaurante)}`;
+const deDestino = (slugRestaurante: string, tipo: 'platillos' | 'variantes', id: string) =>
+  `${raizMenu(slugRestaurante)}/${tipo}/${encodeURIComponent(id)}/grupos-modificadores`;
+
+/** Clave de consulta de los grupos de un platillo y sus variantes. */
+export const claveGruposDePlatillo = (slugRestaurante: string, platilloId: string) => [
+  'grupos-de-platillo',
+  slugRestaurante,
+  platilloId,
+];
+
+export function obtenerGruposDePlatillo(token: string, slugRestaurante: string, platilloId: string): Promise<GruposDePlatillo> {
+  return pedirApi<GruposDePlatillo>(deDestino(slugRestaurante, 'platillos', platilloId), { token });
+}
+
+export function vincularAPlatillo(token: string, slugRestaurante: string, platilloId: string, grupoId: string): Promise<void> {
+  return pedirApi<void>(deDestino(slugRestaurante, 'platillos', platilloId), json('POST', { grupoId }, token));
+}
+
+export function vincularAVariante(token: string, slugRestaurante: string, varianteId: string, grupoId: string): Promise<void> {
+  return pedirApi<void>(deDestino(slugRestaurante, 'variantes', varianteId), json('POST', { grupoId }, token));
+}
+
+export function desvincularDePlatillo(
+  token: string,
+  slugRestaurante: string,
+  platilloId: string,
+  grupoId: string,
+): Promise<void> {
+  return pedirApi<void>(`${deDestino(slugRestaurante, 'platillos', platilloId)}/${encodeURIComponent(grupoId)}`, {
+    method: 'DELETE',
+    token,
+  });
+}
+
+export function desvincularDeVariante(
+  token: string,
+  slugRestaurante: string,
+  varianteId: string,
+  grupoId: string,
+): Promise<void> {
+  return pedirApi<void>(`${deDestino(slugRestaurante, 'variantes', varianteId)}/${encodeURIComponent(grupoId)}`, {
+    method: 'DELETE',
+    token,
+  });
+}
+
 export function eliminarGrupo(token: string, slugRestaurante: string, id: string): Promise<void> {
   return pedirApi<void>(`${raiz(slugRestaurante)}/${encodeURIComponent(id)}`, { method: 'DELETE', token });
 }

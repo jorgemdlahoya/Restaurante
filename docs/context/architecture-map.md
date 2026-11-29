@@ -342,7 +342,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `src/App.tsx`: enrutador (`react-router`; exporta `rutas`). Rutas: `/` (redirige a `/plataforma/login`),
   `/plataforma/login`, `/plataforma/restaurantes` (`RutaProtegida`, rol `administrador_plataforma`),
   `/r/:slug` con índice `DirectorioPagina` (portada pública, sin `RutaProtegida`), `s/:sucursal` (`SucursalPublicaPagina`, pública) e hijas `login`, `inicio`, `elegir-sucursal`, `sucursales`, `sucursales/:sucursal`, `usuarios`, `menu/categorias` y
-  `menu/categorias/:categoriaId/platillos`, `menu/platillos/:platilloId/variantes` y `menu/modificadores` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
+  `menu/categorias/:categoriaId/platillos`, `menu/platillos/:platilloId/variantes`, `menu/platillos/:platilloId/modificadores` y `menu/modificadores` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
 - `src/api/`: `cliente.ts` (`pedirApi`, `ErrorApi`, `urlApi`; el token se pasa en cada llamada, nunca
   implícito; `TITULO_SESION_INVALIDA` y `alSesionInvalida`, que avisa a los suscritos cuando una petición con
   token recibe 401 "Sesión no válida") y `auth.ts` (login de plataforma y de restaurante).
@@ -382,7 +382,13 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   grupo en uso se muestra como aviso general), `FormularioGrupo` (contador N/24, mínimo y máximo validados en el
   cliente, aviso "Este grupo lo usa(n) N platillo(s)…" al editar uno en uso), `apiModificadores.ts` (`claveGrupos`)
   y `reglaSeleccion.ts` (`textoRegla`: "Elige N", "Hasta N", "Elige N a M"; `tipoGrupo`; `erroresRegla`, espejo de
-  `Domain.Menu.ReglaSeleccion`; `avisoUso`).
+  `Domain.Menu.ReglaSeleccion`; `avisoUso`). Cada fila de platillos tiene además la acción "Modificadores", que
+  abre `ModificadoresPlatilloPagina` (`/r/{slug}/menu/platillos/{platilloId}/modificadores`; título "Modificadores de
+  {platillo}", enlace "Platillos de {categoría}", sección "Todo el platillo" y una por variante con sus grupos y
+  "Desvincular" sin confirmación, "Platillo no encontrado" ante 404) con `AgregarGrupo` (selectores "Aplicar a" y
+  "Grupo"; `gruposDisponibles` no ofrece los ya vinculados al destino ni, en una variante, los del platillo; los 409
+  se muestran como aviso general). Tras vincular o desvincular se invalidan `claveGruposDePlatillo` y
+  `claveGrupos`. `pedirApi` devuelve `undefined` ante un cuerpo vacío (el 201 de los vínculos).
 - `src/publico/` (feature 008, sin sesión): `api.ts` (`obtenerDirectorio` sin token, `claveDirectorio`), `whatsApp.ts`
   (`formatearWhatsApp`, `enlaceWhatsApp`), `TarjetaSucursal` (nombre, dirección, estado, WhatsApp en pestaña nueva y
   "Pedir en línea": enlace a `/r/{slug}/s/{sucursal}` si está abierta, botón deshabilitado si no) y `DirectorioPagina`

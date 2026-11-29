@@ -73,5 +73,7 @@ export async function pedirApi<T>(ruta: string, opciones: OpcionesApi = {}): Pro
     throw new ErrorApi(respuesta.status, title ?? respuesta.statusText ?? 'Error', detail, errors ?? {}, extensiones);
   }
 
-  return (await respuesta.json()) as T;
+  // Un 201 sin cuerpo (p. ej. al vincular un grupo, 009) no es JSON: se devuelve `undefined`.
+  const texto = await respuesta.text();
+  return (texto === '' ? undefined : JSON.parse(texto)) as T;
 }
