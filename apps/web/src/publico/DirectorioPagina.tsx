@@ -1,0 +1,64 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link, useLocation, useOutletContext } from 'react-router';
+import { urlApi } from '../api/cliente';
+import type { Identidad } from '../restaurante/api';
+import { claveDirectorio, obtenerDirectorio } from './api';
+import estilos from './DirectorioPagina.module.css';
+import { TarjetaSucursal } from './TarjetaSucursal';
+
+export const MENSAJE_SIN_SUCURSALES_DIRECTORIO = 'Por ahora no hay sucursales disponibles.';
+export const MENSAJE_ERROR_DIRECTORIO = 'No se pudo cargar el directorio. Inténtalo de nuevo.';
+export const MENSAJE_SUCURSAL_NO_DISPONIBLE = 'Esa sucursal no está disponible.';
+
+/** Portada pública del restaurante: directorio de sucursales activas (feature 008). */
+export function DirectorioPagina() {
+  const identidad = useOutletContext<Identidad>();
+  const ubicacion = useLocation();
+  const slug = identidad.slug;
+  const consulta = useQuery({
+    queryKey: claveDirectorio(slug),
+    queryFn: () => obtenerDirectorio(slug),
+    // El estado abierto/cerrado cambia con la hora: se refresca cada minuto.
+    refetchInterval: 60_000,
+  });
+  const sucursalNoDisponible =
+    (ubicacion.state as { sucursalNoDisponible?: boolean } | null)?.sucursalNoDisponible === true;
+
+  return (
+    <div className={estilos.pagina}>
+      <header className={estilos.marca}>
+        {identidad.logoUrl && (
+          <img className={estilos.logo} src={urlApi(identidad.logoUrl)} alt={`Logo de ${identidad.nombre}`} />
+        )}
+        <p className={estilos.nombre}>{identidad.nombre}</p>
+      </header>
+      <main className={estilos.contenido}>
+        <h1 className={estilos.titulo}>Nuestras sucursales</h1>
+        {sucursalNoDisponible && (
+          <p role="status" className={estilos.aviso}>
+            {MENSAJE_SUCURSAL_NO_DISPONIBLE}
+          </p>
+        )}
+        {consulta.isError && (
+          <p role="alert" className={estilos.aviso}>
+            {MENSAJE_ERROR_DIRECTORIO}
+          </p>
+        )}
+        {consulta.isPending && <p>Cargando…</p>}
+        {consulta.data && consulta.data.length === 0 && <p>{MENSAJE_SIN_SUCURSALES_DIRECTORIO}</p>}
+        {consulta.data && consulta.data.length > 0 && (
+          <ul className={estilos.lista}>
+            {consulta.data.map((sucursal) => (
+              <li key={sucursal.slug}>
+                <TarjetaSucursal slugRestaurante={slug} sucursal={sucursal} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </main>
+      <footer className={estilos.pie}>
+        <Link to={`/r/${slug}/login`}>Acceso del personal</Link>
+      </footer>
+    </div>
+  );
+}

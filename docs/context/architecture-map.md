@@ -312,7 +312,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   pisaría la del restaurante.
 - `src/App.tsx`: enrutador (`react-router`; exporta `rutas`). Rutas: `/` (redirige a `/plataforma/login`),
   `/plataforma/login`, `/plataforma/restaurantes` (`RutaProtegida`, rol `administrador_plataforma`),
-  `/r/:slug` con hijas `login`, `inicio`, `elegir-sucursal`, `sucursales`, `sucursales/:sucursal`, `usuarios`, `menu/categorias` y
+  `/r/:slug` con índice `DirectorioPagina` (portada pública, sin `RutaProtegida`) e hijas `login`, `inicio`, `elegir-sucursal`, `sucursales`, `sucursales/:sucursal`, `usuarios`, `menu/categorias` y
   `menu/categorias/:categoriaId/platillos` y `menu/platillos/:platilloId/variantes` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
 - `src/api/`: `cliente.ts` (`pedirApi`, `ErrorApi`, `urlApi`; el token se pasa en cada llamada, nunca
   implícito; `TITULO_SESION_INVALIDA` y `alSesionInvalida`, que avisa a los suscritos cuando una petición con
@@ -347,6 +347,12 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   (`$1,234.50`), aviso si no hay variantes activas, "Platillo no encontrado" ante 404), `FormularioVariante`
   (contador N/24, precio validado con `leerPrecio`), `apiVariantes.ts` (`claveVariantes`) y `precio.ts`. El alta de
   platillo pide "Precio" para la variante "Regular".
+- `src/publico/` (feature 008, sin sesión): `api.ts` (`obtenerDirectorio` sin token, `claveDirectorio`), `whatsApp.ts`
+  (`formatearWhatsApp`, `enlaceWhatsApp`), `TarjetaSucursal` (nombre, dirección, estado, WhatsApp en pestaña nueva y
+  "Pedir en línea": enlace a `/r/{slug}/s/{sucursal}` si está abierta, botón deshabilitado si no) y `DirectorioPagina`
+  (índice de `/r/:slug`: encabezado de marca propio, "Nuestras sucursales", aviso sin sucursales, error de carga que
+  conserva las tarjetas, `refetchInterval: 60_000`, aviso "Esa sucursal no está disponible." si
+  `location.state.sucursalNoDisponible`, y pie "Acceso del personal" hacia `login`).
 - `src/rutas/`: `RutaProtegida.tsx` (exige rol y, en restaurante, el `slug`; si no, redirige al login).
 - `src/restaurante/`: `DisenoRestaurante` (layout de `/r/:slug`: carga la identidad con `api.ts`, aplica el
   tema con `ProveedorTema` y muestra `RestauranteNoDisponible` ante 404), `LoginRestaurante`,

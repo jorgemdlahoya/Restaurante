@@ -1,0 +1,61 @@
+.pagina {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-fondo);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-bottom: 0.375rem solid var(--color-principal);
+}
+
+.logo {
+  max-width: 3rem;
+  max-height: 3rem;
+  object-fit: contain;
+}
+
+.nombre {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-oscuro);
+}
+
+.contenido {
+  flex: 1;
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+  box-sizing: border-box;
+}
+
+.titulo {
+  margin: 0 0 1rem;
+  color: var(--color-oscuro);
+}
+
+.aviso {
+  margin: 0 0 1rem;
+  font-weight: 700;
+  color: var(--color-acento);
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 1rem;
+}
+
+.pie {
+  padding: 1rem;
+  text-align: center;
+}
