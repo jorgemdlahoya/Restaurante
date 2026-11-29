@@ -165,6 +165,9 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
     `Agua de horchata` con `Precio` `25`, abre `Variantes` y ve `Regular` con `$25.00`; agrega `1 litro`
     a `45.50` (queda después de `Regular`), elimina `Regular` confirmando y al intentar eliminar `1 litro`
     ve «No se puede eliminar la única variante del platillo».
+  - `directorio.spec.ts` (008/RF-01, RF-05): el administrador general crea las sucursales `Centro` y `Norte`
+    y desactiva `Norte`; en un contexto de navegador nuevo, sin sesión, `/r/<slug>` muestra «Nuestras
+    sucursales» con la tarjeta `Centro` y su enlace `wa.me` (`target="_blank"`) y no muestra `Norte`.
 
 ## Dependencias de desarrollo con avisos
 
