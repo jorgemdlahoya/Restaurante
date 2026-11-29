@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { simularIdentidad, simularLoginRestaurante } from './apiSimulada';
-import { grupo, simularGrupos, type GrupoSimulado } from './apiSimuladaModificadores';
+import { categoria, simularCategorias } from './apiSimuladaCategorias';
+import {
+  grupo,
+  simularGrupos,
+  simularGruposDePlatillo,
+  type GruposDePlatilloSimulados,
+  type GrupoSimulado,
+} from './apiSimuladaModificadores';
+import { platillo, simularPlatillos } from './apiSimuladaPlatillos';
 import { simularSucursales, sucursal } from './apiSimuladaSucursales';
 import { simularMiSesion } from './apiSimuladaUsuarios';
 
@@ -144,6 +152,132 @@ test('009/RF-24: otro rol vuelve al inicio', async ({ page }) => {
   await simularGrupos(page, 'la-esquina', [PICOSO]);
   await entrar(page, 'cajero');
   await page.goto('/r/la-esquina/menu/modificadores');
+
+  await expect(page).toHaveURL(/\/r\/la-esquina\/inicio$/);
+});
+
+// --- Pantalla de modificadores de un platillo (T-08) ---
+
+const POZOLES = categoria({ id: 'c1', nombre: 'Pozoles', orden: 1 });
+const POZOLE = platillo({ id: 'p1', categoriaId: 'c1', nombre: 'Pozole', orden: 1 });
+const SALSAS = grupo({ id: 'g3', nombre: 'Salsas', minimo: 1, maximo: 3 });
+
+function estadoInicial(): GruposDePlatilloSimulados {
+  return {
+    platillo: [PICOSO],
+    variantes: [
+      { varianteId: 'v1', nombre: 'Grande', grupos: [] },
+      { varianteId: 'v2', nombre: 'Chica', grupos: [GUISOS] },
+    ],
+  };
+}
+
+async function abrirPlatillo(page: Page, conflictoAlVincular?: string, ruta = '/r/la-esquina/menu/platillos/p1/modificadores') {
+  const catalogo = [PICOSO, GUISOS, SALSAS];
+  const apiCategorias = await simularCategorias(page, 'la-esquina', [POZOLES]);
+  await simularPlatillos(page, 'la-esquina', apiCategorias.categorias, [POZOLE]);
+  await simularGrupos(page, 'la-esquina', catalogo);
+  const api = await simularGruposDePlatillo(page, 'la-esquina', 'p1', estadoInicial(), catalogo, { conflictoAlVincular });
+  await entrar(page);
+  await page.goto(ruta);
+  return api;
+}
+
+function seccion(page: Page, nombre: string) {
+  return page.getByRole('region', { name: nombre, exact: true });
+}
+
+function grupoEn(page: Page, seccionNombre: string, grupoNombre: string) {
+  return seccion(page, seccionNombre).getByRole('listitem').filter({ hasText: grupoNombre });
+}
+
+async function agregar(page: Page, destino: string, grupoNombre: string) {
+  await page.getByLabel('Aplicar a').selectOption({ label: destino });
+  await page.getByLabel('Grupo', { exact: true }).selectOption({ label: grupoNombre });
+  await page.getByRole('button', { name: 'Agregar grupo' }).click();
+}
+
+test('009/RF-22: desde platillos se abre la pantalla con las secciones del platillo y de cada variante', async ({ page }) => {
+  await abrirPlatillo(page, undefined, '/r/la-esquina/menu/categorias/c1/platillos');
+
+  await fila(page, 'Pozole').getByRole('link', { name: 'Modificadores' }).click();
+
+  await expect(page).toHaveURL(/\/r\/la-esquina\/menu\/platillos\/p1\/modificadores$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Modificadores de Pozole' })).toBeVisible();
+  await expect(grupoEn(page, 'Todo el platillo', 'Picoso')).toContainText('Hasta 1');
+  await expect(grupoEn(page, 'Todo el platillo', 'Picoso')).toContainText('Opcional');
+  await expect(seccion(page, 'Grande')).toContainText('Sin grupos.');
+  await expect(grupoEn(page, 'Chica', 'Guisos')).toContainText('Elige 2');
+  await expect(grupoEn(page, 'Chica', 'Guisos')).toContainText('Obligatorio');
+
+  await page.getByRole('link', { name: 'Platillos de Pozoles' }).click();
+  await expect(page).toHaveURL(/\/r\/la-esquina\/menu\/categorias\/c1\/platillos$/);
+});
+
+test('009/RF-23: agregar un grupo a todo el platillo y a una variante', async ({ page }) => {
+  const api = await abrirPlatillo(page);
+
+  await agregar(page, 'Grande', 'Salsas');
+  await expect(grupoEn(page, 'Grande', 'Salsas')).toContainText('Elige 1 a 3');
+
+  await agregar(page, 'Todo el platillo', 'Guisos');
+  await expect(grupoEn(page, 'Todo el platillo', 'Guisos')).toBeVisible();
+  await expect(seccion(page, 'Chica')).toContainText('Sin grupos.');
+
+  expect(api.vinculos).toEqual([
+    { destino: 'v1', cuerpo: { grupoId: 'g3' } },
+    { destino: 'platillo', cuerpo: { grupoId: 'g2' } },
+  ]);
+});
+
+test('009/RF-23: el selector no ofrece grupos ya vinculados a ese destino', async ({ page }) => {
+  await abrirPlatillo(page);
+
+  const opciones = page.getByLabel('Grupo', { exact: true }).locator('option');
+  await page.getByLabel('Aplicar a').selectOption({ label: 'Todo el platillo' });
+  await expect(opciones).toHaveText(['Guisos', 'Salsas']);
+  await page.getByLabel('Aplicar a').selectOption({ label: 'Grande' });
+  await expect(opciones).toHaveText(['Guisos', 'Salsas']);
+  await page.getByLabel('Aplicar a').selectOption({ label: 'Chica' });
+  await expect(opciones).toHaveText(['Salsas']);
+});
+
+test('009/RF-23: un 409 de redundancia se muestra como aviso', async ({ page }) => {
+  await abrirPlatillo(page, 'El grupo ya aplica a todo el platillo');
+
+  await agregar(page, 'Grande', 'Salsas');
+
+  await expect(page.getByRole('alert')).toContainText('El grupo ya aplica a todo el platillo');
+  await expect(seccion(page, 'Grande')).toContainText('Sin grupos.');
+});
+
+test('009/RF-22: desvincular quita el grupo sin confirmación', async ({ page }) => {
+  const api = await abrirPlatillo(page);
+
+  await grupoEn(page, 'Chica', 'Guisos').getByRole('button', { name: 'Desvincular' }).click();
+
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(seccion(page, 'Chica')).toContainText('Sin grupos.');
+  await grupoEn(page, 'Todo el platillo', 'Picoso').getByRole('button', { name: 'Desvincular' }).click();
+  await expect(seccion(page, 'Todo el platillo')).toContainText('Sin grupos.');
+  expect(api.desvinculos).toEqual([
+    { destino: 'v2', grupoId: 'g2' },
+    { destino: 'platillo', grupoId: 'g1' },
+  ]);
+});
+
+test('009/RF-24: un platillo que no existe muestra Platillo no encontrado', async ({ page }) => {
+  await abrirPlatillo(page, undefined, '/r/la-esquina/menu/platillos/no-existe/modificadores');
+
+  await expect(page.getByText('Platillo no encontrado')).toBeVisible();
+  await page.getByRole('link', { name: 'Categorías' }).click();
+  await expect(page).toHaveURL(/\/r\/la-esquina\/menu\/categorias$/);
+});
+
+test('009/RF-24: otro rol vuelve al inicio de la pantalla de un platillo', async ({ page }) => {
+  await simularGrupos(page, 'la-esquina', [PICOSO]);
+  await entrar(page, 'cajero');
+  await page.goto('/r/la-esquina/menu/platillos/p1/modificadores');
 
   await expect(page).toHaveURL(/\/r\/la-esquina\/inicio$/);
 });

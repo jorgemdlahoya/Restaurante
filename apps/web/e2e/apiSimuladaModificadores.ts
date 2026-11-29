@@ -99,6 +99,89 @@ export async function simularGrupos(page: Page, slugRestaurante: string, inicial
   return { grupos, altas, ediciones, cambiosDeEstado, eliminaciones };
 }
 
+export type GruposDePlatilloSimulados = {
+  platillo: GrupoSimulado[];
+  variantes: { varianteId: string; nombre: string; grupos: GrupoSimulado[] }[];
+};
+
+type OpcionesVinculos = {
+  /** Si se indica, todo POST de vínculo responde 409 con este detalle (para probar el aviso). */
+  conflictoAlVincular?: string;
+};
+
+/**
+ * Simula los vínculos de un platillo con estado en memoria: GET `/platillos/{id}/grupos-modificadores`, POST y
+ * DELETE de vínculos de platillo y de variante (`/variantes/{id}/grupos-modificadores[/{grupoId}]`). Vincular al
+ * platillo absorbe los vínculos de sus variantes con el mismo grupo, como el servidor. `catalogo` es la lista de la
+ * que se toman los grupos vinculados (registrar después de `simularGrupos`).
+ */
+export async function simularGruposDePlatillo(
+  page: Page,
+  slugRestaurante: string,
+  platilloId: string,
+  inicial: GruposDePlatilloSimulados,
+  catalogo: GrupoSimulado[],
+  opciones: OpcionesVinculos = {},
+) {
+  const estado: GruposDePlatilloSimulados = {
+    platillo: [...inicial.platillo],
+    variantes: inicial.variantes.map((v) => ({ ...v, grupos: [...v.grupos] })),
+  };
+  const vinculos: { destino: string; cuerpo: unknown }[] = [];
+  const desvinculos: { destino: string; grupoId: string }[] = [];
+  const base = `/api/r/${slugRestaurante}`;
+
+  function conflicto(route: Route, detalle: string) {
+    return problema(route, 409, 'Conflicto', detalle);
+  }
+
+  await page.route(new RegExp(`${base}/platillos/${platilloId}/grupos-modificadores(/[^/]+)?$`), (route) => {
+    const metodo = route.request().method();
+    const partes = new URL(route.request().url()).pathname.split('/');
+    if (metodo === 'GET') return json(route, 200, estado);
+    if (metodo === 'DELETE') {
+      const grupoId = partes.at(-1)!;
+      desvinculos.push({ destino: 'platillo', grupoId });
+      estado.platillo = estado.platillo.filter((g) => g.id !== grupoId);
+      return route.fulfill({ status: 204 });
+    }
+    const cuerpo = route.request().postDataJSON() as { grupoId: string };
+    vinculos.push({ destino: 'platillo', cuerpo });
+    if (opciones.conflictoAlVincular) return conflicto(route, opciones.conflictoAlVincular);
+    if (estado.platillo.some((g) => g.id === cuerpo.grupoId)) return conflicto(route, 'El grupo ya está vinculado');
+    const g = catalogo.find((c) => c.id === cuerpo.grupoId);
+    if (!g) return problema(route, 404, 'No encontrado', 'Grupo no encontrado');
+    estado.platillo.push(g);
+    for (const v of estado.variantes) v.grupos = v.grupos.filter((x) => x.id !== g.id);
+    return route.fulfill({ status: 201 });
+  });
+
+  await page.route(new RegExp(`${base}/variantes/[^/]+/grupos-modificadores(/[^/]+)?$`), (route) => {
+    const metodo = route.request().method();
+    const partes = new URL(route.request().url()).pathname.split('/');
+    const indice = partes.indexOf('variantes');
+    const variante = estado.variantes.find((v) => v.varianteId === partes[indice + 1]);
+    if (!variante) return problema(route, 404, 'No encontrado', 'Variante no encontrada');
+    if (metodo === 'DELETE') {
+      const grupoId = partes.at(-1)!;
+      desvinculos.push({ destino: variante.varianteId, grupoId });
+      variante.grupos = variante.grupos.filter((g) => g.id !== grupoId);
+      return route.fulfill({ status: 204 });
+    }
+    const cuerpo = route.request().postDataJSON() as { grupoId: string };
+    vinculos.push({ destino: variante.varianteId, cuerpo });
+    if (opciones.conflictoAlVincular) return conflicto(route, opciones.conflictoAlVincular);
+    if (estado.platillo.some((g) => g.id === cuerpo.grupoId)) return conflicto(route, 'El grupo ya aplica a todo el platillo');
+    if (variante.grupos.some((g) => g.id === cuerpo.grupoId)) return conflicto(route, 'El grupo ya está vinculado');
+    const g = catalogo.find((c) => c.id === cuerpo.grupoId);
+    if (!g) return problema(route, 404, 'No encontrado', 'Grupo no encontrado');
+    variante.grupos.push(g);
+    return route.fulfill({ status: 201 });
+  });
+
+  return { estado, vinculos, desvinculos };
+}
+
 export function grupo(
   parcial: Partial<GrupoSimulado> & Pick<GrupoSimulado, 'id' | 'nombre' | 'minimo' | 'maximo'>,
 ): GrupoSimulado {
