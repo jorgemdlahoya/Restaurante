@@ -118,6 +118,9 @@
   `POST …/cierres/{id}/cancelar` (404 si es de otra sucursal, ya cancelado o ya terminado; sólo `administrador_general`).
 - **Estado de atención / EstadoAtencionDto**: `{ abierta, mensaje? }` (horario + cierres + zona de la sucursal);
   `GET /api/r/{slug}/s/{sucursal}/estado` público sin token; 404 `Sucursal no disponible` si no existe o está inactiva.
+- **EstadoAtencionDetalle** (008/RF-02): `{ Abierta, DiaApertura?, HoraApertura? }` de `CalculadoraEstadoAtencion.CalcularDetalle`;
+  `Calcular` (003) arma su mensaje desde él sin cambiarlo.
+- **TextoEstadoDirectorio** (008/RF-02): `De(detalle)` → `Abierto` | `Cerrado · abre {día} a las {hora}` | `Cerrado por el momento`.
 - **IEntidadDeRestaurante / IEntidadDeSucursal**: contratos de entidades con `RestauranteId` (y `SucursalId`).
 - **MiSesionDto / SucursalDeSesionDto**: `{ nombreUsuario, rol, sucursales: [{ slug, nombre }] }`; respuesta de
   `GET /api/r/{slug}/mi-sesion` (004/RF-16; cualquier rol de restaurante). General: todas las sucursales activas; resto:

@@ -367,6 +367,14 @@ cerrados, abrimos {hoy|mañana|día} a las HH:mm` o, sin apertura en 14 días, `
 `GET /api/r/{slug}/s/{sucursal}/estado` es público (sin token); una sucursal inexistente o inactiva responde 404
 `Sucursal no disponible`. La imagen de la API incluye `tzdata` para resolver las zonas horarias.
 
+## EstadoAtencionDetalle / TextoEstadoDirectorio
+
+`EstadoAtencionDetalle` es `{ Abierta, DiaApertura?, HoraApertura? }`: el resultado de
+`CalculadoraEstadoAtencion.CalcularDetalle` con la próxima apertura desglosada (`hoy`, `mañana` o el día en minúsculas, y
+`HH:mm`); ambos son nulos si está abierta o si no abre en 14 días. `Calcular` (003) construye su mensaje a partir de él, sin
+cambiar sus textos. `TextoEstadoDirectorio.De(detalle)` da el texto del directorio público (008): `Abierto`,
+`Cerrado · abre {día} a las {hora}` (punto medio U+00B7) o `Cerrado por el momento`.
+
 ## IEntidadDeRestaurante / IEntidadDeSucursal
 
 Contratos del dominio que marcan las entidades con `RestauranteId` y, además, `SucursalId`, para aplicar el

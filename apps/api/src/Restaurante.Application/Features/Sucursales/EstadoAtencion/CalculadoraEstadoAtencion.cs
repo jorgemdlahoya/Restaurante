@@ -16,20 +16,34 @@ public static class CalculadoraEstadoAtencion
     public static EstadoAtencionDto Calcular(
         DateTimeOffset ahora, TimeZoneInfo zona, IReadOnlyList<HorarioDia> horario, IReadOnlyList<CierreTemporal> cierres)
     {
+        var detalle = CalcularDetalle(ahora, zona, horario, cierres);
+        if (detalle.Abierta)
+        {
+            return new EstadoAtencionDto(true, null);
+        }
+
+        return detalle.DiaApertura is null
+            ? new EstadoAtencionDto(false, MensajeSinApertura)
+            : new EstadoAtencionDto(false, $"Estamos cerrados, abrimos {detalle.DiaApertura} a las {detalle.HoraApertura}");
+    }
+
+    public static EstadoAtencionDetalle CalcularDetalle(
+        DateTimeOffset ahora, TimeZoneInfo zona, IReadOnlyList<HorarioDia> horario, IReadOnlyList<CierreTemporal> cierres)
+    {
         var intervalos = GenerarIntervalos(ahora, zona, horario)
             .SelectMany(i => RestarCierres(i, cierres))
             .ToList();
 
         if (intervalos.Any(i => i.Inicio <= ahora && ahora < i.Fin))
         {
-            return new EstadoAtencionDto(true, null);
+            return new EstadoAtencionDetalle(true, null, null);
         }
 
         var limite = ahora.AddDays(DiasDeBusqueda);
         var proximas = intervalos.Where(i => i.Inicio > ahora && i.Inicio <= limite).ToList();
         if (proximas.Count == 0)
         {
-            return new EstadoAtencionDto(false, MensajeSinApertura);
+            return new EstadoAtencionDetalle(false, null, null);
         }
 
         var apertura = TimeZoneInfo.ConvertTime(proximas.Min(i => i.Inicio), zona);
@@ -43,7 +57,7 @@ public static class CalculadoraEstadoAtencion
         };
         var hora = apertura.ToString("HH:mm", CultureInfo.InvariantCulture);
 
-        return new EstadoAtencionDto(false, $"Estamos cerrados, abrimos {dia} a las {hora}");
+        return new EstadoAtencionDetalle(false, dia, hora);
     }
 
     private static IEnumerable<Intervalo> GenerarIntervalos(
