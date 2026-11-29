@@ -168,6 +168,11 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
   - `directorio.spec.ts` (008/RF-01, RF-05): el administrador general crea las sucursales `Centro` y `Norte`
     y desactiva `Norte`; en un contexto de navegador nuevo, sin sesión, `/r/<slug>` muestra «Nuestras
     sucursales» con la tarjeta `Centro` y su enlace `wa.me` (`target="_blank"`) y no muestra `Norte`.
+  - `modificadores.spec.ts` (009/RF-10): el administrador general crea la categoría `Pozoles` y el platillo
+    `Pozole rojo` con precio `120`, crea el grupo `Picoso` (mínimo 0, máximo 1) desde `Modificadores`, lo
+    agrega a `Todo el platillo` desde la fila del platillo y lo ve en esa sección; en el catálogo la columna
+    `Platillos` muestra `1` y al intentar eliminarlo confirmando ve «El grupo está en uso: desvincúlalo
+    primero o desactívalo».
 
 ## Dependencias de desarrollo con avisos
 
