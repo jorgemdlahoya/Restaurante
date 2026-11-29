@@ -194,6 +194,12 @@ function ListaPlatillos({ slugRestaurante, categoriaId }: { slugRestaurante: str
                       <span className={p.activo ? estilos.activa : estilos.inactiva}>{p.activo ? 'Activo' : 'Inactivo'}</span>
                     </td>
                     <td className={estilos.acciones}>
+                      <Link
+                        className={estilos.secundario}
+                        to={`/r/${slugRestaurante}/menu/platillos/${encodeURIComponent(p.id)}/variantes`}
+                      >
+                        Variantes
+                      </Link>
                       <button type="button" className={estilos.secundario} onClick={() => setEdicion({ modo: 'editar', platillo: p })}>
                         Editar
                       </button>

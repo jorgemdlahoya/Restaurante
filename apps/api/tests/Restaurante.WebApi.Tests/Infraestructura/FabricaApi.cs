@@ -76,6 +76,8 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
 
     public AlmacenPlatillos Platillos { get; } = new();
 
+    public AlmacenVariantes Variantes { get; } = new();
+
     public RestauranteRepositoryEnMemoria Restaurantes { get; } = new();
 
     /// <summary>Siembra un restaurante (activo o no) en el repositorio en memoria y lo devuelve.</summary>
@@ -286,6 +288,9 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
             servicios.RemoveAll<IPlatilloRepository>();
             servicios.AddScoped<IPlatilloRepository>(sp =>
                 new PlatilloRepositoryEnMemoria(Platillos, sp.GetRequiredService<IContextoRestaurante>()));
+            servicios.RemoveAll<IVarianteRepository>();
+            servicios.AddScoped<IVarianteRepository>(sp =>
+                new VarianteRepositoryEnMemoria(Variantes, sp.GetRequiredService<IContextoRestaurante>()));
             servicios.RemoveAll<ICierreTemporalRepository>();
             servicios.AddScoped<ICierreTemporalRepository>(sp =>
                 new CierreTemporalRepositoryEnMemoria(

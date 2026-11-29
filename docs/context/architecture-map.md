@@ -256,6 +256,33 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Platillos
   (activos e inactivos no eliminados), agregar y guardar; `UniqueViolation` → `ConflictoCamposException`
   (`nombreCorto` o `nombre`); textos en `MensajesPlatillo`.
 
+## Variantes de platillo (feature 007)
+
+Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes`, aditiva):
+
+- `variantes`: `id`, `restaurante_id` (FK a `restaurantes`, `Restrict`), `platillo_id` (FK a `platillos`,
+  `Restrict`), `nombre` varchar(24), `nombre_normalizado`, `precio` `numeric(10,2)` con check `ck_variantes_precio`
+  (`precio >= 0 and precio <= 99999.99`), `sku` varchar(40) nulo, `sku_normalizado` nulo, `activa`, `creada_en`,
+  `eliminada_en` nulo (borrado lógico, filtrado por `FiltrosGlobales`).
+- Índices únicos parciales (`eliminada_en IS NULL`): `ix_variantes_platillo_nombre` (`platillo_id`,
+  `nombre_normalizado`) e `ix_variantes_restaurante_sku` (`restaurante_id`, `sku_normalizado`; además
+  `sku IS NOT NULL`); índice no único `ix_variantes_platillo_precio_nombre`.
+- Relleno en el `Up` de la migración (`migrationBuilder.Sql`): una variante `Regular` inactiva, a `0.00` y sin SKU
+  por cada platillo no eliminado existente (`gen_random_uuid()`, PostgreSQL 13+). `Down` borra la tabla.
+- `VarianteRepository` (puerto `IVarianteRepository` en Application): obtener, listar por platillo (`Precio`,
+  `Nombre`, `Id`), listar para modificar (`ListarParaModificarAsync`, con seguimiento de cambios, usada por la
+  eliminación en cascada), existencia de nombre (por platillo) y de SKU (por restaurante), contar por platillo,
+  agregar y guardar; `UniqueViolation` → `ConflictoCamposException` (`sku` para su índice, otro `nombre`); textos en
+  `MensajesVariante`.
+- Casos de uso en `Application/Features/Variantes/` (`ListarVariantes`, `CrearVariante`, `EditarVariante`, `CambiarEstadoVariante`,
+  `EliminarVariante`) y rutas en `VariantesController` (`GET` y `POST platillos/{platilloId}/variantes`,
+  `PUT variantes/{id}`, `PUT variantes/{id}/estado`, `DELETE variantes/{id}`). `EliminarVariante` (borrado lógico)
+  lanza `UnicaVarianteException` si es la única variante del platillo, que `FiltroExcepciones` traduce a 409.
+- Cambios de la feature 006: `CrearPlatillo` agrega la variante `Regular` en el mismo guardado que el platillo, y
+  `EliminarPlatillo` elimina sus variantes en cascada (borrado lógico, vía `ListarParaModificarAsync`).
+- Editar y cambiar estado cargan la variante y comprueban que su platillo siga disponible (si no, 404 `Variante no
+  encontrada`); la edición comprueba unicidad excluyendo la propia variante.
+
 ## Frontend (`apps/web`)
 
 React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, limpieza en
@@ -268,7 +295,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `src/App.tsx`: enrutador (`react-router`; exporta `rutas`). Rutas: `/` (redirige a `/plataforma/login`),
   `/plataforma/login`, `/plataforma/restaurantes` (`RutaProtegida`, rol `administrador_plataforma`),
   `/r/:slug` con hijas `login`, `inicio`, `elegir-sucursal`, `sucursales`, `sucursales/:sucursal`, `usuarios`, `menu/categorias` y
-  `menu/categorias/:categoriaId/platillos` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
+  `menu/categorias/:categoriaId/platillos` y `menu/platillos/:platilloId/variantes` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
 - `src/api/`: `cliente.ts` (`pedirApi`, `ErrorApi`, `urlApi`; el token se pasa en cada llamada, nunca
   implícito; `TITULO_SESION_INVALIDA` y `alSesionInvalida`, que avisa a los suscritos cuando una petición con
   token recibe 401 "Sesión no válida") y `auth.ts` (login de plataforma y de restaurante).
@@ -296,6 +323,12 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   {categoría}" con `obtenerCategoria`, aviso y "Nuevo platillo" deshabilitado si la categoría está inactiva, lista
   paginada con la cantidad de ingredientes, "Categoría no encontrada" ante 404), `FormularioPlatillo` (selector de
   categoría en edición con `listarCategoriasActivas`), `EditorIngredientes` y `apiPlatillos.ts` (`clavePlatillos`).
+  Variantes (feature 007): cada fila de platillos tiene la acción "Variantes", que abre `VariantesPagina`
+  (`/r/{slug}/menu/platillos/{platilloId}/variantes`, sólo `administrador_general`; título "Variantes de {platillo}"
+  y enlace "Platillos de {categoría}" con `obtenerPlatillo`, lista ordenada por precio con `formatearPrecio`
+  (`$1,234.50`), aviso si no hay variantes activas, "Platillo no encontrado" ante 404), `FormularioVariante`
+  (contador N/24, precio validado con `leerPrecio`), `apiVariantes.ts` (`claveVariantes`) y `precio.ts`. El alta de
+  platillo pide "Precio" para la variante "Regular".
 - `src/rutas/`: `RutaProtegida.tsx` (exige rol y, en restaurante, el `slug`; si no, redirige al login).
 - `src/restaurante/`: `DisenoRestaurante` (layout de `/r/:slug`: carga la identidad con `api.ts`, aplica el
   tema con `ProveedorTema` y muestra `RestauranteNoDisponible` ante 404), `LoginRestaurante`,

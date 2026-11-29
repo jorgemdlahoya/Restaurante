@@ -14,16 +14,56 @@ public class CrearPlatilloTests
     private readonly ContextoRestauranteFalso _contexto = new(RestauranteId);
     private readonly CategoriaRepositoryEnMemoria _categorias;
     private readonly PlatilloRepositoryEnMemoria _platillos;
+    private readonly VarianteRepositoryEnMemoria _variantes;
     private readonly RelojFijo _reloj = new();
 
     public CrearPlatilloTests()
     {
         _categorias = new(_contexto);
         _platillos = new(_contexto);
+        _variantes = new(_contexto);
     }
 
     private CrearPlatilloHandler CrearHandler() =>
-        new(_categorias, _platillos, new ComprobadorUnicidadPlatillo(_platillos), _reloj, _contexto);
+        new(_categorias, _platillos, _variantes, new ComprobadorUnicidadPlatillo(_platillos), _reloj, _contexto);
+
+    [Fact(DisplayName = "007/RF-01: crear un platillo crea su variante Regular con el precio")]
+    public async Task CrearPlatilloCreaVarianteRegularConElPrecio()
+    {
+        var categoria = SembrarCategoria();
+
+        await CrearHandler().Handle(
+            new CrearPlatilloCommand(categoria.Id, new DatosPlatilloDto("Pozole", null, null, 1, null), 45.5m),
+            CancellationToken.None);
+
+        var platillo = Assert.Single(_platillos.Platillos);
+        var variante = Assert.Single(_variantes.Variantes);
+        Assert.Equal(platillo.Id, variante.PlatilloId);
+        Assert.Equal(RestauranteId, variante.RestauranteId);
+        Assert.Equal(Variante.NombreRegular, variante.Nombre);
+        Assert.Equal(45.5m, variante.Precio);
+        Assert.Null(variante.Sku);
+        Assert.True(variante.Activa);
+        Assert.Equal(_reloj.Ahora, variante.CreadaEn);
+        Assert.Equal(1, _platillos.GuardadosLlamados);
+    }
+
+    [Theory(DisplayName = "007/RF-01: el validador exige un precio válido en precio")]
+    [InlineData(null, "El precio es obligatorio")]
+    [InlineData("-1", "El precio no puede ser negativo")]
+    [InlineData("100000", "El precio no puede superar 99,999.99")]
+    [InlineData("1.005", "El precio debe tener como máximo 2 decimales")]
+    public void ValidadorExigePrecioValido(string? precio, string mensaje)
+    {
+        decimal? valor = precio is null ? null : decimal.Parse(precio, System.Globalization.CultureInfo.InvariantCulture);
+
+        var resultado = new CrearPlatilloValidator().Validate(
+            new CrearPlatilloCommand(Guid.NewGuid(), new DatosPlatilloDto("Pozole", null, null, 1, null), valor));
+
+        var fallo = Assert.Single(resultado.Errors);
+        Assert.Equal("Precio", fallo.PropertyName);
+        Assert.Equal(mensaje, fallo.ErrorMessage);
+    }
 
     private Categoria SembrarCategoria(string nombre = "Pozoles", Guid? restauranteId = null)
     {
@@ -43,7 +83,7 @@ public class CrearPlatilloTests
 
         var dto = await CrearHandler().Handle(
             new CrearPlatilloCommand(categoria.Id,
-                new DatosPlatilloDto(" Pozole rojo ", "Pozole", "Con maciza", 1, [" Crema ", "Cebolla"])),
+                new DatosPlatilloDto(" Pozole rojo ", "Pozole", "Con maciza", 1, [" Crema ", "Cebolla"]), 45m),
             CancellationToken.None);
 
         var guardado = Assert.Single(_platillos.Platillos);
@@ -65,7 +105,7 @@ public class CrearPlatilloTests
         var categoria = SembrarCategoria();
 
         var dto = await CrearHandler().Handle(
-            new CrearPlatilloCommand(categoria.Id, new DatosPlatilloDto("Pozole", null, null, 1, null)),
+            new CrearPlatilloCommand(categoria.Id, new DatosPlatilloDto("Pozole", null, null, 1, null), 45m),
             CancellationToken.None);
 
         Assert.Empty(dto.Ingredientes);
@@ -78,7 +118,7 @@ public class CrearPlatilloTests
         var ajena = SembrarCategoria(restauranteId: Guid.NewGuid());
 
         var ex = await Assert.ThrowsAsync<NoEncontradoException>(() => CrearHandler().Handle(
-            new CrearPlatilloCommand(ajena.Id, new DatosPlatilloDto("Pozole", null, null, 1, null)),
+            new CrearPlatilloCommand(ajena.Id, new DatosPlatilloDto("Pozole", null, null, 1, null), 45m),
             CancellationToken.None));
 
         Assert.Equal(MensajesCategoria.NoEncontrada, ex.Message);
@@ -92,7 +132,7 @@ public class CrearPlatilloTests
         categoria.Desactivar();
 
         var ex = await Assert.ThrowsAsync<ValidationException>(() => CrearHandler().Handle(
-            new CrearPlatilloCommand(categoria.Id, new DatosPlatilloDto("Pozole", null, null, 1, null)),
+            new CrearPlatilloCommand(categoria.Id, new DatosPlatilloDto("Pozole", null, null, 1, null), 45m),
             CancellationToken.None));
 
         var fallo = Assert.Single(ex.Errors);
@@ -108,7 +148,7 @@ public class CrearPlatilloTests
         SembrarPlatillo(categoria.Id, "Pozole rojo", "Pozole");
 
         var ex = await Assert.ThrowsAsync<ConflictoCamposException>(() => CrearHandler().Handle(
-            new CrearPlatilloCommand(categoria.Id, new DatosPlatilloDto(" POZOLE ROJO ", "pozole", null, 2, null)),
+            new CrearPlatilloCommand(categoria.Id, new DatosPlatilloDto(" POZOLE ROJO ", "pozole", null, 2, null), 45m),
             CancellationToken.None));
 
         Assert.Equal([MensajesPlatillo.NombreRepetido], ex.Errores["nombre"]);
@@ -123,7 +163,7 @@ public class CrearPlatilloTests
         var categoria = SembrarCategoria("Pozoles");
 
         var dto = await CrearHandler().Handle(
-            new CrearPlatilloCommand(categoria.Id, new DatosPlatilloDto("Pozoles", null, null, 1, null)),
+            new CrearPlatilloCommand(categoria.Id, new DatosPlatilloDto("Pozoles", null, null, 1, null), 45m),
             CancellationToken.None);
 
         Assert.Equal("Pozoles", dto.Nombre);
@@ -136,7 +176,7 @@ public class CrearPlatilloTests
         SembrarPlatillo(Guid.NewGuid(), "Pozole rojo", "Pozole", restauranteId: Guid.NewGuid());
 
         await CrearHandler().Handle(
-            new CrearPlatilloCommand(categoria.Id, new DatosPlatilloDto("Pozole rojo", "Pozole", null, 1, null)),
+            new CrearPlatilloCommand(categoria.Id, new DatosPlatilloDto("Pozole rojo", "Pozole", null, 1, null), 45m),
             CancellationToken.None);
 
         Assert.Equal(2, _platillos.Platillos.Count);

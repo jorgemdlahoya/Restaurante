@@ -93,6 +93,7 @@ test('006/RF-14: el alta con ingredientes crea el platillo', async ({ page }) =>
   const formulario = page.getByRole('form', { name: 'Nuevo platillo' });
   await formulario.getByLabel('Nombre', { exact: true }).fill('Pozole verde');
   await formulario.getByLabel('Orden').fill('3');
+  await formulario.getByLabel('Precio').fill('85');
   const ingrediente = formulario.getByLabel('Ingredientes incluidos');
   await ingrediente.fill('Crema');
   await formulario.getByRole('button', { name: 'Agregar ingrediente' }).click();
@@ -109,7 +110,7 @@ test('006/RF-14: el alta con ingredientes crea el platillo', async ({ page }) =>
   expect(apiPlatillos.altas).toEqual([
     {
       categoriaId: 'c1',
-      cuerpo: { nombre: 'Pozole verde', nombreCorto: null, descripcion: null, orden: 3, ingredientes: ['Crema', 'Cebolla'] },
+      cuerpo: { nombre: 'Pozole verde', nombreCorto: null, descripcion: null, orden: 3, ingredientes: ['Crema', 'Cebolla'], precio: 85 },
     },
   ]);
 });

@@ -6,6 +6,7 @@ import { crearPlatillo, editarPlatillo, type Platillo } from './apiPlatillos';
 import { EditorIngredientes } from './EditorIngredientes';
 import estilos from './FormularioPlatillo.module.css';
 import { mensajeDeError } from './mensajeError';
+import { leerPrecio, MENSAJE_PRECIO } from './precio';
 import { VistaPreviaWhatsApp } from './VistaPreviaWhatsApp';
 
 type Props = {
@@ -18,7 +19,7 @@ type Props = {
   onCancelar(): void;
 };
 
-const CAMPOS_CONOCIDOS = ['nombre', 'nombreCorto', 'descripcion', 'orden', 'ingredientes', 'categoriaId'];
+const CAMPOS_CONOCIDOS = ['nombre', 'nombreCorto', 'descripcion', 'orden', 'ingredientes', 'categoriaId', 'precio'];
 const MENSAJE_ORDEN = 'El orden debe ser un entero mayor o igual que 1';
 
 function leerOrden(texto: string): number | null {
@@ -43,6 +44,7 @@ export function FormularioPlatillo({
   const [nombreCorto, setNombreCorto] = useState(platillo?.nombreCorto ?? '');
   const [descripcion, setDescripcion] = useState(platillo?.descripcion ?? '');
   const [orden, setOrden] = useState(platillo ? String(platillo.orden) : '');
+  const [precio, setPrecio] = useState('');
   const [ingredientes, setIngredientes] = useState<string[]>(platillo?.ingredientes ?? []);
   const [categoriaElegida, setCategoriaElegida] = useState(platillo?.categoriaId ?? categoriaId);
   const [errores, setErrores] = useState<Record<string, string[]>>({});
@@ -60,8 +62,12 @@ export function FormularioPlatillo({
     evento.preventDefault();
     setErrorGeneral(null);
     const valor = leerOrden(orden);
-    if (valor === null) {
-      setErrores({ orden: [MENSAJE_ORDEN] });
+    const valorPrecio = platillo ? 0 : leerPrecio(precio);
+    if (valor === null || valorPrecio === null) {
+      setErrores({
+        ...(valor === null && { orden: [MENSAJE_ORDEN] }),
+        ...(valorPrecio === null && { precio: [MENSAJE_PRECIO] }),
+      });
       return;
     }
     setErrores({});
@@ -76,11 +82,13 @@ export function FormularioPlatillo({
     try {
       const guardado = platillo
         ? await editarPlatillo(token, slugRestaurante, platillo.id, { ...datos, categoriaId: categoriaElegida })
-        : await crearPlatillo(token, slugRestaurante, categoriaId, datos);
+        : await crearPlatillo(token, slugRestaurante, categoriaId, { ...datos, precio: valorPrecio });
       onGuardado(guardado);
     } catch (e) {
       // Al crear no hay campo Categoría: su error va al aviso general.
-      const camposVisibles = platillo ? CAMPOS_CONOCIDOS : CAMPOS_CONOCIDOS.filter((campo) => campo !== 'categoriaId');
+      const camposVisibles = platillo
+        ? CAMPOS_CONOCIDOS.filter((campo) => campo !== 'precio')
+        : CAMPOS_CONOCIDOS.filter((campo) => campo !== 'categoriaId');
       const hayCampoConocido =
         e instanceof ErrorApi && Object.keys(e.errores).some((campo) => camposVisibles.includes(campo));
       if (e instanceof ErrorApi && (e.estado === 400 || e.estado === 409) && hayCampoConocido) {
@@ -123,6 +131,15 @@ export function FormularioPlatillo({
           value={orden}
           onChange={(e) => setOrden(e.target.value)}
         />
+        {!platillo && (
+          <CampoFormulario
+            etiqueta="Precio"
+            errores={errores.precio}
+            inputMode="decimal"
+            value={precio}
+            onChange={(e) => setPrecio(e.target.value)}
+          />
+        )}
         {platillo && (
           <CampoFormulario
             etiqueta="Categoría"

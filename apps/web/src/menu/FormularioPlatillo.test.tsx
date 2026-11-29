@@ -5,6 +5,7 @@ import { respuestaJson, simularFetch } from '../restaurante/pruebasRestaurante';
 import type { Categoria } from './api';
 import type { Platillo } from './apiPlatillos';
 import { FormularioPlatillo } from './FormularioPlatillo';
+import { MENSAJE_PRECIO } from './precio';
 
 const activas: Categoria[] = [
   { id: 'c1', nombre: 'Bebidas', nombreCorto: null, orden: 1, activa: true },
@@ -130,6 +131,7 @@ describe('FormularioPlatillo', () => {
     montar();
     await userEvent.type(screen.getByLabelText('Nombre'), 'Pozole');
     await userEvent.type(screen.getByLabelText('Orden'), '1');
+    await userEvent.type(screen.getByLabelText('Precio'), '45');
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
@@ -141,6 +143,7 @@ describe('FormularioPlatillo', () => {
     montar();
     await userEvent.type(screen.getByLabelText('Nombre'), 'Pozole');
     await userEvent.type(screen.getByLabelText('Orden'), '1');
+    await userEvent.type(screen.getByLabelText('Precio'), '45');
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('El cuerpo de la petición no es válido');
 
@@ -159,6 +162,7 @@ describe('FormularioPlatillo', () => {
     await userEvent.type(screen.getByLabelText('Nombre corto (opcional)'), '  ');
     await userEvent.type(screen.getByLabelText('Descripción (opcional)'), '   ');
     await userEvent.type(screen.getByLabelText('Orden'), '3');
+    await userEvent.type(screen.getByLabelText('Precio'), '45.5');
     await userEvent.type(screen.getByLabelText('Ingredientes incluidos'), 'Maíz{Enter}');
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await vi.waitFor(() => expect(onGuardado).toHaveBeenCalled());
@@ -171,7 +175,49 @@ describe('FormularioPlatillo', () => {
       descripcion: null,
       orden: 3,
       ingredientes: ['Maíz'],
+      precio: 45.5,
     });
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer t');
+  });
+
+  it('007/RF-15: el alta de platillo pide el precio y lo envía', async () => {
+    const espia = simularFetch(() => respuestaJson(201, { ...platillo, id: 'p9' }));
+    const onGuardado = montar();
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Pozole');
+    await userEvent.type(screen.getByLabelText('Orden'), '1');
+    await userEvent.type(screen.getByLabelText('Precio'), ' 99999.99 ');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await vi.waitFor(() => expect(onGuardado).toHaveBeenCalled());
+    expect(JSON.parse(String(espia.mock.calls[0][1]?.body)).precio).toBe(99999.99);
+  });
+
+  it('007/RF-15: la edición de platillo no muestra Precio', () => {
+    montar({ platillo, categorias: activas });
+    expect(screen.queryByLabelText('Precio')).not.toBeInTheDocument();
+  });
+
+  it.each(['', '1.005', '-1', 'abc'])(
+    '007/RF-15: un precio inválido en el alta se marca sin llamar a la API (%j)',
+    async (precio) => {
+      const espia = simularFetch(() => respuestaJson(201, {}));
+      montar();
+      await userEvent.type(screen.getByLabelText('Nombre'), 'Pozole');
+      await userEvent.type(screen.getByLabelText('Orden'), '1');
+      if (precio) await userEvent.type(screen.getByLabelText('Precio'), precio);
+      await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+      expect(await screen.findByText(MENSAJE_PRECIO)).toBeInTheDocument();
+      expect(screen.getByLabelText('Precio')).toBeInvalid();
+      expect(espia).not.toHaveBeenCalled();
+    },
+  );
+
+  it('007/RF-15: al crear, un error del servidor en precio se muestra junto al campo', async () => {
+    simularFetch(() => respuestaJson(400, { title: 'x', errors: { precio: ['El precio no puede ser negativo'] } }));
+    montar();
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Pozole');
+    await userEvent.type(screen.getByLabelText('Orden'), '1');
+    await userEvent.type(screen.getByLabelText('Precio'), '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('El precio no puede ser negativo')).toBeInTheDocument();
   });
 });

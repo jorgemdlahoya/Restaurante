@@ -15,7 +15,7 @@ public class EliminarPlatilloTests
 
     public EliminarPlatilloTests() => _platillos = new(_contexto);
 
-    private EliminarPlatilloHandler Handler() => new(_platillos, _reloj);
+    private EliminarPlatilloHandler Handler() => new(_platillos, new VarianteRepositoryEnMemoria(_contexto), _reloj);
 
     private Platillo Sembrar(string nombre, Guid? restauranteId = null)
     {

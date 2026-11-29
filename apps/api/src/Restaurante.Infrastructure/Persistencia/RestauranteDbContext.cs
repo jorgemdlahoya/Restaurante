@@ -22,6 +22,7 @@ public sealed class RestauranteDbContext(
     public DbSet<CierreTemporal> CierresTemporales => Set<CierreTemporal>();
     public DbSet<Categoria> Categorias => Set<Categoria>();
     public DbSet<Platillo> Platillos => Set<Platillo>();
+    public DbSet<Variante> Variantes => Set<Variante>();
 
     /// <summary>
     /// Propiedad de instancia: EF la parametriza en cada consulta con el valor de este contexto,

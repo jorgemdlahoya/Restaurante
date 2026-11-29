@@ -158,3 +158,31 @@
 - **CategoriaConPlatillosException**: `Cantidad` + mensaje `Esta categoría tiene N platillos` / `... 1 platillo`; la lanza
   `EliminarCategoriaHandler` si la categoría tiene platillos no eliminados y el filtro responde 409 `Conflicto` con
   `platillos: N` (006/RF-12).
+- **Variante / DatosVariante** (007/RF-03): `Restaurante.Domain.Menu.Variante` es una presentación con precio de un platillo
+  (`PlatilloId`): nombre 1–24 tras `Trim()` (`NombreNormalizado` = `Trim().ToLowerInvariant()`), `Precio` y `Sku` opcional
+  (vacío → `null`, patrón `^[A-Za-z0-9_-]{1,40}\z`, `SkuNormalizado` = `Trim().ToUpperInvariant()`); `Activa` inicia en `true`;
+  `Editar` valida antes de asignar; `Eliminar` marca `EliminadaEn` y conserva los datos (RF-09).
+- **Precio base / PrecioVariante**: `decimal` de 0.00 a 99,999.99 (`Maximo`) con hasta 2 decimales (`decimal.Round(p, 2) == p`).
+  `PrecioVariante.Errores(decimal?)` es la única fuente de los mensajes (`El precio es obligatorio|no puede ser negativo|no puede
+  superar 99,999.99|debe tener como máximo 2 decimales`).
+- **Variante Regular**: variante automática `Variante.Regular(...)` de nombre `Regular`, sin SKU, con el precio base del platillo (RF-01).
+- **Variantes a la venta** (`VariantesALaVenta.De`, RF-14): variantes activas y no eliminadas del platillo, si categoría y platillo
+  están activos y no eliminados; ordenadas por precio, nombre (ordinal) e id.
+- **VarianteDto / DatosVarianteDto / CrearVarianteCommand** (007/RF-02..RF-04, RF-06, RF-12): `VarianteDto(Id, PlatilloId, Nombre,
+  Precio, Sku, Activa)`; `DatosVarianteDto(Nombre?, Precio?, Sku?)` + `ValidadorDatosVariante` (claves planas `nombre`, `precio` vía
+  `PrecioVariante.Errores`, `sku`); `ComprobadorUnicidadVariante` lanza un solo 409 con `nombre` (por platillo) y/o `sku` (por
+  restaurante). `POST /api/r/{slug}/platillos/{platilloId}/variantes` (`{ nombre, precio, sku }`, sólo `administrador_general`;
+  precio sólo numérico JSON) → 201 + `Location: /api/r/{slug}/variantes/{id}`; 404 `Platillo no encontrado`.
+- **ListarVariantesQuery / EditarVarianteCommand / CambiarEstadoVarianteCommand** (007/RF-05..RF-08, RF-11): `GET
+  /api/r/{slug}/platillos/{platilloId}/variantes` (lista sin paginar, activas e inactivas, por `precio`, `nombre`, `id`; 404
+  `Platillo no encontrado`); `PUT /api/r/{slug}/variantes/{id}` (campos del alta; 400 → 404 `Variante no encontrada`, también si
+  su platillo no está disponible → 409 excluyendo su id); `PUT /api/r/{slug}/variantes/{id}/estado` con `{ activa }` (sin `activa`
+  → 400 `El estado es obligatorio`; desactivar la única activa se permite; la inactiva conserva nombre y SKU reservados).
+- **EliminarVarianteCommand / UnicaVarianteException** (007/RF-09..RF-11, RF-13): `DELETE /api/r/{slug}/variantes/{id}` → 204 (borrado
+  lógico; libera nombre y SKU); si es la única variante no eliminada del platillo lanza `UnicaVarianteException` → 409 `Conflicto`
+  `No se puede eliminar la única variante del platillo` (sin `errors`); 404 `Variante no encontrada`. `EliminarPlatilloHandler` elimina
+  también las variantes del platillo con la misma fecha y un solo guardado.
+- **CrearPlatilloCommand(CategoriaId, Datos, Precio?)** (007/RF-01): el alta de platillo exige `precio` (número JSON estricto;
+  `CrearPlatilloValidator` lo valida con `PrecioVariante.Errores` bajo la clave `precio`) y crea junto al platillo su
+  `Variante.Regular` con ese precio en un solo guardado. Orden de errores intacto: 400 → 404 categoría → 400 inactiva → 409.
+  `PlatilloDto` no cambia.

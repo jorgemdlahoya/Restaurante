@@ -20,7 +20,9 @@ public sealed record CrearPlatilloPeticion(
     string? Descripcion,
     // MVC lee JSON con las opciones Web (un "3" entre comillas se aceptaría como número): el orden es sólo numérico.
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] int? Orden,
-    IReadOnlyList<string?>? Ingredientes);
+    IReadOnlyList<string?>? Ingredientes,
+    // Precio de la variante Regular automática; igual que el orden, sólo numérico (un "45" entre comillas es 400).
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] decimal? Precio);
 
 /// <summary>Cuerpo de la edición: los campos del alta más la categoría (cambiarla mueve el platillo).</summary>
 public sealed record EditarPlatilloPeticion(
@@ -66,7 +68,7 @@ public sealed class PlatillosController(IMediator mediador) : ControllerBase
     {
         var platillo = await mediador.Send(
             new CrearPlatilloCommand(categoriaId, new DatosPlatilloDto(
-                peticion.Nombre, peticion.NombreCorto, peticion.Descripcion, peticion.Orden, peticion.Ingredientes)), ct);
+                peticion.Nombre, peticion.NombreCorto, peticion.Descripcion, peticion.Orden, peticion.Ingredientes), peticion.Precio), ct);
         return Created($"/api/r/{slug.ToLowerInvariant()}/platillos/{platillo.Id}", platillo);
     }
 
