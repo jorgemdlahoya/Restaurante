@@ -300,6 +300,16 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   (necesario para quitar vínculos en cascada); los `Listar…` usan `AsNoTracking`. `UniqueViolation` del nombre →
   `ConflictoCamposException` (`nombre`); de una PK de vínculo → `ConflictoException` (`MensajesGrupo.YaVinculado`).
 
+### Grupos de modificadores: alta y catálogo (009, T-03)
+
+- Casos de uso en `Application/Features/GruposModificadores/` (`CrearGrupo`, `ListarGrupos`) con `DatosGrupoDto`,
+  `ValidadorDatosGrupo` (la regla sale de `ReglaSeleccion.Errores`) y `GrupoModificadoresDto`. `CrearGrupoHandler` comprueba
+  la unicidad del nombre normalizado después de la validación (400 antes que 409).
+- Rutas en `GruposModificadoresController` (`[RequiereRol(AdministradorGeneral)]`): `GET` y `POST
+  /api/r/{slug}/grupos-modificadores`; el cuerpo `GrupoPeticion` usa `[JsonNumberHandling(Strict)]` en `minimo` y `maximo`.
+- Dobles de prueba `GrupoModificadoresRepositoryEnMemoria` (Application.Tests y WebApi.Tests, expuesto como `FabricaApi.Grupos`)
+  calculan el uso como la base, con los dobles de platillos y variantes.
+
 ## Directorio público de sucursales (feature 008)
 
 - `GET /api/r/{slug}/directorio` (`DirectorioController`, `[EndpointAnonimo]`, sin token): lista las sucursales

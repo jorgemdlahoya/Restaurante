@@ -600,3 +600,20 @@ Cuántas opciones del grupo se eligen: `minimo` entero de 0 a 10 y `maximo` ente
 Unión entre un grupo y todo un platillo (`GrupoPlatillo`) o una variante concreta (`GrupoVariante`), ambas
 `IEntidadDeRestaurante`: `RestauranteId`, `GrupoId`, `PlatilloId` o `VarianteId` y `VinculadoEn`. Se crean con
 `Crear(restauranteId, grupoId, destinoId, vinculadoEn)` (009/RF-10).
+
+## GrupoModificadoresDto / CrearGrupoCommand
+
+`GrupoModificadoresDto(Id, Nombre, Minimo, Maximo, EsObligatorio, Activo, PlatillosQueLoUsan)` (Application; `Desde(GrupoConUso)`).
+`DatosGrupoDto(Nombre?, Minimo?, Maximo?)` son los datos tal como llegan (todo anulable; `ADominio()` produce
+`DatosGrupoModificadores`) y `ValidadorDatosGrupo` valida su formato con claves planas `nombre`, `minimo` y `maximo` (la regla viene de
+`ReglaSeleccion.Errores`; el 400 trae a la vez todos los campos con error). `POST /api/r/{slug}/grupos-modificadores`
+(`CrearGrupoCommand(Datos)`, cuerpo `{ nombre, minimo, maximo }`, sólo `administrador_general`; `minimo` y `maximo` deben ser números
+JSON enteros: `1.5` o `"2"` dan 400 en su campo) responde 201 con `Location: /api/r/{slug}/grupos-modificadores/{id}` y el
+`GrupoModificadoresDto` (nace activo, con `platillosQueLoUsan` 0); primero se valida (400) y después la unicidad del nombre (409
+`nombre: ["Ya existe un grupo con ese nombre"]`). `GET` del mismo recurso (`ListarGruposQuery`) devuelve 200 con el catálogo sin
+paginar (activos e inactivos, no eliminados) ordenado por `nombre` e `id` (009/RF-01, RF-02, RF-03, RF-04, RF-18).
+
+## platillosQueLoUsan
+
+Número de platillos distintos, no eliminados, que usan un grupo, ya sea vinculado al platillo o a una de sus variantes no
+eliminadas. Un platillo vinculado por varias rutas cuenta una sola vez (`GrupoConUso.PlatillosQueLoUsan`, 009/RF-04).

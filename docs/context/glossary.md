@@ -204,3 +204,11 @@
   mayor que el máximo` sólo si ambos están en rango. `Tope = 10`.
 - **Vínculo de grupo** (009/RF-10): `GrupoPlatillo` (`GrupoId`, `PlatilloId`) y `GrupoVariante` (`GrupoId`, `VarianteId`), con
   `RestauranteId` y `VinculadoEn`; se crean con `Crear(restauranteId, grupoId, destinoId, vinculadoEn)`.
+- **GrupoModificadoresDto / DatosGrupoDto / CrearGrupoCommand / ListarGruposQuery** (009/RF-01..RF-04, RF-18):
+  `GrupoModificadoresDto(Id, Nombre, Minimo, Maximo, EsObligatorio, Activo, PlatillosQueLoUsan)`; `DatosGrupoDto(Nombre?, Minimo?,
+  Maximo?)` + `ValidadorDatosGrupo` (claves planas `nombre`, `minimo`, `maximo`; la regla sale de `ReglaSeleccion.Errores` y el 400
+  trae todos los campos con error). `POST /api/r/{slug}/grupos-modificadores` (`{ nombre, minimo, maximo }`, sólo
+  `administrador_general`; `minimo`/`maximo` sólo enteros JSON) → 201 + `Location: /api/r/{slug}/grupos-modificadores/{id}`;
+  400 antes que 409 `nombre: ["Ya existe un grupo con ese nombre"]`. `GET` → 200 con el catálogo por `nombre` e `id`, sin paginar.
+- **platillosQueLoUsan**: platillos distintos y no eliminados que usan el grupo, directo o por una variante no eliminada; un
+  platillo por dos rutas cuenta 1 (`GrupoConUso.PlatillosQueLoUsan`).

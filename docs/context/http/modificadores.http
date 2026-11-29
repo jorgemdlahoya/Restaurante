@@ -1,0 +1,45 @@
+@baseUrl = http://localhost:5000
+@slug = la-esquina
+# Autocontenido: la petición "login" de abajo produce @token. Ejecútala primero, con las
+# credenciales del administrador general. Sustituir los marcadores sólo en local; no commitear datos reales.
+
+### Iniciar sesión como administrador general en su restaurante. Produce el token de este archivo.
+# @name login
+POST {{baseUrl}}/api/r/{{slug}}/auth/login
+Content-Type: application/json
+
+{
+  "nombreUsuario": "<NOMBRE_USUARIO_ADMIN>",
+  "contrasena": "<CONTRASENA_ADMIN>"
+}
+
+### Token capturado para las peticiones siguientes
+@token = {{login.response.body.$.token}}
+
+### Crear un grupo de modificadores (009/RF-01, RF-02, RF-03, RF-18). Sólo administrador general; otro rol recibe 403.
+# Responde 201 con Location: /api/r/{slug}/grupos-modificadores/{id} y
+# { id, nombre, minimo, maximo, esObligatorio, activo, platillosQueLoUsan }; nace activo y con platillosQueLoUsan 0.
+# nombre: 1-24 caracteres tras recortar espacios (obligatorio). minimo: entero JSON de 0 a 10 (obligatorio).
+# maximo: entero JSON de 1 a 10 (obligatorio), con minimo <= maximo. Un decimal (1.5) o un texto ("2") da 400 en su campo
+# con "El cuerpo de la petición no es válido."; nunca se redondea. esObligatorio es minimo > 0.
+# 400 por campo, todos a la vez (errors.nombre, errors.minimo, errors.maximo); la validación va antes que la unicidad.
+# 409 { "title": "Conflicto", "errors": { "nombre": ["Ya existe un grupo con ese nombre"] } } si otro grupo no
+# eliminado del restaurante tiene ese nombre (sin distinguir mayúsculas ni espacios exteriores).
+# @name crearGrupo
+POST {{baseUrl}}/api/r/{{slug}}/grupos-modificadores
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "<NOMBRE_GRUPO>",
+  "minimo": 2,
+  "maximo": 2
+}
+
+### Listar los grupos de modificadores (009/RF-04, RF-18). Sólo administrador general.
+# Responde 200 con un arreglo sin paginar de { id, nombre, minimo, maximo, esObligatorio, activo, platillosQueLoUsan }:
+# grupos no eliminados del restaurante, activos e inactivos, ordenados por nombre e id. platillosQueLoUsan cuenta los
+# platillos distintos y no eliminados que usan el grupo, directo o por una variante (un platillo por dos rutas cuenta 1).
+# @name listarGrupos
+GET {{baseUrl}}/api/r/{{slug}}/grupos-modificadores
+Authorization: Bearer {{token}}
