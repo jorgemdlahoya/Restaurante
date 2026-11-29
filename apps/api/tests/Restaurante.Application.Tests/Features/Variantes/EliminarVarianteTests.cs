@@ -88,7 +88,7 @@ public class EliminarVarianteTests
             Handler().Handle(new EliminarVarianteCommand(variante.Id), CancellationToken.None));
 
         Assert.Single(_grupos.VinculosVariante);
-        Assert.Equal(0, _grupos.GuardadosLlamados);
+        Assert.Equal(0, _variantes.GuardadosLlamados);
     }
 
     [Fact(DisplayName = "007/RF-10: la única variante lanza conflicto y no se elimina")]

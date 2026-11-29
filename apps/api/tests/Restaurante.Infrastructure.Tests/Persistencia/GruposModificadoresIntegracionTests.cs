@@ -173,7 +173,7 @@ public sealed class GruposModificadoresIntegracionTests(PostgresFixture postgres
         Assert.Equal(1, await repo.ContarPlatillosQueLoUsanAsync(g.Id, CancellationToken.None));
     }
 
-    [Theory(DisplayName = "009/RF-04: la base rechaza reglas inválidas")]
+    [Theory(DisplayName = "009/RF-02: la base rechaza reglas inválidas")]
     [InlineData(3, 2)]
     [InlineData(0, 11)]
     public async Task Base_rechaza_reglas_invalidas(int minimo, int maximo)
@@ -207,7 +207,7 @@ public sealed class GruposModificadoresIntegracionTests(PostgresFixture postgres
         Assert.False(await repo.TieneVinculosAsync(sinVinculos.Id, CancellationToken.None));
     }
 
-    [Fact(DisplayName = "009/RF-10: vincular dos veces lo mismo traduce a ConflictoException")]
+    [Fact(DisplayName = "009/RF-12: vincular dos veces lo mismo traduce a ConflictoException")]
     public async Task Vincular_dos_veces_traduce_a_conflicto()
     {
         var cadena = await BaseMigradaAsync();

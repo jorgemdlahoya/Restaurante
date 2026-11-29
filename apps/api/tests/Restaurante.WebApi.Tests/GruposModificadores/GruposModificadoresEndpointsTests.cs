@@ -355,6 +355,19 @@ public sealed class GruposModificadoresEndpointsTests : IDisposable
         Assert.True(grupo.Activo);
     }
 
+    [Theory(DisplayName = "009/RF-06: PUT estado con activo no booleano da 400 en activo")]
+    [InlineData("""{"activo":"si"}""")]
+    [InlineData("""{"activo":"true"}""")]
+    public async Task Estado_no_booleano_da_400_en_activo(string cuerpo)
+    {
+        var grupo = SembrarGrupo(_a.Id, "Salsas");
+
+        var respuesta = await PutJsonAsync(AdminDeA(), $"{RutaGrupo(grupo.Id)}/estado", cuerpo);
+
+        await AssertValidacionAsync(respuesta, "activo", "El cuerpo de la petición no es válido.");
+        Assert.True(grupo.Activo);
+    }
+
     [Fact(DisplayName = "009/RF-07: DELETE de un grupo sin vínculos responde 204, sale de la lista y libera el nombre")]
     public async Task Eliminar_sin_vinculos_responde_204_sale_de_la_lista_y_libera_el_nombre()
     {

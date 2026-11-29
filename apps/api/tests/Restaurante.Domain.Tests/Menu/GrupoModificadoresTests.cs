@@ -87,7 +87,7 @@ public class GrupoModificadoresTests
         Assert.Equal(2, g.Maximo);
     }
 
-    [Fact(DisplayName = "009/RF-02: desactivar y activar cambian el estado")]
+    [Fact(DisplayName = "009/RF-06: desactivar y activar cambian el estado")]
     public void DesactivarYActivar_CambianEstado()
     {
         var g = GrupoModificadores.Crear(RestauranteId, new DatosGrupoModificadores("Salsa", 0, 2), Ahora);

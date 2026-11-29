@@ -74,14 +74,6 @@ Content-Type: application/json
   "activo": false
 }
 
-### Eliminar un grupo (009/RF-07, RF-08, RF-09, RF-18). Sólo administrador general. Borrado lógico (Art. 13).
-# 204 sin cuerpo: el grupo sale del catálogo y libera su nombre. 404 "Grupo no encontrado" va primero; después, si el grupo
-# tiene algún vínculo con un platillo o una variante (aunque esté inactivo), 409 { "title": "Conflicto",
-# "detail": "El grupo está en uso: desvincúlalo primero o desactívalo" } y no se elimina.
-# @name eliminarGrupo
-DELETE {{baseUrl}}/api/r/{{slug}}/grupos-modificadores/{{crearGrupo.response.body.$.id}}
-Authorization: Bearer {{token}}
-
 ### Vincular un grupo a todo un platillo (009/RF-10, RF-12, RF-13, RF-18). Sólo administrador general.
 # Cuerpo { "grupoId": "<guid>" }; ausente o 00000000-0000-0000-0000-000000000000 da 400 en grupoId: "El grupo es obligatorio".
 # Responde 201 sin cuerpo. Orden: 400 -> 404 "Platillo no encontrado" -> 404 "Grupo no encontrado" (un grupo inactivo sí se puede
@@ -131,4 +123,13 @@ Authorization: Bearer {{token}}
 # 204 sin cuerpo. 404 "Variante no encontrada" va primero; después 404 "Vínculo no encontrado".
 # @name desvincularGrupoDeVariante
 DELETE {{baseUrl}}/api/r/{{slug}}/variantes/{{varianteId}}/grupos-modificadores/{{crearGrupo.response.body.$.id}}
+Authorization: Bearer {{token}}
+
+### Eliminar un grupo (009/RF-07, RF-08, RF-09, RF-18). Sólo administrador general. Borrado lógico (Art. 13).
+# Va al final: el grupo ya no tiene vínculos (se desvinculó arriba), así que responde 204.
+# 204 sin cuerpo: el grupo sale del catálogo y libera su nombre. 404 "Grupo no encontrado" va primero; después, si el grupo
+# tiene algún vínculo con un platillo o una variante (aunque esté inactivo), 409 { "title": "Conflicto",
+# "detail": "El grupo está en uso: desvincúlalo primero o desactívalo" } y no se elimina.
+# @name eliminarGrupo
+DELETE {{baseUrl}}/api/r/{{slug}}/grupos-modificadores/{{crearGrupo.response.body.$.id}}
 Authorization: Bearer {{token}}
