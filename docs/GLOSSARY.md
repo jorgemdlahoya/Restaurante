@@ -627,3 +627,15 @@ el grupo vigente del restaurante o lanza `NoEncontradoException` (009/RF-05, RF-
 
 Número de platillos distintos, no eliminados, que usan un grupo, ya sea vinculado al platillo o a una de sus variantes no
 eliminadas. Un platillo vinculado por varias rutas cuenta una sola vez (`GrupoConUso.PlatillosQueLoUsan`, 009/RF-04).
+
+## Vincular y desvincular grupos (VincularGrupoAPlatilloCommand y afines)
+
+`ModificadoresMenuController` (`[Route("api/r/{slug}")]`, sólo `administrador_general`) expone `POST platillos/{platilloId}/grupos-modificadores`
+(`VincularGrupoAPlatilloCommand(PlatilloId, GrupoId?)`) y `POST variantes/{varianteId}/grupos-modificadores`
+(`VincularGrupoAVarianteCommand(VarianteId, GrupoId?)`), con cuerpo `VinculoPeticion { grupoId }`, que responden 201 sin cuerpo, y
+sus `DELETE .../grupos-modificadores/{grupoId}` (`DesvincularGrupoDePlatilloCommand` y `DesvincularGrupoDeVarianteCommand`), que
+responden 204 (009/RF-10 a RF-14). Orden al vincular: 400 `El grupo es obligatorio` (`grupoId` ausente o `Guid.Empty`,
+`VinculoPeticionValidator`), 404 del platillo o de la variante (de un platillo no eliminado), 404 `Grupo no encontrado` (un grupo
+inactivo es válido), 409 `El grupo ya está vinculado`, y sólo en variante 409 `El grupo ya aplica a todo el platillo`. Al vincular
+a un platillo se quitan los `GrupoVariante` del mismo grupo en sus variantes no eliminadas, en un solo guardado. Al desvincular:
+404 del destino y después 404 `Vínculo no encontrado`.

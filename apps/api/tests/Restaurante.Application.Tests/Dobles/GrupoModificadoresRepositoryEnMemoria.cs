@@ -1,4 +1,6 @@
 using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.GruposModificadores;
 using Restaurante.Domain.Menu;
 
 namespace Restaurante.Application.Tests.Dobles;
@@ -114,6 +116,13 @@ public sealed class GrupoModificadoresRepositoryEnMemoria(
 
     public Task GuardarCambiosAsync(CancellationToken ct)
     {
+        // Como la clave primaria de la base: un vínculo repetido no se guarda y se traduce a conflicto.
+        if (VinculosPlatillo.GroupBy(v => (v.GrupoId, v.PlatilloId)).Any(g => g.Count() > 1)
+            || VinculosVariante.GroupBy(v => (v.GrupoId, v.VarianteId)).Any(g => g.Count() > 1))
+        {
+            throw new ConflictoException(MensajesGrupo.YaVinculado);
+        }
+
         GuardadosLlamados++;
         return Task.CompletedTask;
     }

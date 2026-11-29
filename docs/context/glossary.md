@@ -218,3 +218,11 @@
   `GrupoDelContexto.ObtenerAsync` lanza `NoEncontradoException` si el grupo no está vigente en el restaurante.
 - **platillosQueLoUsan**: platillos distintos y no eliminados que usan el grupo, directo o por una variante no eliminada; un
   platillo por dos rutas cuenta 1 (`GrupoConUso.PlatillosQueLoUsan`).
+- **VincularGrupoAPlatilloCommand / VincularGrupoAVarianteCommand / DesvincularGrupoDePlatilloCommand / DesvincularGrupoDeVarianteCommand**
+  (009/RF-10..RF-14, RF-18): `ModificadoresMenuController` (`api/r/{slug}`, sólo `administrador_general`). `POST
+  platillos/{id}/grupos-modificadores` y `POST variantes/{id}/grupos-modificadores` (cuerpo `VinculoPeticion { grupoId }`) → 201 sin
+  cuerpo; `DELETE` de los mismos recursos con `/{grupoId}` → 204. Orden al vincular: 400 `El grupo es obligatorio`
+  (`VinculoPeticionValidator`; ausente o `Guid.Empty`) → 404 destino (platillo no eliminado) → 404 `Grupo no encontrado` (un grupo
+  inactivo sí se vincula) → 409 `El grupo ya está vinculado` → (variante) 409 `El grupo ya aplica a todo el platillo`. Vincular al
+  platillo absorbe los `GrupoVariante` del mismo grupo en sus variantes no eliminadas, en un solo guardado. Desvincular: 404
+  destino → 404 `Vínculo no encontrado`.

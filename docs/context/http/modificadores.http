@@ -1,5 +1,8 @@
 @baseUrl = http://localhost:5000
 @slug = la-esquina
+# @platilloId y @varianteId: ids de un platillo y de una variante del restaurante (ver platillos.http y variantes.http).
+@platilloId = <ID_PLATILLO>
+@varianteId = <ID_VARIANTE>
 # Autocontenido: la petición "login" de abajo produce @token. Ejecútala primero, con las
 # credenciales del administrador general. Sustituir los marcadores sólo en local; no commitear datos reales.
 
@@ -77,4 +80,41 @@ Content-Type: application/json
 # "detail": "El grupo está en uso: desvincúlalo primero o desactívalo" } y no se elimina.
 # @name eliminarGrupo
 DELETE {{baseUrl}}/api/r/{{slug}}/grupos-modificadores/{{crearGrupo.response.body.$.id}}
+Authorization: Bearer {{token}}
+
+### Vincular un grupo a todo un platillo (009/RF-10, RF-12, RF-13, RF-18). Sólo administrador general.
+# Cuerpo { "grupoId": "<guid>" }; ausente o 00000000-0000-0000-0000-000000000000 da 400 en grupoId: "El grupo es obligatorio".
+# Responde 201 sin cuerpo. Orden: 400 -> 404 "Platillo no encontrado" -> 404 "Grupo no encontrado" (un grupo inactivo sí se puede
+# vincular) -> 409 "El grupo ya está vinculado". Absorbe los vínculos del mismo grupo en las variantes del platillo.
+# @name vincularGrupoAPlatillo
+POST {{baseUrl}}/api/r/{{slug}}/platillos/{{platilloId}}/grupos-modificadores
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "grupoId": "{{crearGrupo.response.body.$.id}}"
+}
+
+### Desvincular un grupo de un platillo (009/RF-14, RF-18). Sólo administrador general.
+# 204 sin cuerpo. 404 "Platillo no encontrado" va primero; después 404 "Vínculo no encontrado".
+# @name desvincularGrupoDePlatillo
+DELETE {{baseUrl}}/api/r/{{slug}}/platillos/{{platilloId}}/grupos-modificadores/{{crearGrupo.response.body.$.id}}
+Authorization: Bearer {{token}}
+
+### Vincular un grupo a una variante (009/RF-11, RF-12, RF-13, RF-18). Sólo administrador general.
+# Mismo cuerpo y orden que en el platillo, con 404 "Variante no encontrada" (también si su platillo está eliminado). Además da
+# 409 "El grupo ya aplica a todo el platillo" si el grupo ya está vinculado al platillo de la variante. Responde 201 sin cuerpo.
+# @name vincularGrupoAVariante
+POST {{baseUrl}}/api/r/{{slug}}/variantes/{{varianteId}}/grupos-modificadores
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "grupoId": "{{crearGrupo.response.body.$.id}}"
+}
+
+### Desvincular un grupo de una variante (009/RF-14, RF-18). Sólo administrador general.
+# 204 sin cuerpo. 404 "Variante no encontrada" va primero; después 404 "Vínculo no encontrado".
+# @name desvincularGrupoDeVariante
+DELETE {{baseUrl}}/api/r/{{slug}}/variantes/{{varianteId}}/grupos-modificadores/{{crearGrupo.response.body.$.id}}
 Authorization: Bearer {{token}}
