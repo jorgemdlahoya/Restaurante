@@ -50,6 +50,11 @@ function ContenidoInicio({ identidad }: { identidad: Identidad }) {
               Menú
             </Link>
           )}
+          {esGeneral && (
+            <Link className={estilos.enlace} to={`/r/${identidad.slug}/menu/modificadores`}>
+              Modificadores
+            </Link>
+          )}
           <Link className={estilos.enlace} to={`/r/${identidad.slug}/usuarios`}>
             Usuarios
           </Link>
