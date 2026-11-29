@@ -375,6 +375,14 @@ cerrados, abrimos {hoy|mañana|día} a las HH:mm` o, sin apertura en 14 días, `
 cambiar sus textos. `TextoEstadoDirectorio.De(detalle)` da el texto del directorio público (008): `Abierto`,
 `Cerrado · abre {día} a las {hora}` (punto medio U+00B7) o `Cerrado por el momento`.
 
+## Directorio / DirectorioSucursalDto
+
+Directorio: lista pública de las sucursales activas de un restaurante. `GET /api/r/{slug}/directorio` (sin token) responde
+`[{ nombre, slug, direccion, whatsApp, abierta, estado }]` ordenada por nombre, sin paginar y sin datos internos (`id`,
+`telefono`, `prefijo`, `phoneNumberId`, `zonaHoraria`). `estado` es `Abierto`, `Cerrado · abre {día} a las {hora}` o
+`Cerrado por el momento`. Un restaurante inexistente o inactivo responde 404 `Restaurante no disponible`.
+`IEstadoAtencionPorSucursal` calcula el estado de cada sucursal en un ámbito aparte con su propio horario y cierres.
+
 ## IEntidadDeRestaurante / IEntidadDeSucursal
 
 Contratos del dominio que marcan las entidades con `RestauranteId` y, además, `SucursalId`, para aplicar el

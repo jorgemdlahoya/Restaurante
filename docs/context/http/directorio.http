@@ -1,0 +1,13 @@
+@baseUrl = http://localhost:5000
+@slug = la-esquina
+# Autocontenido: el directorio es público, no requiere token ni login.
+
+### Directorio público de sucursales (008/RF-01..RF-04). Sin token.
+# 200 [{ "nombre": "Centro", "slug": "centro", "direccion": "Calle 1", "whatsApp": "+525512345678",
+#        "abierta": true, "estado": "Abierto" }, ...]
+# Sólo sucursales activas, ordenadas por nombre, sin paginar; lista vacía si no hay ninguna.
+# estado: "Abierto" | "Cerrado · abre hoy|mañana|<día> a las HH:mm" | "Cerrado por el momento" (sin apertura en 14 días).
+# Nunca incluye id, telefono, prefijo, phoneNumberId ni zonaHoraria.
+# 404 "Restaurante no disponible" si el restaurante no existe o está inactivo.
+# @name directorio
+GET {{baseUrl}}/api/r/{{slug}}/directorio

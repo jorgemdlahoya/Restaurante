@@ -5,6 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Infrastructure.Persistencia;
+using Restaurante.WebApi.Directorio;
 using Restaurante.Infrastructure.Seguridad;
 using Restaurante.WebApi.Filtros;
 using Restaurante.WebApi.Seguridad;
@@ -48,6 +49,8 @@ public static class DependencyInjection
         // Contexto de sucursal por petición: lo fija MiddlewareContextoSucursal (rutas /api/r/{slug}/s/{sucursal}…).
         services.AddScoped<ContextoSucursal>();
         services.AddScoped<IContextoSucursal>(sp => sp.GetRequiredService<ContextoSucursal>());
+        // Estado de atención por sucursal para el directorio público: evalúa en un ámbito hijo por sucursal (008/RF-02).
+        services.AddScoped<IEstadoAtencionPorSucursal, EstadoAtencionPorSucursal>();
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
