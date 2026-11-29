@@ -101,6 +101,22 @@ public sealed class DirectorioEndpointsTests : IDisposable
         Assert.Equal("Cerrado · abre mañana a las 09:00", lista[1].GetProperty("estado").GetString());
     }
 
+    [Fact(DisplayName = "008/RF-02: un cierre de una sucursal no cierra a otra")]
+    public async Task Cierre_de_una_sucursal_no_cierra_a_otra()
+    {
+        var centro = Sembrar(_a, "Centro", "centro", "+525522222222", "C", (DiaSemana.Martes, "09:00", "18:00"));
+        Sembrar(_a, "Norte", "norte", "+525511111111", "N", (DiaSemana.Martes, "09:00", "18:00"));
+        _fabrica.Cierres.Cierres.Add(CierreTemporal.Crear(_a.Id, centro.Id, Ahora.AddHours(-1), Ahora.AddDays(1), null, Ahora.AddDays(-1)));
+
+        var lista = (await DirectorioAsync()).EnumerateArray().ToList();
+
+        Assert.Equal("Centro", lista[0].GetProperty("nombre").GetString());
+        Assert.False(lista[0].GetProperty("abierta").GetBoolean());
+        Assert.Equal("Norte", lista[1].GetProperty("nombre").GetString());
+        Assert.True(lista[1].GetProperty("abierta").GetBoolean());
+        Assert.Equal("Abierto", lista[1].GetProperty("estado").GetString());
+    }
+
     [Fact(DisplayName = "008/RF-02: un turno que cruza la medianoche está abierto de madrugada")]
     public async Task Turno_que_cruza_medianoche_abierto_de_madrugada()
     {

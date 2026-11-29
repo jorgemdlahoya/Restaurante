@@ -1,4 +1,5 @@
 using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Application.Features.Directorio;
 using Restaurante.Application.Features.Directorio.ObtenerDirectorio;
 using Restaurante.Application.Features.Sucursales.EstadoAtencion;
@@ -17,9 +18,16 @@ public class ObtenerDirectorioTests
     {
         public List<(Guid Restaurante, Guid Sucursal)> Llamadas { get; } = [];
 
+        public HashSet<Guid> NoDisponibles { get; } = [];
+
         public Task<EstadoAtencionDetalle> CalcularAsync(Guid restauranteId, Guid sucursalId, CancellationToken ct)
         {
             Llamadas.Add((restauranteId, sucursalId));
+            if (NoDisponibles.Contains(sucursalId))
+            {
+                throw new SucursalNoDisponibleException();
+            }
+
             return Task.FromResult(new EstadoAtencionDetalle(false, "mañana", "09:00"));
         }
     }
@@ -57,6 +65,19 @@ public class ObtenerDirectorioTests
         Assert.Equal("centro", d.Slug);
         Assert.Equal("+525511111111", d.WhatsApp);
         Assert.Equal("Calle 1", d.Direccion);
+    }
+
+    [Fact(DisplayName = "008/RF-01: una sucursal desactivada a mitad de la petición se omite del directorio")]
+    public async Task Desactivada_a_mitad_de_la_peticion_se_omite()
+    {
+        var centro = SucursalesDePrueba.Crear(RestauranteId, "centro", "Centro", "C", "+525511111111");
+        var norte = SucursalesDePrueba.Crear(RestauranteId, "norte", "Norte", "N", "+525522222222");
+        _sucursales.Sucursales.AddRange([centro, norte]);
+        _evaluador.NoDisponibles.Add(centro.Id);
+
+        var lista = await ConsultarAsync();
+
+        Assert.Equal(["Norte"], lista.Select(d => d.Nombre));
     }
 
     [Fact(DisplayName = "008/RF-01: sin sucursales activas devuelve lista vacía")]

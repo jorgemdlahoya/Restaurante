@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useLocation, useOutletContext } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router';
 import type { Identidad } from '../restaurante/api';
 import { claveDirectorio, obtenerDirectorio } from './api';
 import estilos from './DirectorioPagina.module.css';
@@ -14,6 +15,7 @@ export const MENSAJE_SUCURSAL_NO_DISPONIBLE = 'Esa sucursal no está disponible.
 export function DirectorioPagina() {
   const identidad = useOutletContext<Identidad>();
   const ubicacion = useLocation();
+  const navegar = useNavigate();
   const slug = identidad.slug;
   const consulta = useQuery({
     queryKey: claveDirectorio(slug),
@@ -21,8 +23,16 @@ export function DirectorioPagina() {
     // El estado abierto/cerrado cambia con la hora: se refresca cada minuto.
     refetchInterval: 60_000,
   });
-  const sucursalNoDisponible =
-    (ubicacion.state as { sucursalNoDisponible?: boolean } | null)?.sucursalNoDisponible === true;
+  // El aviso se lee una sola vez y luego se limpia el estado del historial para que no reaparezca al recargar.
+  const [sucursalNoDisponible] = useState(
+    () => (ubicacion.state as { sucursalNoDisponible?: boolean } | null)?.sucursalNoDisponible === true,
+  );
+  useEffect(() => {
+    if (sucursalNoDisponible) {
+      navegar(ubicacion.pathname, { replace: true, state: null });
+    }
+    // Sólo al montar: el valor inicial ya está guardado.
+  }, []);
 
   return (
     <div className={estilos.pagina}>

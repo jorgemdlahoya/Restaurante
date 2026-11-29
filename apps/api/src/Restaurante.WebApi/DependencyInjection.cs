@@ -5,8 +5,8 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Infrastructure.Persistencia;
-using Restaurante.WebApi.Directorio;
 using Restaurante.Infrastructure.Seguridad;
+using Restaurante.WebApi.Directorio;
 using Restaurante.WebApi.Filtros;
 using Restaurante.WebApi.Seguridad;
 

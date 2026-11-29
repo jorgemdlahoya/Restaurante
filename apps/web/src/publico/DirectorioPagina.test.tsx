@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Identidad } from '../restaurante/api';
 import type { SucursalDirectorio } from './api';
@@ -67,6 +67,31 @@ describe('DirectorioPagina', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json([])));
     montar(nuevoCliente(), { sucursalNoDisponible: true });
     expect(await screen.findByRole('status')).toHaveTextContent('Esa sucursal no está disponible.');
+  });
+
+  it('008/RF-11: el aviso no reaparece al recargar', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json([])));
+    let estadoHistorial: unknown = 'sin-leer';
+    function Sonda() {
+      estadoHistorial = useLocation().state;
+      return null;
+    }
+    render(
+      <QueryClientProvider client={nuevoCliente()}>
+        <MemoryRouter initialEntries={[{ pathname: '/r/la-esquina', state: { sucursalNoDisponible: true } }]}>
+          <Sonda />
+          <Routes>
+            <Route path="/r/:slug" element={<Outlet context={identidad} />}>
+              <Route index element={<DirectorioPagina />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Esa sucursal no está disponible.');
+    await waitFor(() => expect(estadoHistorial).toBeNull());
+    expect(screen.getByRole('status')).toHaveTextContent('Esa sucursal no está disponible.');
   });
 
   it('008/RF-05: la petición del directorio no envía token', async () => {
