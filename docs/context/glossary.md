@@ -210,5 +210,11 @@
   trae todos los campos con error). `POST /api/r/{slug}/grupos-modificadores` (`{ nombre, minimo, maximo }`, sólo
   `administrador_general`; `minimo`/`maximo` sólo enteros JSON) → 201 + `Location: /api/r/{slug}/grupos-modificadores/{id}`;
   400 antes que 409 `nombre: ["Ya existe un grupo con ese nombre"]`. `GET` → 200 con el catálogo por `nombre` e `id`, sin paginar.
+- **EditarGrupoCommand / CambiarEstadoGrupoCommand / EliminarGrupoCommand / GrupoDelContexto** (009/RF-05..RF-09):
+  `PUT .../grupos-modificadores/{id}` (mismo cuerpo que el alta) → 200 con `platillosQueLoUsan`; orden 400 → 404 `Grupo no
+  encontrado` → 409 `nombre` (`ComprobadorUnicidadGrupo`, compartido con el alta; el propio grupo no cuenta). `PUT .../{id}/estado`
+  (`{ activo }`; falta → 400 `El estado es obligatorio`) no toca los vínculos. `DELETE .../{id}` → 204 (borrado lógico, libera el
+  nombre); 404 primero y, si `TieneVinculosAsync`, 409 `El grupo está en uso: desvincúlalo primero o desactívalo`.
+  `GrupoDelContexto.ObtenerAsync` lanza `NoEncontradoException` si el grupo no está vigente en el restaurante.
 - **platillosQueLoUsan**: platillos distintos y no eliminados que usan el grupo, directo o por una variante no eliminada; un
   platillo por dos rutas cuenta 1 (`GrupoConUso.PlatillosQueLoUsan`).

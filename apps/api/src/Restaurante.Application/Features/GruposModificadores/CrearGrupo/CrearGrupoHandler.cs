@@ -1,12 +1,12 @@
 using MediatR;
 using Restaurante.Application.Abstracciones;
-using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Domain.Menu;
 
 namespace Restaurante.Application.Features.GruposModificadores.CrearGrupo;
 
 public sealed class CrearGrupoHandler(
     IGrupoModificadoresRepository grupos,
+    ComprobadorUnicidadGrupo unicidad,
     IReloj reloj,
     IContextoRestaurante contexto) : IRequestHandler<CrearGrupoCommand, GrupoModificadoresDto>
 {
@@ -16,13 +16,7 @@ public sealed class CrearGrupoHandler(
             ?? throw new InvalidOperationException("No se puede crear un grupo fuera del ámbito de un restaurante.");
 
         var datos = request.Datos.ADominio();
-        if (await grupos.ExisteNombreAsync(GrupoModificadores.NormalizarNombre(datos.Nombre), null, cancellationToken))
-        {
-            throw new ConflictoCamposException(new Dictionary<string, string[]>
-            {
-                ["nombre"] = [MensajesGrupo.NombreRepetido],
-            });
-        }
+        await unicidad.ComprobarAsync(datos.Nombre, null, cancellationToken);
 
         var grupo = GrupoModificadores.Crear(restauranteId, datos, reloj.Ahora);
         grupos.Agregar(grupo);

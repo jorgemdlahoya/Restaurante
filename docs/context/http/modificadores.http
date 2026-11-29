@@ -43,3 +43,38 @@ Content-Type: application/json
 # @name listarGrupos
 GET {{baseUrl}}/api/r/{{slug}}/grupos-modificadores
 Authorization: Bearer {{token}}
+
+### Editar un grupo de modificadores (009/RF-05, RF-09, RF-18). Sólo administrador general.
+# Mismo cuerpo y mismas validaciones que el alta. Responde 200 con el grupo y su platillosQueLoUsan. El cambio aplica a todos
+# los platillos que lo usan. Orden de comprobación: 400 (validación) -> 404 "Grupo no encontrado" (inexistente, eliminado o de
+# otro restaurante) -> 409 en nombre si otro grupo vigente lo tiene; el propio grupo no cuenta como repetido.
+# @name editarGrupo
+PUT {{baseUrl}}/api/r/{{slug}}/grupos-modificadores/{{crearGrupo.response.body.$.id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "<NOMBRE_GRUPO>",
+  "minimo": 1,
+  "maximo": 2
+}
+
+### Activar o desactivar un grupo (009/RF-06, RF-09, RF-18). Sólo administrador general.
+# Cuerpo { "activo": true|false }; sin "activo" da 400 en activo: "El estado es obligatorio". Responde 200 con el grupo.
+# No toca los vínculos con platillos o variantes. 404 "Grupo no encontrado" si no existe, está eliminado o es de otro restaurante.
+# @name estadoGrupo
+PUT {{baseUrl}}/api/r/{{slug}}/grupos-modificadores/{{crearGrupo.response.body.$.id}}/estado
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "activo": false
+}
+
+### Eliminar un grupo (009/RF-07, RF-08, RF-09, RF-18). Sólo administrador general. Borrado lógico (Art. 13).
+# 204 sin cuerpo: el grupo sale del catálogo y libera su nombre. 404 "Grupo no encontrado" va primero; después, si el grupo
+# tiene algún vínculo con un platillo o una variante (aunque esté inactivo), 409 { "title": "Conflicto",
+# "detail": "El grupo está en uso: desvincúlalo primero o desactívalo" } y no se elimina.
+# @name eliminarGrupo
+DELETE {{baseUrl}}/api/r/{{slug}}/grupos-modificadores/{{crearGrupo.response.body.$.id}}
+Authorization: Bearer {{token}}

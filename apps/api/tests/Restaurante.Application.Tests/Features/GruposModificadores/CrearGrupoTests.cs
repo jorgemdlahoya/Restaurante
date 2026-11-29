@@ -15,7 +15,7 @@ public class CrearGrupoTests
 
     public CrearGrupoTests() => _grupos = new(_contexto);
 
-    private CrearGrupoHandler CrearHandler() => new(_grupos, _reloj, _contexto);
+    private CrearGrupoHandler CrearHandler() => new(_grupos, new ComprobadorUnicidadGrupo(_grupos), _reloj, _contexto);
 
     private static CrearGrupoCommand Comando(string? nombre, int? minimo, int? maximo) =>
         new(new DatosGrupoDto(nombre, minimo, maximo));

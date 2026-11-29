@@ -254,6 +254,195 @@ public sealed class GruposModificadoresEndpointsTests : IDisposable
         Assert.Empty((await LeerAsync(respuesta)).EnumerateArray());
     }
 
+    private static Task<HttpResponseMessage> PutJsonAsync(HttpClient cliente, string ruta, string json) =>
+        cliente.PutAsync(ruta, new StringContent(json, Encoding.UTF8, "application/json"));
+
+    private static string RutaGrupo(Guid id) => $"{Ruta}/{id}";
+
+    [Fact(DisplayName = "009/RF-05: PUT guarda nombre y regla y el propio grupo no cuenta como repetido")]
+    public async Task Editar_guarda_nombre_y_regla_y_el_propio_grupo_no_cuenta_como_repetido()
+    {
+        var grupo = SembrarGrupo(_a.Id, "Salsas", 0, 3);
+        var taco = SembrarPlatillo(_a.Id, "Taco");
+        _fabrica.Grupos.VinculosPlatillo.Add(GrupoPlatillo.Crear(_a.Id, grupo.Id, taco.Id, DateTimeOffset.UtcNow));
+
+        var respuesta = await PutJsonAsync(AdminDeA(), RutaGrupo(grupo.Id), """{"nombre":"  SALSAS ","minimo":1,"maximo":2}""");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        var raiz = await LeerAsync(respuesta);
+        Assert.Equal(grupo.Id, raiz.GetProperty("id").GetGuid());
+        Assert.Equal("SALSAS", raiz.GetProperty("nombre").GetString());
+        Assert.Equal(1, raiz.GetProperty("minimo").GetInt32());
+        Assert.Equal(2, raiz.GetProperty("maximo").GetInt32());
+        Assert.True(raiz.GetProperty("esObligatorio").GetBoolean());
+        Assert.Equal(1, raiz.GetProperty("platillosQueLoUsan").GetInt32());
+        Assert.Equal("SALSAS", grupo.Nombre);
+        Assert.Equal(1, grupo.Minimo);
+        Assert.Equal(2, grupo.Maximo);
+    }
+
+    [Fact(DisplayName = "009/RF-05: PUT con el nombre de otro grupo da 409 en nombre")]
+    public async Task Editar_con_nombre_de_otro_grupo_da_409_en_nombre()
+    {
+        SembrarGrupo(_a.Id, "Salsas");
+        var extras = SembrarGrupo(_a.Id, "Extras");
+        SembrarGrupo(_b.Id, "Otros");
+
+        var respuesta = await PutJsonAsync(AdminDeA(), RutaGrupo(extras.Id), """{"nombre":"salsas","minimo":0,"maximo":2}""");
+
+        Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
+        var raiz = await LeerAsync(respuesta);
+        Assert.Equal("Conflicto", raiz.GetProperty("title").GetString());
+        Assert.Equal(
+            ["Ya existe un grupo con ese nombre"],
+            raiz.GetProperty("errors").GetProperty("nombre").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal("Extras", extras.Nombre);
+
+        var ajeno = await PutJsonAsync(AdminDeA(), RutaGrupo(extras.Id), """{"nombre":"otros","minimo":0,"maximo":2}""");
+
+        Assert.Equal(HttpStatusCode.OK, ajeno.StatusCode);
+    }
+
+    [Theory(DisplayName = "009/RF-05: PUT valida nombre, mínimo y máximo antes que el 404 y el 409")]
+    [InlineData("""{"nombre":"","minimo":0,"maximo":1}""", "nombre", "El nombre es obligatorio")]
+    [InlineData("""{"nombre":"Ok","minimo":3,"maximo":2}""", "minimo", "El mínimo no puede ser mayor que el máximo")]
+    [InlineData("""{"nombre":"Ok","minimo":1.5,"maximo":2}""", "minimo", "El cuerpo de la petición no es válido.")]
+    [InlineData("""{"nombre":"Ok","minimo":0,"maximo":"3"}""", "maximo", "El cuerpo de la petición no es válido.")]
+    public async Task Editar_con_datos_invalidos_da_400_por_campo(string cuerpo, string campo, string mensaje)
+    {
+        var grupo = SembrarGrupo(_a.Id, "Salsas");
+
+        var respuesta = await PutJsonAsync(AdminDeA(), RutaGrupo(grupo.Id), cuerpo);
+        var inexistente = await PutJsonAsync(AdminDeA(), RutaGrupo(Guid.NewGuid()), cuerpo);
+
+        await AssertValidacionAsync(respuesta, campo, mensaje);
+        await AssertValidacionAsync(inexistente, campo, mensaje);
+        Assert.Equal("Salsas", grupo.Nombre);
+    }
+
+    [Fact(DisplayName = "009/RF-06: PUT estado desactiva y activa sin tocar los vínculos")]
+    public async Task Estado_desactiva_y_activa_sin_tocar_los_vinculos()
+    {
+        var grupo = SembrarGrupo(_a.Id, "Salsas");
+        var taco = SembrarPlatillo(_a.Id, "Taco");
+        _fabrica.Grupos.VinculosPlatillo.Add(GrupoPlatillo.Crear(_a.Id, grupo.Id, taco.Id, DateTimeOffset.UtcNow));
+
+        var desactivado = await PutJsonAsync(AdminDeA(), $"{RutaGrupo(grupo.Id)}/estado", """{"activo":false}""");
+
+        Assert.Equal(HttpStatusCode.OK, desactivado.StatusCode);
+        var raiz = await LeerAsync(desactivado);
+        Assert.False(raiz.GetProperty("activo").GetBoolean());
+        Assert.Equal(1, raiz.GetProperty("platillosQueLoUsan").GetInt32());
+        Assert.False(grupo.Activo);
+        Assert.Single(_fabrica.Grupos.VinculosPlatillo);
+
+        var activado = await PutJsonAsync(AdminDeA(), $"{RutaGrupo(grupo.Id)}/estado", """{"activo":true}""");
+
+        Assert.True((await LeerAsync(activado)).GetProperty("activo").GetBoolean());
+        Assert.True(grupo.Activo);
+    }
+
+    [Theory(DisplayName = "009/RF-06: PUT estado sin activo da 400 El estado es obligatorio")]
+    [InlineData("{}")]
+    [InlineData("""{"activo":null}""")]
+    public async Task Estado_sin_activo_da_400(string cuerpo)
+    {
+        var grupo = SembrarGrupo(_a.Id, "Salsas");
+
+        var respuesta = await PutJsonAsync(AdminDeA(), $"{RutaGrupo(grupo.Id)}/estado", cuerpo);
+
+        await AssertValidacionAsync(respuesta, "activo", "El estado es obligatorio");
+        Assert.True(grupo.Activo);
+    }
+
+    [Fact(DisplayName = "009/RF-07: DELETE de un grupo sin vínculos responde 204, sale de la lista y libera el nombre")]
+    public async Task Eliminar_sin_vinculos_responde_204_sale_de_la_lista_y_libera_el_nombre()
+    {
+        var grupo = SembrarGrupo(_a.Id, "Salsas");
+
+        var respuesta = await AdminDeA().DeleteAsync(RutaGrupo(grupo.Id));
+
+        Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+        Assert.NotNull(grupo.EliminadaEn);
+        Assert.Empty((await LeerAsync(await AdminDeA().GetAsync(Ruta))).EnumerateArray());
+        var nuevo = await PostJsonAsync(AdminDeA(), Ruta, """{"nombre":"Salsas","minimo":0,"maximo":2}""");
+        Assert.Equal(HttpStatusCode.Created, nuevo.StatusCode);
+    }
+
+    [Theory(DisplayName = "009/RF-08: DELETE de un grupo en uso responde 409 y no lo elimina")]
+    [InlineData("platillo")]
+    [InlineData("variante")]
+    public async Task Eliminar_en_uso_responde_409_y_no_lo_elimina(string vinculo)
+    {
+        var grupo = SembrarGrupo(_a.Id, "Salsas");
+        var taco = SembrarPlatillo(_a.Id, "Taco");
+        var variante = Variante.Crear(_a.Id, taco.Id, new DatosVariante("Grande", 10m, null), DateTimeOffset.UtcNow);
+        _fabrica.Variantes.Variantes.Add(variante);
+        if (vinculo == "platillo")
+        {
+            _fabrica.Grupos.VinculosPlatillo.Add(GrupoPlatillo.Crear(_a.Id, grupo.Id, taco.Id, DateTimeOffset.UtcNow));
+        }
+        else
+        {
+            _fabrica.Grupos.VinculosVariante.Add(GrupoVariante.Crear(_a.Id, grupo.Id, variante.Id, DateTimeOffset.UtcNow));
+        }
+
+        var respuesta = await AdminDeA().DeleteAsync(RutaGrupo(grupo.Id));
+
+        Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
+        var raiz = await LeerAsync(respuesta);
+        Assert.Equal("Conflicto", raiz.GetProperty("title").GetString());
+        Assert.Equal("El grupo está en uso: desvincúlalo primero o desactívalo", raiz.GetProperty("detail").GetString());
+        Assert.Null(grupo.EliminadaEn);
+    }
+
+    [Theory(DisplayName = "009/RF-09: un id inexistente, eliminado o de otro restaurante da 404 Grupo no encontrado")]
+    [InlineData("inexistente")]
+    [InlineData("eliminado")]
+    [InlineData("ajeno")]
+    public async Task Grupo_no_disponible_da_404(string caso)
+    {
+        var eliminado = SembrarGrupo(_a.Id, "Borrado");
+        eliminado.Eliminar(DateTimeOffset.UtcNow);
+        var id = caso switch
+        {
+            "eliminado" => eliminado.Id,
+            "ajeno" => SembrarGrupo(_b.Id, "Ajeno").Id,
+            _ => Guid.NewGuid(),
+        };
+        var cliente = AdminDeA();
+
+        var editar = await PutJsonAsync(cliente, RutaGrupo(id), """{"nombre":"Nuevo","minimo":0,"maximo":2}""");
+        var estado = await PutJsonAsync(cliente, $"{RutaGrupo(id)}/estado", """{"activo":false}""");
+        var eliminar = await cliente.DeleteAsync(RutaGrupo(id));
+
+        foreach (var respuesta in new[] { editar, estado, eliminar })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+            var raiz = await LeerAsync(respuesta);
+            Assert.Equal("No encontrado", raiz.GetProperty("title").GetString());
+            Assert.Equal("Grupo no encontrado", raiz.GetProperty("detail").GetString());
+        }
+
+        Assert.All(_fabrica.Grupos.Grupos.Where(g => g.Id == id), g => Assert.True(g.Activo));
+    }
+
+    [Fact(DisplayName = "009/RF-18: editar, cambiar el estado y eliminar exigen administrador_general")]
+    public async Task Editar_estado_y_eliminar_con_otro_rol_dan_403()
+    {
+        var grupo = SembrarGrupo(_a.Id, "Salsas");
+        var cajero = ClienteComo(Rol.Cajero, _a.Id);
+
+        var editar = await PutJsonAsync(cajero, RutaGrupo(grupo.Id), """{"nombre":"Nuevo","minimo":0,"maximo":2}""");
+        var estado = await PutJsonAsync(cajero, $"{RutaGrupo(grupo.Id)}/estado", """{"activo":false}""");
+        var eliminar = await cajero.DeleteAsync(RutaGrupo(grupo.Id));
+
+        Assert.All([editar, estado, eliminar], r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));
+        Assert.Equal("Salsas", grupo.Nombre);
+        Assert.True(grupo.Activo);
+        Assert.Null(grupo.EliminadaEn);
+    }
+
     [Theory(DisplayName = "009/RF-18: otros roles reciben 403")]
     [InlineData(Rol.AdministradorSucursal, "POST")]
     [InlineData(Rol.AdministradorSucursal, "GET")]

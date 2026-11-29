@@ -613,6 +613,16 @@ JSON enteros: `1.5` o `"2"` dan 400 en su campo) responde 201 con `Location: /ap
 `nombre: ["Ya existe un grupo con ese nombre"]`). `GET` del mismo recurso (`ListarGruposQuery`) devuelve 200 con el catálogo sin
 paginar (activos e inactivos, no eliminados) ordenado por `nombre` e `id` (009/RF-01, RF-02, RF-03, RF-04, RF-18).
 
+## EditarGrupoCommand / CambiarEstadoGrupoCommand / EliminarGrupoCommand
+
+`PUT /api/r/{slug}/grupos-modificadores/{id}` (`EditarGrupoCommand(Id, Datos)`, mismo cuerpo que el alta) responde 200 con el
+`GrupoModificadoresDto` y su `platillosQueLoUsan`; el orden es validación (400), 404 `Grupo no encontrado` y 409 de nombre
+(`ComprobadorUnicidadGrupo`, compartido con el alta; el propio grupo no cuenta como repetido). `PUT .../{id}/estado`
+(`CambiarEstadoGrupoCommand(Id, Activo?)`, cuerpo `{ activo }`, 400 `El estado es obligatorio` si falta) activa o desactiva sin
+tocar los vínculos. `DELETE .../{id}` (`EliminarGrupoCommand(Id)`) hace borrado lógico (204, libera el nombre); primero el 404 y,
+si `TieneVinculosAsync`, 409 `El grupo está en uso: desvincúlalo primero o desactívalo`. `GrupoDelContexto.ObtenerAsync` resuelve
+el grupo vigente del restaurante o lanza `NoEncontradoException` (009/RF-05, RF-06, RF-07, RF-08, RF-09).
+
 ## platillosQueLoUsan
 
 Número de platillos distintos, no eliminados, que usan un grupo, ya sea vinculado al platillo o a una de sus variantes no
