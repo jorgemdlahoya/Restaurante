@@ -6,8 +6,8 @@ namespace Restaurante.Application.Tests.Dobles;
 /// <summary>
 /// Repositorio en memoria que emula el filtro global de EF: sólo ve los grupos (y vínculos) del restaurante del
 /// contexto y no eliminados. El uso se calcula como la base: platillos distintos y no eliminados, vinculados
-/// directamente o por una variante no eliminada. Para eso lee los dobles de platillos y variantes (sin ellos, los
-/// vínculos no apuntan a nada y no cuentan). <see cref="Grupos"/> y los vínculos exponen el almacén completo.
+/// directamente o por una variante no eliminada. Para eso lee los dobles de platillos y variantes (sin ellos, pedir el
+/// uso lanza <see cref="InvalidOperationException"/>). <see cref="Grupos"/> y los vínculos exponen el almacén completo.
 /// </summary>
 public sealed class GrupoModificadoresRepositoryEnMemoria(
     IContextoRestaurante? contexto = null,
@@ -34,12 +34,15 @@ public sealed class GrupoModificadoresRepositoryEnMemoria(
         VinculosVariante.Where(v => v.RestauranteId == _restauranteId && Visibles.Any(g => g.Id == v.GrupoId));
 
     private IEnumerable<Guid> PlatillosVigentes =>
-        (platillos?.Platillos ?? [])
+        (platillos ?? throw SinDobles()).Platillos
             .Where(p => p.RestauranteId == _restauranteId && p.EliminadaEn is null).Select(p => p.Id);
 
     private IEnumerable<Variante> VariantesVigentes =>
-        (variantes?.Variantes ?? [])
+        (variantes ?? throw SinDobles()).Variantes
             .Where(v => v.RestauranteId == _restauranteId && v.EliminadaEn is null);
+
+    private static InvalidOperationException SinDobles() =>
+        new("Calcular el uso de un grupo exige pasar los dobles de platillos y variantes al construir el repositorio.");
 
     private int Uso(Guid grupoId)
     {

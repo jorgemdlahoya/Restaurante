@@ -192,6 +192,59 @@ public sealed class GruposModificadoresEndpointsTests : IDisposable
         Assert.Equal(1, Assert.Single(lista).GetProperty("platillosQueLoUsan").GetInt32());
     }
 
+    private async Task<int> UsoDeUnicoGrupoAsync()
+    {
+        var lista = (await LeerAsync(await AdminDeA().GetAsync(Ruta))).EnumerateArray().ToList();
+        return Assert.Single(lista).GetProperty("platillosQueLoUsan").GetInt32();
+    }
+
+    [Fact(DisplayName = "009/RF-04: el uso no cuenta un platillo eliminado")]
+    public async Task Uso_excluye_platillo_eliminado()
+    {
+        var grupo = SembrarGrupo(_a.Id, "Salsas");
+        var vivo = SembrarPlatillo(_a.Id, "Taco");
+        var eliminado = SembrarPlatillo(_a.Id, "Torta");
+        eliminado.Eliminar(DateTimeOffset.UtcNow);
+        _fabrica.Grupos.VinculosPlatillo.Add(GrupoPlatillo.Crear(_a.Id, grupo.Id, vivo.Id, DateTimeOffset.UtcNow));
+        _fabrica.Grupos.VinculosPlatillo.Add(GrupoPlatillo.Crear(_a.Id, grupo.Id, eliminado.Id, DateTimeOffset.UtcNow));
+
+        Assert.Equal(1, await UsoDeUnicoGrupoAsync());
+    }
+
+    [Fact(DisplayName = "009/RF-04: el uso no cuenta una variante eliminada")]
+    public async Task Uso_excluye_variante_eliminada()
+    {
+        var grupo = SembrarGrupo(_a.Id, "Salsas");
+        var taco = SembrarPlatillo(_a.Id, "Taco");
+        var variante = Variante.Crear(_a.Id, taco.Id, new DatosVariante("Grande", 10m, null), DateTimeOffset.UtcNow);
+        variante.Eliminar(DateTimeOffset.UtcNow);
+        _fabrica.Variantes.Variantes.Add(variante);
+        _fabrica.Grupos.VinculosVariante.Add(GrupoVariante.Crear(_a.Id, grupo.Id, variante.Id, DateTimeOffset.UtcNow));
+
+        Assert.Equal(0, await UsoDeUnicoGrupoAsync());
+    }
+
+    [Fact(DisplayName = "009/RF-04: el uso no cuenta vínculos de otro restaurante")]
+    public async Task Uso_excluye_vinculos_de_otro_restaurante()
+    {
+        var grupo = SembrarGrupo(_a.Id, "Salsas");
+        var ajeno = SembrarPlatillo(_b.Id, "Ajeno");
+        var varianteAjena = Variante.Crear(_b.Id, ajeno.Id, new DatosVariante("Grande", 10m, null), DateTimeOffset.UtcNow);
+        _fabrica.Variantes.Variantes.Add(varianteAjena);
+        _fabrica.Grupos.VinculosPlatillo.Add(GrupoPlatillo.Crear(_b.Id, grupo.Id, ajeno.Id, DateTimeOffset.UtcNow));
+        _fabrica.Grupos.VinculosVariante.Add(GrupoVariante.Crear(_b.Id, grupo.Id, varianteAjena.Id, DateTimeOffset.UtcNow));
+
+        Assert.Equal(0, await UsoDeUnicoGrupoAsync());
+    }
+
+    [Fact(DisplayName = "009/RF-04: un grupo sin platillo vigente tiene uso 0")]
+    public async Task Grupo_sin_platillo_vigente_tiene_uso_cero()
+    {
+        SembrarGrupo(_a.Id, "Salsas");
+
+        Assert.Equal(0, await UsoDeUnicoGrupoAsync());
+    }
+
     [Fact(DisplayName = "009/RF-04: un restaurante sin grupos recibe una lista vacía")]
     public async Task Sin_grupos_lista_vacia()
     {
