@@ -194,3 +194,13 @@
   `CrearPlatilloValidator` lo valida con `PrecioVariante.Errores` bajo la clave `precio`) y crea junto al platillo su
   `Variante.Regular` con ese precio en un solo guardado. Orden de errores intacto: 400 → 404 categoría → 400 inactiva → 409.
   `PlatilloDto` no cambia.
+- **GrupoModificadores / DatosGrupoModificadores** (009/RF-02, RF-04, RF-07): `Restaurante.Domain.Menu.GrupoModificadores` es un
+  grupo reutilizable con `Nombre` (1–24 tras `Trim()`; `NombreNormalizado` con `Trim().ToLowerInvariant()`), `Minimo`, `Maximo`
+  y `Activo` (empieza en `true`). `Crear(restauranteId, datos, creadoEn)` / `Editar(datos)` validan todo antes de asignar y
+  lanzan `ArgumentException`; `Eliminar` marca `EliminadaEn` (`eliminada_en`, como `Platillo`; el diseño decía `EliminadoEn`,
+  pero `IEliminable` exige `EliminadaEn`). `EsObligatorio => Minimo > 0`.
+- **Regla de selección / ReglaSeleccion**: `ReglaSeleccion.Errores(int? minimo, int? maximo)` es la única fuente de la regla
+  (`minimo` 0–10, `maximo` 1–10, `minimo <= maximo`) y devuelve mensajes por campo `minimo`/`maximo`; `El mínimo no puede ser
+  mayor que el máximo` sólo si ambos están en rango. `Tope = 10`.
+- **Vínculo de grupo** (009/RF-10): `GrupoPlatillo` (`GrupoId`, `PlatilloId`) y `GrupoVariante` (`GrupoId`, `VarianteId`), con
+  `RestauranteId` y `VinculadoEn`; se crean con `Crear(restauranteId, grupoId, destinoId, vinculadoEn)`.

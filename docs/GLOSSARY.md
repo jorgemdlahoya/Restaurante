@@ -571,3 +571,32 @@ sola vez (mismo `DbContext`), así que sus SKU y nombres quedan libres (007/RF-1
 2 decimales). El orden de errores no cambia (400 → 404 categoría → 400 categoría inactiva → 409) y, si todo pasa, el handler agrega
 el platillo y `Variante.Regular(...)` con ese precio mediante `IVarianteRepository.Agregar` y guarda una sola vez (mismo
 `DbContext`). La respuesta (`PlatilloDto`) no cambia.
+
+## Grupo de modificadores
+
+Conjunto reutilizable de opciones con una regla de selección (`Restaurante.Domain.Menu.GrupoModificadores`, 009/RF-02, RF-04):
+`Nombre` (1–24 tras `Trim()`; `NombreNormalizado` con `Trim().ToLowerInvariant()`), `Minimo`, `Maximo` y `Activo` (empieza en
+`true`). Se crea con `DatosGrupoModificadores(Nombre, Minimo, Maximo)` y se edita con `Editar(datos)`, que valida todo antes de
+asignar y lanza `ArgumentException`. `Eliminar` sólo marca `EliminadaEn` (columna `eliminada_en`, como `Platillo`, porque
+`IEliminable` lo exige) y conserva los datos (RF-07).
+
+## Regla de selección (ReglaSeleccion)
+
+Única fuente de la regla del grupo para el dominio y el validador. `ReglaSeleccion.Errores(int? minimo, int? maximo)` devuelve los
+mensajes por campo (`minimo`, `maximo`): `El mínimo es obligatorio`, `El mínimo debe estar entre 0 y 10`, `El máximo es
+obligatorio`, `El máximo debe estar entre 1 y 10`; `El mínimo no puede ser mayor que el máximo` (en `minimo`) sólo si los dos
+están en rango. `Tope` es 10.
+
+## Mínimo y máximo
+
+Cuántas opciones del grupo se eligen: `minimo` entero de 0 a 10 y `maximo` entero de 1 a 10, con `minimo <= maximo`.
+
+## Obligatorio u opcional
+
+`GrupoModificadores.EsObligatorio` es `Minimo > 0`; con `Minimo == 0` el grupo es opcional (009/RF-04).
+
+## Vínculo de grupo (GrupoPlatillo / GrupoVariante)
+
+Unión entre un grupo y todo un platillo (`GrupoPlatillo`) o una variante concreta (`GrupoVariante`), ambas
+`IEntidadDeRestaurante`: `RestauranteId`, `GrupoId`, `PlatilloId` o `VarianteId` y `VinculadoEn`. Se crean con
+`Crear(restauranteId, grupoId, destinoId, vinculadoEn)` (009/RF-10).

@@ -1,0 +1,10 @@
+{
+  "tareas": {
+    "T-01": {
+      "estado": "hecha",
+      "fecha": "2026-11-29T21:02:18",
+      "commit": "c829d9f58c496ba06ded38183cb525c9af226c47"
+    }
+  },
+  "aceptadas": {}
+}
