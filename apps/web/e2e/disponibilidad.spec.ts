@@ -132,6 +132,74 @@ test('010/RF-13: el cajero ve los estados sin botones y el aviso', async ({ page
   await expect(page.getByRole('main').getByRole('button', { name: /^(Agotado|Disponible)$/ })).toHaveCount(0);
 });
 
+test('010/RF-11: agotar un platillo y volverlo disponible sin confirmación', async ({ page }) => {
+  const api = await simularDisponibilidad(page, 'la-esquina', { centro: menuCentro() });
+  await entrar(page, 'cocinero', [{ slug: 'centro', nombre: 'Centro' }]);
+  await page.goto('/r/la-esquina/disponibilidad');
+
+  await fila(page, 'Agua de horchata').getByRole('button', { name: 'Agotado' }).click();
+
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(fila(page, 'Agua de horchata').getByRole('button', { name: 'Disponible' })).toBeVisible();
+  await expect(fila(page, 'Agua de horchata · Regular')).toContainText('Agotado por el platillo');
+
+  await fila(page, 'Agua de horchata').getByRole('button', { name: 'Disponible' }).click();
+
+  await expect(fila(page, 'Agua de horchata').getByRole('button', { name: 'Agotado' })).toBeVisible();
+  expect(api.cambios).toEqual([
+    { sucursal: 'centro', destino: 'platillos/p3', cuerpo: { agotado: true } },
+    { sucursal: 'centro', destino: 'platillos/p3', cuerpo: { agotado: false } },
+  ]);
+});
+
+test('010/RF-11: agotar sólo una variante', async ({ page }) => {
+  const api = await simularDisponibilidad(page, 'la-esquina', { centro: menuCentro() });
+  await entrar(page, 'cocinero', [{ slug: 'centro', nombre: 'Centro' }]);
+  await page.goto('/r/la-esquina/disponibilidad');
+
+  await fila(page, 'Pozole rojo · Grande').getByRole('button', { name: 'Agotado' }).click();
+
+  await expect(fila(page, 'Pozole rojo · Grande').getByRole('button', { name: 'Disponible' })).toBeVisible();
+  await expect(fila(page, 'Pozole rojo').getByRole('button', { name: 'Agotado' })).toBeVisible();
+  expect(api.cambios).toEqual([{ sucursal: 'centro', destino: 'variantes/v1', cuerpo: { agotada: true } }]);
+});
+
+test('010/RF-11: si la API falla se ve el aviso y el estado no cambia', async ({ page }) => {
+  await simularDisponibilidad(page, 'la-esquina', { centro: menuCentro() }, { errorAlCambiar: 403 });
+  await entrar(page, 'cocinero', [{ slug: 'centro', nombre: 'Centro' }]);
+  await page.goto('/r/la-esquina/disponibilidad');
+
+  await fila(page, 'Agua de horchata').getByRole('button', { name: 'Agotado' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('No tienes permiso para esta acción.');
+  await expect(fila(page, 'Agua de horchata').getByRole('button', { name: 'Agotado' })).toBeVisible();
+});
+
+test('010/RF-12: buscar filtra por nombre sin acentos y avisa si no hay coincidencias', async ({ page }) => {
+  const menu = menuCentro();
+  menu.categorias[0].platillos[0].nombre = 'Pozole Rojo';
+  menu.categorias[0].platillos[1].nombre = 'Pózole verde';
+  await simularDisponibilidad(page, 'la-esquina', { centro: menu });
+  await entrar(page, 'cocinero', [{ slug: 'centro', nombre: 'Centro' }]);
+  await page.goto('/r/la-esquina/disponibilidad');
+
+  await page.getByLabel('Buscar platillo').fill('pozole');
+
+  await expect(fila(page, 'Pozole Rojo')).toBeVisible();
+  await expect(fila(page, 'Pózole verde')).toBeVisible();
+  await expect(fila(page, 'Pozole Rojo · Chico')).toBeVisible();
+  await expect(fila(page, 'Agua de horchata')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'Bebidas' })).toHaveCount(0);
+
+  await page.getByLabel('Buscar platillo').fill('xyz');
+
+  await expect(page.getByText('Ningún platillo coincide con la búsqueda.')).toBeVisible();
+  await expect(page.getByRole('listitem')).toHaveCount(0);
+
+  await page.getByLabel('Buscar platillo').fill('');
+  await expect(fila(page, 'Agua de horchata')).toBeVisible();
+});
+
 test('010/RF-14: si la API responde 404 se ve Sucursal no disponible', async ({ page }) => {
   await simularDisponibilidad(page, 'la-esquina', { centro: menuCentro() });
   await entrar(page, 'cocinero', [{ slug: 'sur', nombre: 'Sur' }]);
