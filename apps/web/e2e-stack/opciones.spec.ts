@@ -92,6 +92,7 @@ test('011/RF-14: un grupo pasa de incompleto a completo al agregarle opciones', 
   await page.getByRole('link', { name: 'Grupos de modificadores' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/menu/modificadores$`));
   await expect(fila(page, 'Salsas')).toBeVisible();
-  await expect(fila(page, 'Salsas')).toContainText('2');
+  // La regla ("Elige 1 a 2") también contiene un 2: se comprueba la celda exacta de Opciones.
+  await expect(fila(page, 'Salsas').getByRole('cell', { name: '2', exact: true })).toBeVisible();
   await expect(fila(page, 'Salsas')).not.toContainText('Incompleto');
 });
