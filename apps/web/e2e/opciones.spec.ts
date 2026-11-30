@@ -193,3 +193,69 @@ test('011/RF-18: un grupo que no existe muestra Grupo no encontrado', async ({ p
   await page.getByRole('link', { name: 'Grupos de modificadores' }).click();
   await expect(page).toHaveURL(/\/r\/la-esquina\/menu\/modificadores$/);
 });
+
+// T-07: formulario de opción.
+
+const ERROR_COSTO = 'El costo extra debe ser un número de 0 a 99,999.99 con hasta 2 decimales';
+const ERROR_ORDEN = 'El orden debe ser un entero mayor o igual que 1';
+
+test('011/RF-16: el alta valida en el navegador y crea la opción', async ({ page }) => {
+  const guisos = grupo({ id: 'g2', nombre: 'Guisos', minimo: 0, maximo: 2, opcionesActivas: 0 });
+  const api = await abrirOpciones(page, [guisos], [], 'g2');
+
+  await page.getByRole('button', { name: 'Nueva opción' }).click();
+  const formulario = page.getByRole('form', { name: 'Nueva opción' });
+  await formulario.getByLabel('Nombre').fill('Huevo extra');
+  await expect(formulario.getByText('11/24')).toBeVisible();
+  await formulario.getByLabel('Costo extra').fill('1.005');
+  await formulario.getByLabel('Orden').fill('1');
+  await formulario.getByRole('button', { name: 'Guardar' }).click();
+  await expect(formulario.getByText(ERROR_COSTO)).toBeVisible();
+
+  await formulario.getByLabel('Costo extra').fill('10.5');
+  await formulario.getByLabel('Orden').fill('0');
+  await formulario.getByRole('button', { name: 'Guardar' }).click();
+  await expect(formulario.getByText(ERROR_ORDEN)).toBeVisible();
+  await expect(formulario.getByText(ERROR_COSTO)).toHaveCount(0);
+  expect(api.altas).toEqual([]);
+
+  await formulario.getByLabel('Orden').fill('1');
+  await formulario.getByRole('button', { name: 'Guardar' }).click();
+
+  await expect(page.getByRole('form')).toHaveCount(0);
+  await expect(fila(page, 'Huevo extra')).toContainText('$10.50');
+  expect(api.altas).toEqual([{ grupoId: 'g2', cuerpo: { nombre: 'Huevo extra', precioExtra: 10.5, orden: 1 } }]);
+});
+
+test('011/RF-16: editar cambia el costo', async ({ page }) => {
+  const guisos = grupo({ id: 'g2', nombre: 'Guisos', minimo: 0, maximo: 2, opcionesActivas: 1 });
+  const api = await abrirOpciones(page, [guisos], [opcion({ id: 'o1', grupoId: 'g2', nombre: 'Tinga', orden: 3 })], 'g2');
+  await expect(fila(page, 'Tinga')).toContainText('Sin costo');
+
+  await fila(page, 'Tinga').getByRole('button', { name: 'Editar' }).click();
+  const formulario = page.getByRole('form', { name: 'Editar Tinga' });
+  await expect(formulario.getByLabel('Nombre')).toHaveValue('Tinga');
+  await expect(formulario.getByLabel('Orden')).toHaveValue('3');
+  await formulario.getByLabel('Costo extra').fill('12.5');
+  await formulario.getByRole('button', { name: 'Guardar' }).click();
+
+  await expect(page.getByRole('form')).toHaveCount(0);
+  await expect(fila(page, 'Tinga')).toContainText('$12.50');
+  expect(api.ediciones).toEqual([{ id: 'o1', cuerpo: { nombre: 'Tinga', precioExtra: 12.5, orden: 3 } }]);
+});
+
+test('011/RF-16: un nombre repetido muestra el 409 junto al campo', async ({ page }) => {
+  const guisos = grupo({ id: 'g2', nombre: 'Guisos', minimo: 0, maximo: 2, opcionesActivas: 1 });
+  const api = await abrirOpciones(page, [guisos], [opcion({ id: 'o1', grupoId: 'g2', nombre: 'Tinga' })], 'g2');
+
+  await page.getByRole('button', { name: 'Nueva opción' }).click();
+  const formulario = page.getByRole('form', { name: 'Nueva opción' });
+  await formulario.getByLabel('Nombre').fill(' tinga ');
+  await formulario.getByLabel('Costo extra').fill('0');
+  await formulario.getByLabel('Orden').fill('2');
+  await formulario.getByRole('button', { name: 'Guardar' }).click();
+
+  await expect(formulario.getByText('Ya existe una opción con ese nombre en este grupo')).toBeVisible();
+  expect(api.altas).toHaveLength(1);
+  await expect(filasDeDatos(page)).toHaveCount(1);
+});
