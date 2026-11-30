@@ -312,6 +312,25 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 - Dobles de prueba `GrupoModificadoresRepositoryEnMemoria` (Application.Tests y WebApi.Tests, expuesto como `FabricaApi.Grupos`)
   calculan el uso como la base, con los dobles de platillos y variantes.
 
+## Disponibilidad por sucursal (feature 010)
+
+- `platillos_agotados` (PK compuesta `pk_platillos_agotados` = `sucursal_id`, `platillo_id`; `restaurante_id`,
+  `marcado_en`, `marcado_por`; índice `ix_platillos_agotados_platillo`) y `variantes_agotadas` (PK
+  `pk_variantes_agotadas` = `sucursal_id`, `variante_id`; índice `ix_variantes_agotadas_variante`). Migración
+  `Disponibilidad`. FK `Restrict` a `restaurantes`, `sucursales`, `platillos`/`variantes` y `usuarios`
+  (`marcado_por`). La ausencia de fila significa disponible. Son `IEntidadDeSucursal`: el filtro global las acota
+  al restaurante y la sucursal del contexto.
+- `DisponibilidadRepository` (puerto `IDisponibilidadRepository`): `CargarMenuALaVentaAsync` hace tres consultas
+  `AsNoTracking` (categorías activas, sus platillos activos y sus variantes activas, sin eliminados por el filtro) y
+  no ordena. Los `…ParaModificarAsync` usan `IgnoreQueryFilters()` y acotan a mano con
+  `RestauranteId == IContextoRestaurante.RestauranteId`, para ver las marcas de todas las sucursales del
+  restaurante (borrar un platillo limpia todas) sin tocar otro restaurante. `GuardarCambiosAsync` absorbe dos
+  carreras de peticiones simultáneas, ambas idempotentes: la violación de la clave primaria al agregar la misma
+  marca (`DbUpdateException` con `23505` sobre `pk_platillos_agotados` o `pk_variantes_agotadas`) y el
+  `DbUpdateConcurrencyException` al quitar una marca que otra petición ya borró. Sólo se absorben cuando lo
+  pendiente son únicamente marcas (`Added` en el primer caso, `Deleted` en el segundo); con cualquier otro cambio
+  pendiente se relanza.
+
 ## Directorio público de sucursales (feature 008)
 
 - `GET /api/r/{slug}/directorio` (`DirectorioController`, `[EndpointAnonimo]`, sin token): lista las sucursales
@@ -342,7 +361,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `src/App.tsx`: enrutador (`react-router`; exporta `rutas`). Rutas: `/` (redirige a `/plataforma/login`),
   `/plataforma/login`, `/plataforma/restaurantes` (`RutaProtegida`, rol `administrador_plataforma`),
   `/r/:slug` con índice `DirectorioPagina` (portada pública, sin `RutaProtegida`), `s/:sucursal` (`SucursalPublicaPagina`, pública) e hijas `login`, `inicio`, `elegir-sucursal`, `sucursales`, `sucursales/:sucursal`, `usuarios`, `menu/categorias` y
-  `menu/categorias/:categoriaId/platillos`, `menu/platillos/:platilloId/variantes`, `menu/platillos/:platilloId/modificadores` y `menu/modificadores` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
+  `menu/categorias/:categoriaId/platillos`, `menu/platillos/:platilloId/variantes`, `menu/platillos/:platilloId/modificadores`, `menu/modificadores` y `disponibilidad` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
 - `src/api/`: `cliente.ts` (`pedirApi`, `ErrorApi`, `urlApi`; el token se pasa en cada llamada, nunca
   implícito; `TITULO_SESION_INVALIDA` y `alSesionInvalida`, que avisa a los suscritos cuando una petición con
   token recibe 401 "Sesión no válida") y `auth.ts` (login de plataforma y de restaurante).
@@ -398,6 +417,18 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   (`/r/{slug}/s/{sucursal}`: busca la sucursal en el mismo directorio en caché; si está, nombre, "El menú en línea
   estará disponible pronto", WhatsApp y "Ver todas las sucursales"; si no, `Navigate` a `/r/{slug}` con
   `state.sucursalNoDisponible`; mientras carga no redirige) y `EncabezadoPublico` (logo y nombre, sin sesión).
+- `src/disponibilidad/` (feature 010): `DisponibilidadPagina` (`/r/{slug}/disponibilidad`, los cuatro roles de
+  restaurante; título "Agotados"; selector "Sucursal" con las activas para el general y las de `mi-sesion` para el resto,
+  que arranca en la sucursal activa de la sesión; con una sola, "Sucursal: {nombre}"; oculta el selector del
+  encabezado con `MarcoRestaurante sinSelectorSucursal`; aviso de sólo lectura para el cajero; "Sucursal no
+  disponible" ante 404), `ListaDisponibilidad` (secciones por categoría con una lista plana de filas nombradas
+  `{platillo}` y `{platillo} · {variante}`; botones "Agotado"/"Disponible"; "Agotado por el platillo" en las variantes
+  de un platillo agotado; aviso si no hay nada a la venta), `api.ts` (`claveDisponibilidad`, `obtenerDisponibilidad`,
+  `cambiarDisponibilidadPlatillo`, `cambiarDisponibilidadVariante`, y `conPlatillo`/`conVariante`, que aplican la
+  respuesta del PUT a la caché con `setQueryData`; un error se muestra como aviso y el estado no cambia) y
+  `buscarPlatillos.ts` (`normalizar` sin mayúsculas ni acentos, `filtrarPorNombre` para "Buscar platillo", con el
+  aviso "Ningún platillo coincide con la búsqueda.").
+  `InicioRestaurante` muestra "Agotados" a los cuatro roles de restaurante.
 - `src/rutas/`: `RutaProtegida.tsx` (exige rol y, en restaurante, el `slug`; si no, redirige al login).
 - `src/restaurante/`: `DisenoRestaurante` (layout de `/r/:slug`: carga la identidad con `api.ts`, aplica el
   tema con `ProveedorTema` y muestra `RestauranteNoDisponible` ante 404), `LoginRestaurante`,

@@ -38,7 +38,7 @@ function ContenidoInicio({ identidad }: { identidad: Identidad }) {
           {MENSAJE_SIN_SUCURSALES}
         </p>
       )}
-      {gestionaUsuarios && (
+      {sesion && (
         <nav aria-label="Secciones" className={estilos.secciones}>
           {esGeneral && (
             <Link className={estilos.enlace} to={`/r/${identidad.slug}/sucursales`}>
@@ -55,9 +55,15 @@ function ContenidoInicio({ identidad }: { identidad: Identidad }) {
               Modificadores
             </Link>
           )}
-          <Link className={estilos.enlace} to={`/r/${identidad.slug}/usuarios`}>
-            Usuarios
+          {/* 010/RF-09: los cuatro roles de restaurante consultan los agotados de sus sucursales. */}
+          <Link className={estilos.enlace} to={`/r/${identidad.slug}/disponibilidad`}>
+            Agotados
           </Link>
+          {gestionaUsuarios && (
+            <Link className={estilos.enlace} to={`/r/${identidad.slug}/usuarios`}>
+              Usuarios
+            </Link>
+          )}
         </nav>
       )}
     </MarcoRestaurante>

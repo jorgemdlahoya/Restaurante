@@ -116,6 +116,15 @@
 - **CierreTemporalDto**: `{ id, inicio, fin, motivo? }` con fechas locales de la sucursal `yyyy-MM-ddTHH:mm` (UTC en BD);
   `GET`/`POST /api/r/{slug}/s/{sucursal}/cierres` (vigentes y futuros / crear, `inicio` opcional = ahora) y
   `POST …/cierres/{id}/cancelar` (404 si es de otra sucursal, ya cancelado o ya terminado; sólo `administrador_general`).
+- **DisponibilidadDto**: `{ categorias: [{ id, nombre, platillos: [{ id, nombre, agotado, variantes: [{ id, nombre, agotada }] }] }] }`
+  (010/RF-01); `GET /api/r/{slug}/s/{sucursal}/disponibilidad` (administrador general o de sucursal, cocinero y cajero; 404
+  `Sucursal no disponible` si no es del personal). Sólo activos, sin categorías vacías ni platillos sin variantes activas;
+  orden por `orden`/nombre y variantes por precio/nombre. `DisponibilidadPlatilloDto.Desde(...)` lo reutiliza el `PUT`.
+  Marcar (010/RF-02..05, RF-08): `PUT …/disponibilidad/platillos/{platilloId}` con `{ agotado }` → 200 `DisponibilidadPlatilloDto`;
+  `PUT …/disponibilidad/variantes/{varianteId}` con `{ agotada }` → 200 `{ id, agotada }` (administrador general o de
+  sucursal y cocinero; el cajero recibe 403). 400 `El estado es obligatorio` (no booleano: `El cuerpo de la petición no es
+  válido.`), 404 `Platillo no encontrado`/`Variante no encontrada`. Idempotente (una sola marca, `MarcadoPor`/`MarcadoEn`);
+  no caduca al día siguiente.
 - **Estado de atención / EstadoAtencionDto**: `{ abierta, mensaje? }` (horario + cierres + zona de la sucursal);
   `GET /api/r/{slug}/s/{sucursal}/estado` público sin token; 404 `Sucursal no disponible` si no existe o está inactiva.
 - **EstadoAtencionDetalle** (008/RF-02): `{ Abierta, DiaApertura?, HoraApertura? }` de `CalculadoraEstadoAtencion.CalcularDetalle`;
@@ -232,3 +241,8 @@
   efectivos (primero los del platillo, después los propios). 404 `Platillo no encontrado` / `Variante no encontrada`. Sin N+1:
   `ListarDePlatilloAsync` + `ListarDeVariantesAsync(ids)`. `EliminarPlatilloHandler` y `EliminarVarianteHandler` quitan los vínculos
   (lecturas `…ParaModificarAsync` con seguimiento) en el mismo guardado que la eliminación.
+- **Agotado / marca de agotado / variantes ofrecidas** (010/RF-02, RF-03, RF-06): `PlatilloAgotado` y `VarianteAgotada`
+  (`IEntidadDeSucursal`: restaurante, sucursal, platillo o variante, `MarcadoEn`, `MarcadoPor`; `Crear(restauranteId, sucursalId,
+  destinoId, marcadoPor, marcadoEn)`); sin marca = disponible, y el agotado es por sucursal. `VariantesOfrecidas.De(categoria,
+  platillo, variantes, platilloAgotado, variantesAgotadas)`: las de `VariantesALaVenta.De` sin las agotadas; ninguna si el
+  platillo está agotado.

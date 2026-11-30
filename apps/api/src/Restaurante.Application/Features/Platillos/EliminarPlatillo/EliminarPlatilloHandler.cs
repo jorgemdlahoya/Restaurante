@@ -7,10 +7,12 @@ namespace Restaurante.Application.Features.Platillos.EliminarPlatillo;
 /// <summary>
 /// Elimina un platillo (borrado lógico): sale de la lista y libera su nombre y nombre corto (006/RF-09). También
 /// elimina sus variantes con la misma fecha, liberando nombres y SKU (007/RF-13), y quita los vínculos con grupos de
-/// modificadores del platillo y de sus variantes (009/RF-15).
+/// modificadores del platillo y de sus variantes (009/RF-15), y borra sus marcas de agotado y las de sus variantes en
+/// todas las sucursales (010/RF-07).
 /// </summary>
 public sealed class EliminarPlatilloHandler(
-    IPlatilloRepository platillos, IVarianteRepository variantes, IGrupoModificadoresRepository grupos, IReloj reloj)
+    IPlatilloRepository platillos, IVarianteRepository variantes, IGrupoModificadoresRepository grupos,
+    IDisponibilidadRepository disponibilidad, IReloj reloj)
     : IRequestHandler<EliminarPlatilloCommand>
 {
     public async Task Handle(EliminarPlatilloCommand request, CancellationToken cancellationToken)
@@ -38,7 +40,18 @@ public sealed class EliminarPlatilloHandler(
             grupos.QuitarVinculo(vinculo);
         }
 
-        // Un único guardado: platillos, variantes y grupos comparten el DbContext, así que la cascada es atómica.
+        // Las marcas de agotado se borran en todas las sucursales (010/RF-07): el "ParaModificar" ignora el filtro de sucursal.
+        foreach (var marca in await disponibilidad.ListarMarcasDePlatilloParaModificarAsync(platillo.Id, cancellationToken))
+        {
+            disponibilidad.Quitar(marca);
+        }
+
+        foreach (var marca in await disponibilidad.ListarMarcasDeVariantesParaModificarAsync(ids, cancellationToken))
+        {
+            disponibilidad.Quitar(marca);
+        }
+
+        // Un único guardado: platillos, variantes, grupos y disponibilidad comparten el DbContext, así que la cascada es atómica.
         await platillos.GuardarCambiosAsync(cancellationToken);
     }
 }

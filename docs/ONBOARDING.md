@@ -173,6 +173,11 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
     agrega a `Todo el platillo` desde la fila del platillo y lo ve en esa sección; en el catálogo la columna
     `Platillos` muestra `1` y al intentar eliminarlo confirmando ve «El grupo está en uso: desvincúlalo
     primero o desactívalo».
+  - `disponibilidad.spec.ts` (010/RF-02): el administrador general crea las sucursales `Centro` y `Norte`, la
+    categoría `Pozoles`, el platillo `Pozole rojo` con precio `120` y un cocinero asignado sólo a `Norte`; en
+    `Agotados`, con `Centro`, pulsa `Agotado` en el platillo y lo ve `Disponible`; con `Norte` sigue disponible.
+    En un contexto de navegador nuevo, el cocinero entra, abre `Agotados` y ve `Sucursal: Norte` (sin selector)
+    con el platillo disponible: agotar en una sucursal no lo agota en otra.
 
 ## Dependencias de desarrollo con avisos
 

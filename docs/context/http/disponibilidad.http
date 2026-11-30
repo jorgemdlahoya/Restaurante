@@ -1,0 +1,54 @@
+@baseUrl = http://localhost:5000
+@slug = la-esquina
+@sucursal = centro
+# Autocontenido: la petición "login" de abajo produce @token. Ejecútala primero, con las credenciales de un
+# administrador general, administrador de sucursal, cocinero o cajero. Sustituir los marcadores sólo en local;
+# no commitear datos reales.
+
+### Iniciar sesión. Produce el token de este archivo.
+# @name login
+POST {{baseUrl}}/api/r/{{slug}}/auth/login
+Content-Type: application/json
+
+{
+  "nombreUsuario": "<NOMBRE_USUARIO>",
+  "contrasena": "<CONTRASENA>"
+}
+
+### Token capturado para las peticiones siguientes
+@token = {{login.response.body.$.token}}
+
+### Consultar la disponibilidad de una sucursal (010/RF-01, RF-05, RNF-01).
+# Roles: administrador general, administrador de sucursal, cocinero y cajero. Sin sesión: 401.
+# Responde 200 con { categorias: [{ id, nombre, platillos: [{ id, nombre, agotado, variantes: [{ id, nombre, agotada }] }] }] }.
+# Sólo categorías activas, platillos activos y variantes activas; sin categorías vacías ni platillos sin variantes
+# activas. Orden: categorías y platillos por orden y nombre; variantes por precio y nombre. El estado es por sucursal:
+# agotar en una no afecta a las demás.
+# El personal sin la sucursal asignada, una sucursal inactiva o de otro restaurante recibe 404 "Sucursal no disponible".
+GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/disponibilidad
+Authorization: Bearer {{token}}
+
+### Marcar o desmarcar un platillo como agotado en la sucursal (010/RF-02, RF-04, RF-05, RF-08).
+# Roles: administrador general, administrador de sucursal y cocinero; el cajero recibe 403 "Acceso denegado".
+# Responde 200 con el platillo { id, nombre, agotado, variantes: [{ id, nombre, agotada }] }. Es idempotente: repetir el
+# estado responde 200 y deja una sola marca. Un platillo inactivo se puede marcar. La marca no caduca al día siguiente.
+# 400 "El estado es obligatorio" si falta `agotado`; un no booleano da 400 "El cuerpo de la petición no es válido.".
+# 404 "Platillo no encontrado" (inexistente, eliminado o de otro restaurante) o "Sucursal no disponible".
+PUT {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/disponibilidad/platillos/<PLATILLO_ID>
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "agotado": true
+}
+
+### Marcar o desmarcar una variante como agotada en la sucursal (010/RF-03, RF-04, RF-05, RF-08).
+# Mismos roles y reglas que el platillo. Responde 200 con { id, agotada }.
+# 404 "Variante no encontrada" (inexistente, eliminada, de un platillo eliminado o de otro restaurante).
+PUT {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/disponibilidad/variantes/<VARIANTE_ID>
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "agotada": true
+}

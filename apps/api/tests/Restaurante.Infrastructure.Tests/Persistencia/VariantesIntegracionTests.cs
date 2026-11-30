@@ -249,7 +249,7 @@ public sealed class VariantesIntegracionTests(PostgresFixture postgres)
         await using var ctx = PostgresFixture.CrearContexto(cadena, restauranteId);
         var handler = new EliminarPlatilloHandler(
             new PlatilloRepository(ctx), new VarianteRepository(ctx), new GrupoModificadoresRepository(ctx),
-            new RelojDePrueba(hora));
+            new DisponibilidadRepository(ctx, new ContextoRestauranteFijo(restauranteId)), new RelojDePrueba(hora));
         await handler.Handle(new EliminarPlatilloCommand(platilloId), CancellationToken.None);
     }
 
@@ -320,7 +320,7 @@ public sealed class VariantesIntegracionTests(PostgresFixture postgres)
             Assert.Equal(12.5m, recargada.Precio);
             var eliminar = new EliminarVarianteHandler(
                 new PlatilloRepository(ctx), new VarianteRepository(ctx), new GrupoModificadoresRepository(ctx),
-                new RelojDePrueba(Ahora.AddDays(1)));
+                new DisponibilidadRepository(ctx, new ContextoRestauranteFijo(r)), new RelojDePrueba(Ahora.AddDays(1)));
             await eliminar.Handle(new EliminarVarianteCommand(grande.Id), CancellationToken.None);
         }
 

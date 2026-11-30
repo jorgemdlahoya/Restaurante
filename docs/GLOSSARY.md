@@ -359,6 +359,29 @@ no pasado; `motivo` hasta 120 caracteres); `POST …/cierres/{id}/cancelar` lo c
 otra sucursal, ya cancelado o ya terminado responde 404 `Cierre no encontrado`. Los errores de fecha salen en las
 claves `inicio` y `fin`. Sólo `administrador_general`.
 
+## DisponibilidadDto
+
+Disponibilidad de una sucursal (010/RF-01): `{ categorias: [{ id, nombre, platillos: [DisponibilidadPlatilloDto] }] }`,
+con `DisponibilidadPlatilloDto { id, nombre, agotado, variantes: [{ id, nombre, agotada }] }`. `GET
+/api/r/{slug}/s/{sucursal}/disponibilidad` (200; `administrador_general`, `administrador_sucursal`, `cocinero` y `cajero`;
+404 `Sucursal no disponible` para la sucursal que no es del personal) lleva sólo categorías activas, sus platillos activos
+y sus variantes activas, mostrando todas con su marca; no hay categorías vacías ni platillos sin variantes activas. Orden:
+categorías y platillos por `orden` y nombre; variantes por `precio` y nombre. `DisponibilidadPlatilloDto.Desde(platillo,
+activas, agotado, variantesAgotadas)` arma el platillo y lo reutiliza el `PUT` de platillo.
+
+**Marcar agotado (010/RF-02, RF-03, RF-04, RF-05, RF-08).** `PUT /api/r/{slug}/s/{sucursal}/disponibilidad/platillos/{platilloId}`
+con `{ agotado }` responde 200 `DisponibilidadPlatilloDto` (el platillo con sus variantes activas y su `agotada`);
+`PUT …/disponibilidad/variantes/{varianteId}` con `{ agotada }` responde 200 `{ id, agotada }`. Roles: `administrador_general`,
+`administrador_sucursal` y `cocinero` (el `cajero` recibe 403 `Acceso denegado`). Orden de comprobación: 400 (`agotado` o
+`agotada` ausente o nulo → `El estado es obligatorio`; un no booleano → `El cuerpo de la petición no es válido.`), 404 del
+destino (`Platillo no encontrado` / `Variante no encontrada`, también una variante de un platillo eliminado o de otro
+restaurante) y luego el cambio. Es idempotente: marcar `true` sin marca crea `PlatilloAgotado`/`VarianteAgotada` con
+`MarcadoPor` (usuario actual) y `MarcadoEn` (reloj) en la sucursal de la ruta; `false` con marca la quita; cualquier otro caso
+no hace nada ni guarda, de modo que un doble clic responde 200 las dos veces y deja una sola fila. Un platillo inactivo sí se
+puede marcar. La marca no caduca: sigue agotado al día siguiente hasta que alguien lo marque disponible. Comandos:
+`CambiarDisponibilidadPlatilloCommand(PlatilloId, bool? Agotado)` y `CambiarDisponibilidadVarianteCommand(VarianteId, bool?
+Agotada)` → `DisponibilidadVarianteEstadoDto(Id, Agotada)`.
+
 ## Estado de atención / EstadoAtencionDto
 
 Estado de atención: si una sucursal acepta pedidos en este momento, según su horario semanal, sus cierres temporales
@@ -651,3 +674,12 @@ grupo de otra variante no aparece (009/RF-17). 404 `Platillo no encontrado` o `V
 restaurante). Cada consulta usa un número fijo de lecturas, nunca una por grupo (RNF-02). Al eliminar un platillo, sus vínculos
 y los de sus variantes se quitan en el mismo guardado; al eliminar una variante, los suyos (después de la comprobación de la
 única variante) (009/RF-15).
+
+## Agotado, marca de agotado y variantes ofrecidas (PlatilloAgotado, VarianteAgotada, VariantesOfrecidas)
+
+**Agotado**: un platillo o una variante que no se puede vender hoy en una sucursal concreta; en otra sucursal sigue disponible
+(010). **Marca de agotado**: `PlatilloAgotado(RestauranteId, SucursalId, PlatilloId, MarcadoEn, MarcadoPor)` (010/RF-02) y
+`VarianteAgotada(RestauranteId, SucursalId, VarianteId, MarcadoEn, MarcadoPor)` (010/RF-03), ambas `IEntidadDeSucursal` con
+`Crear(restauranteId, sucursalId, destinoId, marcadoPor, marcadoEn)`; la ausencia de la marca significa disponible.
+**Variantes ofrecidas**: `VariantesOfrecidas.De(categoria, platillo, variantes, platilloAgotado, variantesAgotadas)` (010/RF-06):
+las de `VariantesALaVenta.De` sin las agotadas, y ninguna si el platillo está agotado; conserva el orden por precio.
