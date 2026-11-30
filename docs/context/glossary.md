@@ -255,3 +255,9 @@
   máximo 2 decimales`).
 - **Grupo completo o incompleto** (011/RF-12): completo si tiene al menos máx(mínimo, 1) opciones activas; `GrupoCompleto.Es(grupo,
   opcionesActivas)`. Un grupo incompleto no se muestra a los clientes.
+- **OpcionDto / DatosOpcionDto / CrearOpcionCommand / ListarOpcionesQuery** (011/RF-01..RF-05, RF-11): `OpcionDto(Id, GrupoId,
+  Nombre, PrecioExtra, Orden, Activa)`; `DatosOpcionDto(Nombre?, PrecioExtra?, Orden?)` + `ValidadorDatosOpcion` (claves planas
+  `nombre`, `precioExtra`, `orden`; el costo sale de `PrecioExtra.Errores`). `POST /api/r/{slug}/grupos-modificadores/{grupoId}/opciones`
+  (`{ nombre, precioExtra, orden }`, sólo `administrador_general`; `precioExtra`/`orden` sólo números JSON) → 201 + `Location:
+  /api/r/{slug}/opciones/{id}`; orden 400 → 404 `Grupo no encontrado` → 409 `nombre: ["Ya existe una opción con ese nombre en este
+  grupo"]` (`ComprobadorUnicidadOpcion`). `GET` → 200 sin paginar, por `orden`, `nombre` e `id`, con activas e inactivas.

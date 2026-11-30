@@ -1,0 +1,45 @@
+@baseUrl = http://localhost:5000
+@slug = la-esquina
+# @grupoId: id de un grupo de modificadores del restaurante (ver modificadores.http).
+@grupoId = <ID_GRUPO>
+# Autocontenido: la petición "login" de abajo produce @token. Ejecútala primero, con las
+# credenciales del administrador general. Sustituir los marcadores sólo en local; no commitear datos reales.
+
+### Iniciar sesión como administrador general en su restaurante. Produce el token de este archivo.
+# @name login
+POST {{baseUrl}}/api/r/{{slug}}/auth/login
+Content-Type: application/json
+
+{
+  "nombreUsuario": "<NOMBRE_USUARIO_ADMIN>",
+  "contrasena": "<CONTRASENA_ADMIN>"
+}
+
+### Token capturado para las peticiones siguientes
+@token = {{login.response.body.$.token}}
+
+### Crear una opción en un grupo (011/RF-01, RF-02, RF-03, RF-05, RF-11). Sólo administrador general; otro rol recibe 403.
+# Responde 201 con Location: /api/r/{slug}/opciones/{id} y { id, grupoId, nombre, precioExtra, orden, activa }; nace activa.
+# nombre: 1-24 caracteres tras recortar espacios (obligatorio). precioExtra: número JSON de 0.00 a 99,999.99 con hasta 2 decimales
+# (obligatorio; 1.005 da 400, nunca se redondea). orden: entero JSON >= 1 (obligatorio). Un texto ("10") o un decimal en orden
+# da 400 en su campo con "El cuerpo de la petición no es válido.".
+# 400 por campo (errors.nombre, errors.precioExtra, errors.orden); la validación va antes que el 404 y el 409.
+# 404 { "title": "No encontrado", "detail": "Grupo no encontrado" } si el grupo no existe, está eliminado o es de otro restaurante.
+# 409 { "title": "Conflicto", "errors": { "nombre": ["Ya existe una opción con ese nombre en este grupo"] } } si otra opción
+# no eliminada del grupo tiene ese nombre (sin distinguir mayúsculas ni espacios); en otro grupo el nombre se acepta.
+# @name crearOpcion
+POST {{baseUrl}}/api/r/{{slug}}/grupos-modificadores/{{grupoId}}/opciones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "<NOMBRE_OPCION>",
+  "precioExtra": 10.5,
+  "orden": 1
+}
+
+### Listar las opciones de un grupo (011/RF-04, RF-05, RF-11). Sólo administrador general.
+# Responde 200 con la lista sin paginar (activas e inactivas, no eliminadas) ordenada por orden, nombre e id.
+# 404 Grupo no encontrado si el grupo no está disponible.
+GET {{baseUrl}}/api/r/{{slug}}/grupos-modificadores/{{grupoId}}/opciones
+Authorization: Bearer {{token}}

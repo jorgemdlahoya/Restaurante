@@ -702,3 +702,15 @@ puede ser negativo`, `El costo extra no puede superar 99,999.99`, `El costo extr
 
 Un grupo está **completo** si tiene al menos máx(mínimo, 1) opciones activas; si no, está **incompleto** y no se muestra a los
 clientes. `GrupoCompleto.Es(grupo, opcionesActivas)` es la única fuente de la regla (011/RF-12).
+
+## OpcionDto / CrearOpcionCommand / ListarOpcionesQuery
+
+`OpcionDto(Id, GrupoId, Nombre, PrecioExtra, Orden, Activa)` (Application; `Desde(OpcionModificador)`). `DatosOpcionDto(Nombre?,
+PrecioExtra?, Orden?)` son los datos tal como llegan (todo anulable; `ADominio()` produce `DatosOpcionModificador`) y
+`ValidadorDatosOpcion` valida su formato con claves planas `nombre`, `precioExtra` y `orden` (el costo sale de `PrecioExtra.Errores`).
+`POST /api/r/{slug}/grupos-modificadores/{grupoId}/opciones` (`CrearOpcionCommand(GrupoId, Datos)`, cuerpo `{ nombre, precioExtra,
+orden }`, sólo `administrador_general`; `precioExtra` y `orden` deben ser números JSON: `"10"` da 400 en su campo con `El cuerpo de la
+petición no es válido.`, `1.005` da 400 de decimales) responde 201 con `Location: /api/r/{slug}/opciones/{id}` y el `OpcionDto` (nace
+activa); el orden es validación (400), 404 `Grupo no encontrado` (`GrupoDelContexto`) y 409 `nombre: ["Ya existe una opción con ese
+nombre en este grupo"]` (`ComprobadorUnicidadOpcion`, único por grupo entre las no eliminadas). `GET` del mismo recurso
+(`ListarOpcionesQuery(GrupoId)`) devuelve 200 sin paginar, activas e inactivas, por `orden`, `nombre` e `id` (011/RF-01..RF-05, RF-11).
