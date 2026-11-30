@@ -2,6 +2,8 @@
 @slug = la-esquina
 # @grupoId: id de un grupo de modificadores del restaurante (ver modificadores.http).
 @grupoId = <ID_GRUPO>
+# @opcionId: id de una opción (la respuesta de crearOpcion o de la lista).
+@opcionId = <ID_OPCION>
 # Autocontenido: la petición "login" de abajo produce @token. Ejecútala primero, con las
 # credenciales del administrador general. Sustituir los marcadores sólo en local; no commitear datos reales.
 
@@ -42,4 +44,38 @@ Content-Type: application/json
 # Responde 200 con la lista sin paginar (activas e inactivas, no eliminadas) ordenada por orden, nombre e id.
 # 404 Grupo no encontrado si el grupo no está disponible.
 GET {{baseUrl}}/api/r/{{slug}}/grupos-modificadores/{{grupoId}}/opciones
+Authorization: Bearer {{token}}
+
+### Editar una opción (011/RF-06, RF-09, RF-11). Sólo administrador general; otro rol recibe 403.
+# Mismo cuerpo y formatos que el alta; responde 200 con la opción editada. La propia opción no cuenta como repetida al comprobar el
+# nombre. El orden es 400 (por campo) -> 404 -> 409.
+# 404 { "title": "No encontrado", "detail": "Opción no encontrada" } si la opción no existe, está eliminada, su grupo está eliminado
+# o es de otro restaurante.
+# 409 { "errors": { "nombre": ["Ya existe una opción con ese nombre en este grupo"] } } si otra opción del grupo tiene ese nombre.
+# @name editarOpcion
+PUT {{baseUrl}}/api/r/{{slug}}/opciones/{{opcionId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "<NOMBRE_OPCION>",
+  "precioExtra": 12.25,
+  "orden": 2
+}
+
+### Activar o desactivar una opción (011/RF-07, RF-09, RF-11). Sólo administrador general.
+# Responde 200 con la opción. activa es obligatorio (ausente o null da 400 "El estado es obligatorio") y debe ser un booleano JSON
+# (un texto como "si" da 400 en activa con "El cuerpo de la petición no es válido."). 404 Opción no encontrada.
+PUT {{baseUrl}}/api/r/{{slug}}/opciones/{{opcionId}}/estado
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "activa": false
+}
+
+### Eliminar una opción (011/RF-08, RF-09, RF-11). Sólo administrador general. Borrado lógico (Art. 13).
+# Responde 204; la opción sale de la lista y su nombre queda libre en el grupo. 404 Opción no encontrada.
+# Eliminar el grupo (DELETE /grupos-modificadores/{id}, ver modificadores.http) elimina también todas sus opciones (011/RF-10).
+DELETE {{baseUrl}}/api/r/{{slug}}/opciones/{{opcionId}}
 Authorization: Bearer {{token}}

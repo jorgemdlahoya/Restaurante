@@ -703,7 +703,7 @@ puede ser negativo`, `El costo extra no puede superar 99,999.99`, `El costo extr
 Un grupo está **completo** si tiene al menos máx(mínimo, 1) opciones activas; si no, está **incompleto** y no se muestra a los
 clientes. `GrupoCompleto.Es(grupo, opcionesActivas)` es la única fuente de la regla (011/RF-12).
 
-## OpcionDto / CrearOpcionCommand / ListarOpcionesQuery
+## OpcionDto / CrearOpcionCommand / ListarOpcionesQuery / EditarOpcionCommand / CambiarEstadoOpcionCommand / EliminarOpcionCommand
 
 `OpcionDto(Id, GrupoId, Nombre, PrecioExtra, Orden, Activa)` (Application; `Desde(OpcionModificador)`). `DatosOpcionDto(Nombre?,
 PrecioExtra?, Orden?)` son los datos tal como llegan (todo anulable; `ADominio()` produce `DatosOpcionModificador`) y
@@ -714,3 +714,12 @@ petición no es válido.`, `1.005` da 400 de decimales) responde 201 con `Locati
 activa); el orden es validación (400), 404 `Grupo no encontrado` (`GrupoDelContexto`) y 409 `nombre: ["Ya existe una opción con ese
 nombre en este grupo"]` (`ComprobadorUnicidadOpcion`, único por grupo entre las no eliminadas). `GET` del mismo recurso
 (`ListarOpcionesQuery(GrupoId)`) devuelve 200 sin paginar, activas e inactivas, por `orden`, `nombre` e `id` (011/RF-01..RF-05, RF-11).
+
+`OpcionDelContexto.ObtenerAsync` resuelve la opción a modificar: la no eliminada del restaurante cuyo grupo tampoco está eliminado; si no,
+404 `Opción no encontrada` (011/RF-09). `PUT /api/r/{slug}/opciones/{id}` (`EditarOpcionCommand(Id, Datos)`, mismo cuerpo y formatos que el
+alta) responde 200 con el `OpcionDto`: 400 → 404 → 409 `nombre`, y la propia opción no cuenta como repetida (011/RF-06). `PUT
+/api/r/{slug}/opciones/{id}/estado` (`CambiarEstadoOpcionCommand(Id, bool? Activa)`, cuerpo `{ activa }`) activa o desactiva: ausente o
+`null` da 400 `El estado es obligatorio` y un texto da 400 en `activa` (011/RF-07). `DELETE /api/r/{slug}/opciones/{id}`
+(`EliminarOpcionCommand(Id)`) responde 204 (borrado lógico) y libera el nombre en el grupo (011/RF-08). `EliminarGrupoHandler` marca además
+como eliminadas, con la misma fecha y en el mismo guardado, las opciones del grupo (011/RF-10); todos exigen `administrador_general`
+(011/RF-11).

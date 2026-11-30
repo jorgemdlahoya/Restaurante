@@ -261,3 +261,9 @@
   (`{ nombre, precioExtra, orden }`, sólo `administrador_general`; `precioExtra`/`orden` sólo números JSON) → 201 + `Location:
   /api/r/{slug}/opciones/{id}`; orden 400 → 404 `Grupo no encontrado` → 409 `nombre: ["Ya existe una opción con ese nombre en este
   grupo"]` (`ComprobadorUnicidadOpcion`). `GET` → 200 sin paginar, por `orden`, `nombre` e `id`, con activas e inactivas.
+- **EditarOpcionCommand / CambiarEstadoOpcionCommand / EliminarOpcionCommand / OpcionDelContexto** (011/RF-06..RF-11, solo
+  `administrador_general`): `PUT /api/r/{slug}/opciones/{id}` (mismo cuerpo que el alta) → 200 `OpcionDto`, 400 → 404 → 409 `nombre` sin
+  contar la propia opción; `PUT .../opciones/{id}/estado` (`{ activa }`, ausente/`null` → 400 `El estado es obligatorio`, texto → 400 en
+  `activa`) → 200; `DELETE .../opciones/{id}` → 204 (borrado lógico, libera el nombre). `OpcionDelContexto` da 404 `Opción no encontrada`
+  si no existe, está eliminada, su grupo está eliminado o es de otro restaurante. `EliminarGrupoHandler` elimina también las opciones del
+  grupo (011/RF-10, mismo guardado).

@@ -2,7 +2,10 @@ using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Restaurante.Application.Features.OpcionesModificador;
+using Restaurante.Application.Features.OpcionesModificador.CambiarEstadoOpcion;
 using Restaurante.Application.Features.OpcionesModificador.CrearOpcion;
+using Restaurante.Application.Features.OpcionesModificador.EditarOpcion;
+using Restaurante.Application.Features.OpcionesModificador.EliminarOpcion;
 using Restaurante.Application.Features.OpcionesModificador.ListarOpciones;
 using Restaurante.Domain.Usuarios;
 using Restaurante.WebApi.Filtros;
@@ -16,12 +19,15 @@ public sealed record OpcionPeticion(
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] decimal? PrecioExtra,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] int? Orden);
 
+/// <summary>Cuerpo del cambio de estado de una opción (activar/desactivar).</summary>
+public sealed record CambiarEstadoOpcionPeticion(bool? Activa);
+
 [ApiController]
 [Route("api/r/{slug}")]
 [RequiereRol(Rol.AdministradorGeneral)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
-[ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")] // Restaurante o grupo no disponible
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")] // Restaurante, grupo u opción no disponible
 public sealed class OpcionesModificadorController(IMediator mediador) : ControllerBase
 {
     [HttpGet("grupos-modificadores/{grupoId:guid}/opciones")]
@@ -39,5 +45,28 @@ public sealed class OpcionesModificadorController(IMediator mediador) : Controll
         var opcion = await mediador.Send(
             new CrearOpcionCommand(grupoId, new DatosOpcionDto(peticion.Nombre, peticion.PrecioExtra, peticion.Orden)), ct);
         return Created($"/api/r/{slug.ToLowerInvariant()}/opciones/{opcion.Id}", opcion);
+    }
+
+    [HttpPut("opciones/{id:guid}")]
+    [ProducesResponseType<OpcionDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<OpcionDto>> Editar(string slug, Guid id, OpcionPeticion peticion, CancellationToken ct) =>
+        Ok(await mediador.Send(
+            new EditarOpcionCommand(id, new DatosOpcionDto(peticion.Nombre, peticion.PrecioExtra, peticion.Orden)), ct));
+
+    [HttpPut("opciones/{id:guid}/estado")]
+    [ProducesResponseType<OpcionDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<ActionResult<OpcionDto>> CambiarEstado(
+        string slug, Guid id, CambiarEstadoOpcionPeticion peticion, CancellationToken ct) =>
+        Ok(await mediador.Send(new CambiarEstadoOpcionCommand(id, peticion.Activa), ct));
+
+    [HttpDelete("opciones/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Eliminar(string slug, Guid id, CancellationToken ct)
+    {
+        await mediador.Send(new EliminarOpcionCommand(id), ct);
+        return NoContent();
     }
 }

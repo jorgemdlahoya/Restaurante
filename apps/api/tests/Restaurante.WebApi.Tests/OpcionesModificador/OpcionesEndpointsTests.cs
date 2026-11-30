@@ -222,4 +222,194 @@ public sealed class OpcionesEndpointsTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
         Assert.Empty(_fabrica.Opciones.Opciones);
     }
+
+    private static Task<HttpResponseMessage> PutJsonAsync(HttpClient cliente, string ruta, string json) =>
+        cliente.PutAsync(ruta, new StringContent(json, Encoding.UTF8, "application/json"));
+
+    private static string RutaOpcion(Guid id) => $"/api/r/resto-a/opciones/{id}";
+
+    [Fact(DisplayName = "011/RF-06: PUT guarda los cambios y la propia opción no cuenta como repetida")]
+    public async Task Edicion_guarda_los_cambios_y_la_propia_opcion_no_cuenta_como_repetida()
+    {
+        var opcion = SembrarOpcion(_a.Id, _grupo.Id, "Huevo", 5m, 1);
+
+        var respuesta = await PutJsonAsync(
+            AdminDeA(), RutaOpcion(opcion.Id), """{"nombre":"  HUEVO ","precioExtra":10.5,"orden":3}""");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        var raiz = await LeerAsync(respuesta);
+        Assert.Equal(opcion.Id, raiz.GetProperty("id").GetGuid());
+        Assert.Equal("HUEVO", raiz.GetProperty("nombre").GetString());
+        Assert.Equal(10.5m, raiz.GetProperty("precioExtra").GetDecimal());
+        Assert.Equal(3, raiz.GetProperty("orden").GetInt32());
+        Assert.Equal("HUEVO", opcion.Nombre);
+        Assert.Equal(10.50m, opcion.PrecioExtra);
+        Assert.Equal(3, opcion.Orden);
+    }
+
+    [Theory(DisplayName = "011/RF-06: PUT valida nombre, costo extra y orden")]
+    [InlineData("""{"nombre":"","precioExtra":0,"orden":1}""", "nombre", "El nombre es obligatorio")]
+    [InlineData("""{"nombre":"Ok","precioExtra":1.005,"orden":1}""", "precioExtra", "El costo extra debe tener como máximo 2 decimales")]
+    [InlineData("""{"nombre":"Ok","precioExtra":"10","orden":1}""", "precioExtra", "El cuerpo de la petición no es válido.")]
+    [InlineData("""{"nombre":"Ok","precioExtra":0,"orden":0}""", "orden", "El orden debe ser un entero mayor o igual que 1")]
+    public async Task Edicion_con_datos_invalidos_da_400_y_no_cambia_nada(string cuerpo, string campo, string mensaje)
+    {
+        var opcion = SembrarOpcion(_a.Id, _grupo.Id, "Huevo", 5m, 1);
+
+        var respuesta = await PutJsonAsync(AdminDeA(), RutaOpcion(opcion.Id), cuerpo);
+
+        await AssertValidacionAsync(respuesta, campo, mensaje);
+        Assert.Equal("Huevo", opcion.Nombre);
+        Assert.Equal(5m, opcion.PrecioExtra);
+    }
+
+    [Fact(DisplayName = "011/RF-06: PUT con el nombre de otra opción del grupo da 409 en nombre")]
+    public async Task Edicion_con_nombre_repetido_da_409()
+    {
+        SembrarOpcion(_a.Id, _grupo.Id, "Queso");
+        var opcion = SembrarOpcion(_a.Id, _grupo.Id, "Huevo");
+
+        var respuesta = await PutJsonAsync(
+            AdminDeA(), RutaOpcion(opcion.Id), """{"nombre":" QUESO","precioExtra":0,"orden":1}""");
+
+        Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
+        var errores = (await LeerAsync(respuesta)).GetProperty("errors");
+        Assert.Equal(
+            ["Ya existe una opción con ese nombre en este grupo"],
+            errores.GetProperty("nombre").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal("Huevo", opcion.Nombre);
+    }
+
+    [Fact(DisplayName = "011/RF-07: PUT estado desactiva y activa")]
+    public async Task Estado_desactiva_y_activa()
+    {
+        var opcion = SembrarOpcion(_a.Id, _grupo.Id, "Huevo");
+
+        var desactivada = await PutJsonAsync(AdminDeA(), $"{RutaOpcion(opcion.Id)}/estado", """{"activa":false}""");
+
+        Assert.Equal(HttpStatusCode.OK, desactivada.StatusCode);
+        Assert.False((await LeerAsync(desactivada)).GetProperty("activa").GetBoolean());
+        Assert.False(opcion.Activa);
+
+        var activada = await PutJsonAsync(AdminDeA(), $"{RutaOpcion(opcion.Id)}/estado", """{"activa":true}""");
+
+        Assert.True((await LeerAsync(activada)).GetProperty("activa").GetBoolean());
+        Assert.True(opcion.Activa);
+    }
+
+    [Theory(DisplayName = "011/RF-07: PUT estado sin activa da 400 El estado es obligatorio")]
+    [InlineData("{}")]
+    [InlineData("""{"activa":null}""")]
+    public async Task Estado_sin_activa_da_400(string cuerpo)
+    {
+        var opcion = SembrarOpcion(_a.Id, _grupo.Id, "Huevo");
+
+        var respuesta = await PutJsonAsync(AdminDeA(), $"{RutaOpcion(opcion.Id)}/estado", cuerpo);
+
+        await AssertValidacionAsync(respuesta, "activa", "El estado es obligatorio");
+        Assert.True(opcion.Activa);
+    }
+
+    [Theory(DisplayName = "011/RF-07: PUT estado con activa no booleana da 400 en activa")]
+    [InlineData("""{"activa":"si"}""")]
+    [InlineData("""{"activa":"true"}""")]
+    public async Task Estado_no_booleano_da_400_en_activa(string cuerpo)
+    {
+        var opcion = SembrarOpcion(_a.Id, _grupo.Id, "Huevo");
+
+        var respuesta = await PutJsonAsync(AdminDeA(), $"{RutaOpcion(opcion.Id)}/estado", cuerpo);
+
+        await AssertValidacionAsync(respuesta, "activa", "El cuerpo de la petición no es válido.");
+        Assert.True(opcion.Activa);
+    }
+
+    [Fact(DisplayName = "011/RF-08: DELETE responde 204, la quita de la lista y libera el nombre")]
+    public async Task Eliminar_responde_204_la_quita_de_la_lista_y_libera_el_nombre()
+    {
+        var opcion = SembrarOpcion(_a.Id, _grupo.Id, "Huevo");
+
+        var respuesta = await AdminDeA().DeleteAsync(RutaOpcion(opcion.Id));
+
+        Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+        Assert.NotNull(opcion.EliminadaEn);
+        Assert.Empty((await LeerAsync(await AdminDeA().GetAsync(Ruta))).EnumerateArray());
+        var nueva = await PostJsonAsync(AdminDeA(), Ruta, """{"nombre":"Huevo","precioExtra":0,"orden":1}""");
+        Assert.Equal(HttpStatusCode.Created, nueva.StatusCode);
+    }
+
+    [Theory(DisplayName = "011/RF-09: una opción inexistente, eliminada, de un grupo eliminado o de otro restaurante da 404 Opción no encontrada")]
+    [InlineData("inexistente")]
+    [InlineData("eliminada")]
+    [InlineData("grupo-eliminado")]
+    [InlineData("ajena")]
+    public async Task Opcion_no_disponible_da_404(string caso)
+    {
+        var eliminada = SembrarOpcion(_a.Id, _grupo.Id, "Borrada");
+        eliminada.Eliminar(DateTimeOffset.UtcNow);
+        var grupoEliminado = SembrarGrupo(_a.Id, "Borrado");
+        var huerfana = SembrarOpcion(_a.Id, grupoEliminado.Id, "Huérfana");
+        grupoEliminado.Eliminar(DateTimeOffset.UtcNow);
+        var ajena = SembrarOpcion(_b.Id, SembrarGrupo(_b.Id, "Ajeno").Id, "Ajena");
+        var id = caso switch
+        {
+            "eliminada" => eliminada.Id,
+            "grupo-eliminado" => huerfana.Id,
+            "ajena" => ajena.Id,
+            _ => Guid.NewGuid(),
+        };
+        var cliente = AdminDeA();
+
+        var editar = await PutJsonAsync(cliente, RutaOpcion(id), """{"nombre":"Nuevo","precioExtra":0,"orden":1}""");
+        var estado = await PutJsonAsync(cliente, $"{RutaOpcion(id)}/estado", """{"activa":false}""");
+        var eliminar = await cliente.DeleteAsync(RutaOpcion(id));
+
+        foreach (var respuesta in new[] { editar, estado, eliminar })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+            var raiz = await LeerAsync(respuesta);
+            Assert.Equal("No encontrado", raiz.GetProperty("title").GetString());
+            Assert.Equal("Opción no encontrada", raiz.GetProperty("detail").GetString());
+        }
+
+        Assert.True(ajena.Activa);
+        Assert.Null(ajena.EliminadaEn);
+        Assert.Null(huerfana.EliminadaEn);
+        Assert.Equal("Huérfana", huerfana.Nombre);
+    }
+
+    [Fact(DisplayName = "011/RF-10: eliminar un grupo elimina sus opciones y su nombre se puede usar en otro grupo")]
+    public async Task Eliminar_un_grupo_elimina_sus_opciones()
+    {
+        var huevo = SembrarOpcion(_a.Id, _grupo.Id, "Huevo");
+        var otro = SembrarGrupo(_a.Id, "Salsas");
+        var picante = SembrarOpcion(_a.Id, otro.Id, "Picante");
+
+        var respuesta = await AdminDeA().DeleteAsync($"/api/r/resto-a/grupos-modificadores/{_grupo.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+        Assert.NotNull(huevo.EliminadaEn);
+        Assert.Null(picante.EliminadaEn);
+        var enOtroGrupo = await PostJsonAsync(
+            AdminDeA(), RutaDe(otro.Id), """{"nombre":"Huevo","precioExtra":0,"orden":2}""");
+        Assert.Equal(HttpStatusCode.Created, enOtroGrupo.StatusCode);
+    }
+
+    [Theory(DisplayName = "011/RF-11: otros roles reciben 403 en PUT, estado y DELETE")]
+    [InlineData(Rol.AdministradorSucursal)]
+    [InlineData(Rol.Cajero)]
+    [InlineData(Rol.Cocinero)]
+    public async Task Otro_rol_recibe_403_al_editar_cambiar_el_estado_y_eliminar(Rol rol)
+    {
+        var opcion = SembrarOpcion(_a.Id, _grupo.Id, "Huevo", 5m);
+        var cliente = ClienteComo(rol, _a.Id);
+
+        var editar = await PutJsonAsync(cliente, RutaOpcion(opcion.Id), """{"nombre":"Nuevo","precioExtra":0,"orden":1}""");
+        var estado = await PutJsonAsync(cliente, $"{RutaOpcion(opcion.Id)}/estado", """{"activa":false}""");
+        var eliminar = await cliente.DeleteAsync(RutaOpcion(opcion.Id));
+
+        Assert.All([editar, estado, eliminar], r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));
+        Assert.Equal("Huevo", opcion.Nombre);
+        Assert.True(opcion.Activa);
+        Assert.Null(opcion.EliminadaEn);
+    }
 }

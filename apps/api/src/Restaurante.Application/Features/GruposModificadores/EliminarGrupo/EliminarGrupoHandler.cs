@@ -6,9 +6,11 @@ namespace Restaurante.Application.Features.GruposModificadores.EliminarGrupo;
 
 /// <summary>
 /// Elimina un grupo (borrado lógico): sale del catálogo y libera su nombre (009/RF-07). Un grupo con algún vínculo,
-/// aunque esté inactivo, no se elimina (009/RF-08).
+/// aunque esté inactivo, no se elimina (009/RF-08). Al eliminarlo se eliminan también sus opciones (011/RF-10), en el
+/// mismo guardado: el repositorio de opciones comparte el DbContext con el de grupos.
 /// </summary>
-public sealed class EliminarGrupoHandler(IGrupoModificadoresRepository grupos, IReloj reloj)
+public sealed class EliminarGrupoHandler(
+    IGrupoModificadoresRepository grupos, IOpcionModificadorRepository opciones, IReloj reloj)
     : IRequestHandler<EliminarGrupoCommand>
 {
     public async Task Handle(EliminarGrupoCommand request, CancellationToken cancellationToken)
@@ -20,7 +22,13 @@ public sealed class EliminarGrupoHandler(IGrupoModificadoresRepository grupos, I
             throw new ConflictoException(MensajesGrupo.EnUso);
         }
 
-        grupo.Eliminar(reloj.Ahora);
+        var ahora = reloj.Ahora;
+        grupo.Eliminar(ahora);
+        foreach (var opcion in await opciones.ListarParaModificarAsync(grupo.Id, cancellationToken))
+        {
+            opcion.Eliminar(ahora);
+        }
+
         await grupos.GuardarCambiosAsync(cancellationToken);
     }
 }

@@ -1,5 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.GruposModificadores.EliminarGrupo;
 using Restaurante.Application.Features.OpcionesModificador;
 using Restaurante.Domain.Menu;
 using Restaurante.Infrastructure.Persistencia;
@@ -39,6 +41,11 @@ public sealed class OpcionesModificadorIntegracionTests(PostgresFixture postgres
         repo.Agregar(opcion);
         await repo.GuardarCambiosAsync(CancellationToken.None);
         return opcion;
+    }
+
+    private sealed class RelojDePrueba(DateTimeOffset ahora) : Restaurante.Application.Abstracciones.IReloj
+    {
+        public DateTimeOffset Ahora { get; } = ahora;
     }
 
     private static async Task EjecutarAsync(string cadena, string sql)
@@ -151,5 +158,44 @@ public sealed class OpcionesModificadorIntegracionTests(PostgresFixture postgres
         Assert.Empty(await repo.ListarPorGrupoAsync(g, CancellationToken.None));
         Assert.Empty(await repo.ListarParaModificarAsync(g, CancellationToken.None));
         Assert.False(await repo.ExisteNombreAsync(g, "queso", null, CancellationToken.None));
+    }
+
+    [Fact(DisplayName = "011/RF-10: eliminar un grupo marca sus opciones en la base")]
+    public async Task Eliminar_un_grupo_marca_sus_opciones_en_la_base()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var g1 = await GuardarGrupoAsync(cadena, r, "Extras");
+        var g2 = await GuardarGrupoAsync(cadena, r, "Salsas");
+        var huevo = await GuardarOpcionAsync(cadena, r, g1, "Huevo");
+        var queso = await GuardarOpcionAsync(cadena, r, g1, "Queso", 0m, 2);
+        var picante = await GuardarOpcionAsync(cadena, r, g2, "Picante");
+        var reloj = new RelojDePrueba(Ahora.AddDays(1));
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            var handler = new EliminarGrupoHandler(
+                new GrupoModificadoresRepository(ctx), new OpcionModificadorRepository(ctx), reloj);
+            await handler.Handle(new EliminarGrupoCommand(g1), CancellationToken.None);
+        }
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            var repo = new OpcionModificadorRepository(ctx);
+            Assert.Null(await repo.ObtenerPorIdAsync(huevo.Id, CancellationToken.None));
+            Assert.Null(await repo.ObtenerPorIdAsync(queso.Id, CancellationToken.None));
+            Assert.NotNull(await repo.ObtenerPorIdAsync(picante.Id, CancellationToken.None));
+            Assert.Empty(await repo.ListarPorGrupoAsync(g1, CancellationToken.None));
+        }
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            var eliminadas = await ctx.Set<OpcionModificador>().IgnoreQueryFilters().AsNoTracking()
+                .Where(o => o.GrupoId == g1).Select(o => o.EliminadaEn).ToListAsync();
+            Assert.Equal(2, eliminadas.Count);
+            Assert.All(eliminadas, e => Assert.Equal(reloj.Ahora, e));
+        }
+
+        await GuardarOpcionAsync(cadena, r, g2, "Huevo");
     }
 }
