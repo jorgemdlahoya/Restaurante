@@ -312,6 +312,18 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 - Dobles de prueba `GrupoModificadoresRepositoryEnMemoria` (Application.Tests y WebApi.Tests, expuesto como `FabricaApi.Grupos`)
   calculan el uso como la base, con los dobles de platillos y variantes.
 
+### Opciones de modificadores: persistencia (011, migración `OpcionesModificador`)
+
+- `opciones_modificador`: `id`, `restaurante_id` (FK `Restrict`), `grupo_id` (FK `Restrict` a `grupos_modificadores`),
+  `nombre` varchar(24), `nombre_normalizado`, `precio_extra` `numeric(10,2)`, `orden`, `activa`, `creada_en`,
+  `eliminada_en` nulo (borrado lógico). Checks `ck_opciones_modificador_precio_extra` (0 a 99999.99) y
+  `ck_opciones_modificador_orden` (`orden >= 1`); índice único parcial `ix_opciones_modificador_grupo_nombre`
+  (`grupo_id`, `nombre_normalizado`, `eliminada_en IS NULL`) e índice `ix_opciones_modificador_grupo_orden_nombre`.
+- Bajo los filtros globales de restaurante (`IEntidadDeRestaurante`) y de eliminados (`IEliminable`).
+- `OpcionModificadorRepository` (puerto `IOpcionModificadorRepository`): `ListarPorGrupo` (sin seguimiento) y
+  `ListarParaModificar` (con seguimiento) ordenan por `orden`, `nombre` e `id`; el `UniqueViolation` del índice de nombre
+  se traduce a `ConflictoCamposException` (`nombre`, `MensajesOpcion.NombreRepetido`).
+
 ## Disponibilidad por sucursal (feature 010)
 
 - `platillos_agotados` (PK compuesta `pk_platillos_agotados` = `sucursal_id`, `platillo_id`; `restaurante_id`,

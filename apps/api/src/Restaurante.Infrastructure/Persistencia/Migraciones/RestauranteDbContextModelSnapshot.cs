@@ -205,6 +205,72 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                     b.ToTable("grupos_variante", (string)null);
                 });
 
+            modelBuilder.Entity("Restaurante.Domain.Menu.OpcionModificador", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activa");
+
+                    b.Property<DateTimeOffset>("CreadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creada_en");
+
+                    b.Property<DateTimeOffset?>("EliminadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("eliminada_en");
+
+                    b.Property<Guid>("GrupoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grupo_id");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("NombreNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("nombre_normalizado");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<decimal>("PrecioExtra")
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("precio_extra");
+
+                    b.Property<Guid>("RestauranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("restaurante_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RestauranteId");
+
+                    b.HasIndex("GrupoId", "NombreNormalizado")
+                        .IsUnique()
+                        .HasDatabaseName("ix_opciones_modificador_grupo_nombre")
+                        .HasFilter("eliminada_en IS NULL");
+
+                    b.HasIndex("GrupoId", "Orden", "Nombre")
+                        .HasDatabaseName("ix_opciones_modificador_grupo_orden_nombre");
+
+                    b.ToTable("opciones_modificador", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_opciones_modificador_orden", "orden >= 1");
+
+                            t.HasCheckConstraint("ck_opciones_modificador_precio_extra", "precio_extra >= 0 and precio_extra <= 99999.99");
+                        });
+                });
+
             modelBuilder.Entity("Restaurante.Domain.Menu.Platillo", b =>
                 {
                     b.Property<Guid>("Id")
@@ -835,6 +901,21 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                     b.HasOne("Restaurante.Domain.Menu.Variante", null)
                         .WithMany()
                         .HasForeignKey("VarianteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.Menu.OpcionModificador", b =>
+                {
+                    b.HasOne("Restaurante.Domain.Menu.GrupoModificadores", null)
+                        .WithMany()
+                        .HasForeignKey("GrupoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
+                        .WithMany()
+                        .HasForeignKey("RestauranteId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
