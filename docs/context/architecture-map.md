@@ -430,6 +430,8 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   lista da 404). El grupo se toma de `listarGrupos`; tras cada cambio se invalidan `claveOpciones` y `claveGrupos`.
   `avisoGrupo.ts`: `avisoIncompleto(minimo, activas)` (N = máx(mínimo, 1), singular con 1) y `formatearCostoExtra`
   ("Sin costo" para 0). `apiOpciones.ts`: `claveOpciones`, listar, crear, editar, cambiar estado y eliminar.
+  `FormularioOpcion` ("Nueva opción" o "Editar {nombre}"; contador N/24, costo validado con `leerPrecio`, orden con
+  `leerOrden` como entero ≥ 1; el alta propone el orden siguiente al último; errores 400/409 junto a su campo).
 - `src/publico/` (feature 008, sin sesión): `api.ts` (`obtenerDirectorio` sin token, `claveDirectorio`), `whatsApp.ts`
   (`formatearWhatsApp`, `enlaceWhatsApp`), `TarjetaSucursal` (nombre, dirección, estado, WhatsApp en pestaña nueva y
   "Pedir en línea": enlace a `/r/{slug}/s/{sucursal}` si está abierta, botón deshabilitado si no) y `DirectorioPagina`

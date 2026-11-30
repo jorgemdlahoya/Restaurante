@@ -10,9 +10,17 @@ import { useSesion } from '../sesion/ProveedorSesion';
 import { claveGrupos, listarGrupos } from './apiModificadores';
 import { cambiarEstadoOpcion, claveOpciones, eliminarOpcion, listarOpciones, type Opcion } from './apiOpciones';
 import { avisoIncompleto, formatearCostoExtra } from './avisoGrupo';
+import { FormularioOpcion } from './FormularioOpcion';
 import { mensajeDeError } from './mensajeError';
 import estilos from './OpcionesPagina.module.css';
 import { textoRegla } from './reglaSeleccion';
+
+type Edicion = { modo: 'alta' } | { modo: 'editar'; opcion: Opcion } | null;
+
+/** El alta propone el orden siguiente al último (1 si no hay opciones). */
+function siguienteOrden(opciones: Opcion[] | undefined): number {
+  return opciones && opciones.length > 0 ? Math.max(...opciones.map((o) => o.orden)) + 1 : 1;
+}
 
 export const GRUPO_NO_ENCONTRADO = 'Grupo no encontrado';
 export const AVISO_SIN_OPCIONES = 'Este grupo todavía no tiene opciones.';
@@ -35,6 +43,7 @@ function OpcionesDeGrupo({ slugRestaurante, grupoId }: { slugRestaurante: string
   const token = sesion?.token ?? '';
   const consultas = useQueryClient();
   const [porEliminar, setPorEliminar] = useState<Opcion | null>(null);
+  const [edicion, setEdicion] = useState<Edicion>(null);
   const enlaceGrupos = `/r/${slugRestaurante}/menu/modificadores`;
 
   // El grupo sale del catálogo (009): así el aviso usa el mismo `opcionesActivas` y `completo` que la lista.
@@ -63,6 +72,19 @@ function OpcionesDeGrupo({ slugRestaurante, grupoId }: { slugRestaurante: string
     mutationFn: (id: string) => eliminarOpcion(token, slugRestaurante, id),
     onSettled: refrescar,
   });
+
+  function abrirFormulario(modo: Edicion) {
+    cambiarEstado.reset();
+    eliminar.reset();
+    setEdicion(modo);
+  }
+
+  function alGuardar() {
+    cambiarEstado.reset();
+    eliminar.reset();
+    setEdicion(null);
+    refrescar();
+  }
 
   function alternarEstado(o: Opcion) {
     eliminar.reset(); // sólo se muestra el error de la última acción
@@ -108,7 +130,7 @@ function OpcionesDeGrupo({ slugRestaurante, grupoId }: { slugRestaurante: string
             <h1 className={estilos.titulo}>
               Opciones de {grupo.nombre} <span className={estilos.regla}>{textoRegla(grupo.minimo, grupo.maximo)}</span>
             </h1>
-            <button type="button" className={estilos.principal}>
+            <button type="button" className={estilos.principal} onClick={() => abrirFormulario({ modo: 'alta' })}>
               Nueva opción
             </button>
           </div>
@@ -118,6 +140,19 @@ function OpcionesDeGrupo({ slugRestaurante, grupoId }: { slugRestaurante: string
             </p>
           )}
         </>
+      )}
+
+      {edicion && (
+        <FormularioOpcion
+          key={edicion.modo === 'editar' ? edicion.opcion.id : 'alta'}
+          slugRestaurante={slugRestaurante}
+          token={token}
+          grupoId={grupoId}
+          opcion={edicion.modo === 'editar' ? edicion.opcion : undefined}
+          ordenSugerido={siguienteOrden(opciones.data)}
+          onGuardada={alGuardar}
+          onCancelar={() => setEdicion(null)}
+        />
       )}
 
       {opciones.isPending && <p>Cargando…</p>}
@@ -147,7 +182,11 @@ function OpcionesDeGrupo({ slugRestaurante, grupoId }: { slugRestaurante: string
                     <span className={o.activa ? estilos.activo : estilos.inactivo}>{o.activa ? 'Activa' : 'Inactiva'}</span>
                   </td>
                   <td className={estilos.acciones}>
-                    <button type="button" className={estilos.secundario}>
+                    <button
+                      type="button"
+                      className={estilos.secundario}
+                      onClick={() => abrirFormulario({ modo: 'editar', opcion: o })}
+                    >
                       Editar
                     </button>
                     <button type="button" className={estilos.secundario} disabled={ocupado} onClick={() => alternarEstado(o)}>
