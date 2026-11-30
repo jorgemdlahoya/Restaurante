@@ -571,3 +571,83 @@ sola vez (mismo `DbContext`), así que sus SKU y nombres quedan libres (007/RF-1
 2 decimales). El orden de errores no cambia (400 → 404 categoría → 400 categoría inactiva → 409) y, si todo pasa, el handler agrega
 el platillo y `Variante.Regular(...)` con ese precio mediante `IVarianteRepository.Agregar` y guarda una sola vez (mismo
 `DbContext`). La respuesta (`PlatilloDto`) no cambia.
+
+## Grupo de modificadores
+
+Conjunto reutilizable de opciones con una regla de selección (`Restaurante.Domain.Menu.GrupoModificadores`, 009/RF-02, RF-04):
+`Nombre` (1–24 tras `Trim()`; `NombreNormalizado` con `Trim().ToLowerInvariant()`), `Minimo`, `Maximo` y `Activo` (empieza en
+`true`). Se crea con `DatosGrupoModificadores(Nombre, Minimo, Maximo)` y se edita con `Editar(datos)`, que valida todo antes de
+asignar y lanza `ArgumentException`. `Eliminar` sólo marca `EliminadaEn` (columna `eliminada_en`, como `Platillo`, porque
+`IEliminable` lo exige) y conserva los datos (RF-07).
+
+## Regla de selección (ReglaSeleccion)
+
+Única fuente de la regla del grupo para el dominio y el validador. `ReglaSeleccion.Errores(int? minimo, int? maximo)` devuelve los
+mensajes por campo (`minimo`, `maximo`): `El mínimo es obligatorio`, `El mínimo debe estar entre 0 y 10`, `El máximo es
+obligatorio`, `El máximo debe estar entre 1 y 10`; `El mínimo no puede ser mayor que el máximo` (en `minimo`) sólo si los dos
+están en rango. `Tope` es 10.
+
+## Mínimo y máximo
+
+Cuántas opciones del grupo se eligen: `minimo` entero de 0 a 10 y `maximo` entero de 1 a 10, con `minimo <= maximo`.
+
+## Obligatorio u opcional
+
+`GrupoModificadores.EsObligatorio` es `Minimo > 0`; con `Minimo == 0` el grupo es opcional (009/RF-04).
+
+## Vínculo de grupo (GrupoPlatillo / GrupoVariante)
+
+Unión entre un grupo y todo un platillo (`GrupoPlatillo`) o una variante concreta (`GrupoVariante`), ambas
+`IEntidadDeRestaurante`: `RestauranteId`, `GrupoId`, `PlatilloId` o `VarianteId` y `VinculadoEn`. Se crean con
+`Crear(restauranteId, grupoId, destinoId, vinculadoEn)` (009/RF-10).
+
+## GrupoModificadoresDto / CrearGrupoCommand
+
+`GrupoModificadoresDto(Id, Nombre, Minimo, Maximo, EsObligatorio, Activo, PlatillosQueLoUsan)` (Application; `Desde(GrupoConUso)`).
+`DatosGrupoDto(Nombre?, Minimo?, Maximo?)` son los datos tal como llegan (todo anulable; `ADominio()` produce
+`DatosGrupoModificadores`) y `ValidadorDatosGrupo` valida su formato con claves planas `nombre`, `minimo` y `maximo` (la regla viene de
+`ReglaSeleccion.Errores`; el 400 trae a la vez todos los campos con error). `POST /api/r/{slug}/grupos-modificadores`
+(`CrearGrupoCommand(Datos)`, cuerpo `{ nombre, minimo, maximo }`, sólo `administrador_general`; `minimo` y `maximo` deben ser números
+JSON enteros: `1.5` o `"2"` dan 400 en su campo) responde 201 con `Location: /api/r/{slug}/grupos-modificadores/{id}` y el
+`GrupoModificadoresDto` (nace activo, con `platillosQueLoUsan` 0); primero se valida (400) y después la unicidad del nombre (409
+`nombre: ["Ya existe un grupo con ese nombre"]`). `GET` del mismo recurso (`ListarGruposQuery`) devuelve 200 con el catálogo sin
+paginar (activos e inactivos, no eliminados) ordenado por `nombre` e `id` (009/RF-01, RF-02, RF-03, RF-04, RF-18).
+
+## EditarGrupoCommand / CambiarEstadoGrupoCommand / EliminarGrupoCommand
+
+`PUT /api/r/{slug}/grupos-modificadores/{id}` (`EditarGrupoCommand(Id, Datos)`, mismo cuerpo que el alta) responde 200 con el
+`GrupoModificadoresDto` y su `platillosQueLoUsan`; el orden es validación (400), 404 `Grupo no encontrado` y 409 de nombre
+(`ComprobadorUnicidadGrupo`, compartido con el alta; el propio grupo no cuenta como repetido). `PUT .../{id}/estado`
+(`CambiarEstadoGrupoCommand(Id, Activo?)`, cuerpo `{ activo }`, 400 `El estado es obligatorio` si falta) activa o desactiva sin
+tocar los vínculos. `DELETE .../{id}` (`EliminarGrupoCommand(Id)`) hace borrado lógico (204, libera el nombre); primero el 404 y,
+si `TieneVinculosAsync`, 409 `El grupo está en uso: desvincúlalo primero o desactívalo`. `GrupoDelContexto.ObtenerAsync` resuelve
+el grupo vigente del restaurante o lanza `NoEncontradoException` (009/RF-05, RF-06, RF-07, RF-08, RF-09).
+
+## platillosQueLoUsan
+
+Número de platillos distintos, no eliminados, que usan un grupo, ya sea vinculado al platillo o a una de sus variantes no
+eliminadas. Un platillo vinculado por varias rutas cuenta una sola vez (`GrupoConUso.PlatillosQueLoUsan`, 009/RF-04).
+
+## Vincular y desvincular grupos (VincularGrupoAPlatilloCommand y afines)
+
+`ModificadoresMenuController` (`[Route("api/r/{slug}")]`, sólo `administrador_general`) expone `POST platillos/{platilloId}/grupos-modificadores`
+(`VincularGrupoAPlatilloCommand(PlatilloId, GrupoId?)`) y `POST variantes/{varianteId}/grupos-modificadores`
+(`VincularGrupoAVarianteCommand(VarianteId, GrupoId?)`), con cuerpo `VinculoPeticion { grupoId }`, que responden 201 sin cuerpo, y
+sus `DELETE .../grupos-modificadores/{grupoId}` (`DesvincularGrupoDePlatilloCommand` y `DesvincularGrupoDeVarianteCommand`), que
+responden 204 (009/RF-10 a RF-14). Orden al vincular: 400 `El grupo es obligatorio` (`grupoId` ausente o `Guid.Empty`,
+`VinculoPeticionValidator`), 404 del platillo o de la variante (de un platillo no eliminado), 404 `Grupo no encontrado` (un grupo
+inactivo es válido), 409 `El grupo ya está vinculado`, y sólo en variante 409 `El grupo ya aplica a todo el platillo`. Al vincular
+a un platillo se quitan los `GrupoVariante` del mismo grupo en sus variantes no eliminadas, en un solo guardado. Al desvincular:
+404 del destino y después 404 `Vínculo no encontrado`.
+
+## Grupos efectivos de un platillo y de una variante (GruposDePlatilloDto)
+
+`GET api/r/{slug}/platillos/{platilloId}/grupos-modificadores` (`ObtenerGruposDePlatilloQuery`) responde 200 con
+`GruposDePlatilloDto { platillo: GrupoModificadoresDto[], variantes: [{ varianteId, nombre, grupos }] }`: los grupos de todo el
+platillo y los de cada variante no eliminada, en el orden de 007/RF-05; una variante sin grupos trae `grupos: []`
+(009/RF-16). `GET api/r/{slug}/variantes/{varianteId}/grupos-modificadores` (`ObtenerGruposDeVarianteQuery`) responde 200 con la
+lista de grupos efectivos de la variante: primero los de su platillo y después los propios, por fecha de vínculo y grupo; el
+grupo de otra variante no aparece (009/RF-17). 404 `Platillo no encontrado` o `Variante no encontrada` (también de otro
+restaurante). Cada consulta usa un número fijo de lecturas, nunca una por grupo (RNF-02). Al eliminar un platillo, sus vínculos
+y los de sus variantes se quitan en el mismo guardado; al eliminar una variante, los suyos (después de la comprobación de la
+única variante) (009/RF-15).

@@ -14,15 +14,17 @@ public class EliminarVarianteTests
     private readonly ContextoRestauranteFalso _contexto = new(RestauranteId);
     private readonly PlatilloRepositoryEnMemoria _platillos;
     private readonly VarianteRepositoryEnMemoria _variantes;
+    private readonly GrupoModificadoresRepositoryEnMemoria _grupos;
     private readonly RelojFijo _reloj = new();
 
     public EliminarVarianteTests()
     {
         _platillos = new(_contexto);
         _variantes = new(_contexto);
+        _grupos = new(_contexto, _platillos, _variantes);
     }
 
-    private EliminarVarianteHandler Handler() => new(_platillos, _variantes, _reloj);
+    private EliminarVarianteHandler Handler() => new(_platillos, _variantes, _grupos, _reloj);
 
     private Platillo SembrarPlatillo(Guid? restauranteId = null)
     {
@@ -53,6 +55,40 @@ public class EliminarVarianteTests
 
         Assert.Equal(hora, variante.EliminadaEn);
         Assert.Equal(1, _variantes.GuardadosLlamados);
+    }
+
+    [Fact(DisplayName = "009/RF-15: eliminar una variante quita sus vínculos")]
+    public async Task EliminarQuitaSusVinculos()
+    {
+        var platillo = SembrarPlatillo();
+        var variante = SembrarVariante(platillo.Id, "Regular");
+        var otra = SembrarVariante(platillo.Id, "Grande");
+        var grupo = GrupoModificadores.Crear(RestauranteId, new DatosGrupoModificadores("Salsas", 0, 2), _reloj.Ahora);
+        _grupos.Agregar(grupo);
+        _grupos.AgregarVinculo(GrupoVariante.Crear(RestauranteId, grupo.Id, variante.Id, _reloj.Ahora));
+        _grupos.AgregarVinculo(GrupoVariante.Crear(RestauranteId, grupo.Id, otra.Id, _reloj.Ahora));
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, grupo.Id, platillo.Id, _reloj.Ahora));
+
+        await Handler().Handle(new EliminarVarianteCommand(variante.Id), CancellationToken.None);
+
+        Assert.Equal(otra.Id, Assert.Single(_grupos.VinculosVariante).VarianteId);
+        Assert.Single(_grupos.VinculosPlatillo);
+    }
+
+    [Fact(DisplayName = "009/RF-15: la única variante mantiene el conflicto y sus vínculos no cambian")]
+    public async Task UnicaVarianteMantieneSusVinculos()
+    {
+        var platillo = SembrarPlatillo();
+        var variante = SembrarVariante(platillo.Id, "Regular");
+        var grupo = GrupoModificadores.Crear(RestauranteId, new DatosGrupoModificadores("Salsas", 0, 2), _reloj.Ahora);
+        _grupos.Agregar(grupo);
+        _grupos.AgregarVinculo(GrupoVariante.Crear(RestauranteId, grupo.Id, variante.Id, _reloj.Ahora));
+
+        await Assert.ThrowsAsync<UnicaVarianteException>(() =>
+            Handler().Handle(new EliminarVarianteCommand(variante.Id), CancellationToken.None));
+
+        Assert.Single(_grupos.VinculosVariante);
+        Assert.Equal(0, _variantes.GuardadosLlamados);
     }
 
     [Fact(DisplayName = "007/RF-10: la única variante lanza conflicto y no se elimina")]
@@ -114,7 +150,7 @@ public class EliminarVarianteTests
         var hora = new DateTimeOffset(2031, 5, 6, 7, 8, 9, TimeSpan.Zero);
         _reloj.Ahora = hora;
 
-        await new EliminarPlatilloHandler(_platillos, _variantes, _reloj)
+        await new EliminarPlatilloHandler(_platillos, _variantes, _grupos, _reloj)
             .Handle(new EliminarPlatilloCommand(platillo.Id), CancellationToken.None);
 
         Assert.Equal(hora, platillo.EliminadaEn);

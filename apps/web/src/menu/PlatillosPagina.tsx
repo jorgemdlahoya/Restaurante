@@ -200,6 +200,12 @@ function ListaPlatillos({ slugRestaurante, categoriaId }: { slugRestaurante: str
                       >
                         Variantes
                       </Link>
+                      <Link
+                        className={estilos.secundario}
+                        to={`/r/${slugRestaurante}/menu/platillos/${encodeURIComponent(p.id)}/modificadores`}
+                      >
+                        Modificadores
+                      </Link>
                       <button type="button" className={estilos.secundario} onClick={() => setEdicion({ modo: 'editar', platillo: p })}>
                         Editar
                       </button>

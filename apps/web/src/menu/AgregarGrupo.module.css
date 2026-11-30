@@ -1,0 +1,46 @@
+.formulario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--color-oscuro) 15%, transparent);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 700;
+  color: var(--color-oscuro);
+  min-width: 12rem;
+  flex: 1 1 12rem;
+}
+
+.campo select {
+  font: inherit;
+  font-weight: 400;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--color-oscuro) 30%, transparent);
+  background: var(--color-fondo);
+  color: var(--color-texto);
+}
+
+.principal {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.5rem;
+  border: none;
+  background: var(--color-principal);
+  color: var(--color-fondo);
+  cursor: pointer;
+}
+
+.principal:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

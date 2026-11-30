@@ -279,9 +279,38 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   `PUT variantes/{id}`, `PUT variantes/{id}/estado`, `DELETE variantes/{id}`). `EliminarVariante` (borrado lógico)
   lanza `UnicaVarianteException` si es la única variante del platillo, que `FiltroExcepciones` traduce a 409.
 - Cambios de la feature 006: `CrearPlatillo` agrega la variante `Regular` en el mismo guardado que el platillo, y
-  `EliminarPlatillo` elimina sus variantes en cascada (borrado lógico, vía `ListarParaModificarAsync`).
+  `EliminarPlatillo` elimina sus variantes en cascada (borrado lógico, vía `ListarParaModificarAsync`). Desde 009 también quita
+  los vínculos de grupos de modificadores del platillo y de sus variantes (y `EliminarVariante` los de la variante) en el mismo
+  guardado, con `IGrupoModificadoresRepository.…ParaModificarAsync` (con seguimiento).
 - Editar y cambiar estado cargan la variante y comprueban que su platillo siga disponible (si no, 404 `Variante no
   encontrada`); la edición comprueba unicidad excluyendo la propia variante.
+
+### Grupos de modificadores: persistencia (009, migración `GruposModificadores`)
+
+- `grupos_modificadores`: `id`, `restaurante_id` (FK `Restrict`), `nombre` varchar(24), `nombre_normalizado`, `minimo`,
+  `maximo`, `activo`, `creado_en`, `eliminada_en` nulo (borrado lógico). Check `ck_grupos_modificadores_regla`
+  (`minimo >= 0 and maximo between 1 and 10 and minimo <= maximo`) e índice único parcial
+  `ix_grupos_modificadores_restaurante_nombre` (`restaurante_id`, `nombre_normalizado`, `eliminada_en IS NULL`).
+- `grupos_platillo` (PK compuesta `pk_grupos_platillo` = `grupo_id`, `platillo_id`; `restaurante_id`, `vinculado_en`;
+  índice `ix_grupos_platillo_platillo` por `platillo_id`, `vinculado_en`) y `grupos_variante` (PK
+  `pk_grupos_variante` = `grupo_id`, `variante_id`; índice `ix_grupos_variante_variante`). Todas las FK son `Restrict`.
+- Las tres tablas quedan bajo el filtro global de restaurante (`IEntidadDeRestaurante`); `grupos_modificadores`
+  además bajo el de eliminados (`IEliminable`).
+- `GrupoModificadoresRepository` (puerto `IGrupoModificadoresRepository`): `platillosQueLoUsan` se calcula en SQL en
+  una sola consulta (unión de `grupos_platillo` y `grupos_variante` → `variantes`, platillos no eliminados, sin
+  duplicar un platillo vinculado por varias rutas). Obtener, `…ParaModificar` y `ObtenerVinculo…` usan seguimiento
+  (necesario para quitar vínculos en cascada); los `Listar…` usan `AsNoTracking`. `UniqueViolation` del nombre →
+  `ConflictoCamposException` (`nombre`); de una PK de vínculo → `ConflictoException` (`MensajesGrupo.YaVinculado`).
+
+### Grupos de modificadores: alta y catálogo (009, T-03)
+
+- Casos de uso en `Application/Features/GruposModificadores/` (`CrearGrupo`, `ListarGrupos`) con `DatosGrupoDto`,
+  `ValidadorDatosGrupo` (la regla sale de `ReglaSeleccion.Errores`) y `GrupoModificadoresDto`. `CrearGrupoHandler` comprueba
+  la unicidad del nombre normalizado después de la validación (400 antes que 409).
+- Rutas en `GruposModificadoresController` (`[RequiereRol(AdministradorGeneral)]`): `GET` y `POST
+  /api/r/{slug}/grupos-modificadores`; el cuerpo `GrupoPeticion` usa `[JsonNumberHandling(Strict)]` en `minimo` y `maximo`.
+- Dobles de prueba `GrupoModificadoresRepositoryEnMemoria` (Application.Tests y WebApi.Tests, expuesto como `FabricaApi.Grupos`)
+  calculan el uso como la base, con los dobles de platillos y variantes.
 
 ## Directorio público de sucursales (feature 008)
 
@@ -313,7 +342,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `src/App.tsx`: enrutador (`react-router`; exporta `rutas`). Rutas: `/` (redirige a `/plataforma/login`),
   `/plataforma/login`, `/plataforma/restaurantes` (`RutaProtegida`, rol `administrador_plataforma`),
   `/r/:slug` con índice `DirectorioPagina` (portada pública, sin `RutaProtegida`), `s/:sucursal` (`SucursalPublicaPagina`, pública) e hijas `login`, `inicio`, `elegir-sucursal`, `sucursales`, `sucursales/:sucursal`, `usuarios`, `menu/categorias` y
-  `menu/categorias/:categoriaId/platillos` y `menu/platillos/:platilloId/variantes` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
+  `menu/categorias/:categoriaId/platillos`, `menu/platillos/:platilloId/variantes`, `menu/platillos/:platilloId/modificadores` y `menu/modificadores` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
 - `src/api/`: `cliente.ts` (`pedirApi`, `ErrorApi`, `urlApi`; el token se pasa en cada llamada, nunca
   implícito; `TITULO_SESION_INVALIDA` y `alSesionInvalida`, que avisa a los suscritos cuando una petición con
   token recibe 401 "Sesión no válida") y `auth.ts` (login de plataforma y de restaurante).
@@ -347,6 +376,19 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   (`$1,234.50`), aviso si no hay variantes activas, "Platillo no encontrado" ante 404), `FormularioVariante`
   (contador N/24, precio validado con `leerPrecio`), `apiVariantes.ts` (`claveVariantes`) y `precio.ts`. El alta de
   platillo pide "Precio" para la variante "Regular".
+  Modificadores (feature 009): `InicioRestaurante` enlaza con "Modificadores" (sólo `administrador_general`) a
+  `GruposModificadoresPagina` (`/r/{slug}/menu/modificadores`; título "Grupos de modificadores", tabla con Nombre,
+  Regla, Tipo, Platillos y Estado, aviso sin grupos, activar/desactivar y eliminar con confirmación; el 409 de un
+  grupo en uso se muestra como aviso general), `FormularioGrupo` (contador N/24, mínimo y máximo validados en el
+  cliente, aviso "Este grupo lo usa(n) N platillo(s)…" al editar uno en uso), `apiModificadores.ts` (`claveGrupos`)
+  y `reglaSeleccion.ts` (`textoRegla`: "Elige N", "Hasta N", "Elige N a M"; `tipoGrupo`; `erroresRegla`, espejo de
+  `Domain.Menu.ReglaSeleccion`; `avisoUso`). Cada fila de platillos tiene además la acción "Modificadores", que
+  abre `ModificadoresPlatilloPagina` (`/r/{slug}/menu/platillos/{platilloId}/modificadores`; título "Modificadores de
+  {platillo}", enlace "Platillos de {categoría}", sección "Todo el platillo" y una por variante con sus grupos y
+  "Desvincular" sin confirmación, "Platillo no encontrado" ante 404) con `AgregarGrupo` (selectores "Aplicar a" y
+  "Grupo"; `gruposDisponibles` no ofrece los ya vinculados al destino ni, en una variante, los del platillo; los 409
+  se muestran como aviso general). Tras vincular o desvincular se invalidan `claveGruposDePlatillo` y
+  `claveGrupos`. `pedirApi` devuelve `undefined` ante un cuerpo vacío (el 201 de los vínculos).
 - `src/publico/` (feature 008, sin sesión): `api.ts` (`obtenerDirectorio` sin token, `claveDirectorio`), `whatsApp.ts`
   (`formatearWhatsApp`, `enlaceWhatsApp`), `TarjetaSucursal` (nombre, dirección, estado, WhatsApp en pestaña nueva y
   "Pedir en línea": enlace a `/r/{slug}/s/{sucursal}` si está abierta, botón deshabilitado si no) y `DirectorioPagina`

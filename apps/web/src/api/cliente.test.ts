@@ -38,6 +38,18 @@ describe('pedirApi', () => {
     expect(sin.get('Authorization')).toBeNull();
   });
 
+  it('009/RF-10: un 201 sin cuerpo devuelve undefined y uno con cuerpo, el JSON', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response(null, { status: 201 }))
+        .mockResolvedValueOnce(new Response('{"id":"g1"}', { status: 201 })),
+    );
+    expect(await pedirApi('/api/vincular', { method: 'POST' })).toBeUndefined();
+    expect(await pedirApi('/api/crear', { method: 'POST' })).toEqual({ id: 'g1' });
+  });
+
   it('002/RF-21: el login no envía token y devuelve la respuesta', async () => {
     const respuesta = { token: 'j', expiraEn: '2030-01-01T00:00:00Z', nombreUsuario: 'ana', rol: 'cajero' };
     const fetchSimulado = vi.fn().mockResolvedValue(

@@ -247,7 +247,9 @@ public sealed class VariantesIntegracionTests(PostgresFixture postgres)
     private static async Task EliminarPlatilloRealAsync(string cadena, Guid restauranteId, Guid platilloId, DateTimeOffset hora)
     {
         await using var ctx = PostgresFixture.CrearContexto(cadena, restauranteId);
-        var handler = new EliminarPlatilloHandler(new PlatilloRepository(ctx), new VarianteRepository(ctx), new RelojDePrueba(hora));
+        var handler = new EliminarPlatilloHandler(
+            new PlatilloRepository(ctx), new VarianteRepository(ctx), new GrupoModificadoresRepository(ctx),
+            new RelojDePrueba(hora));
         await handler.Handle(new EliminarPlatilloCommand(platilloId), CancellationToken.None);
     }
 
@@ -317,7 +319,8 @@ public sealed class VariantesIntegracionTests(PostgresFixture postgres)
             Assert.Equal("Gigante", recargada!.Nombre);
             Assert.Equal(12.5m, recargada.Precio);
             var eliminar = new EliminarVarianteHandler(
-                new PlatilloRepository(ctx), new VarianteRepository(ctx), new RelojDePrueba(Ahora.AddDays(1)));
+                new PlatilloRepository(ctx), new VarianteRepository(ctx), new GrupoModificadoresRepository(ctx),
+                new RelojDePrueba(Ahora.AddDays(1)));
             await eliminar.Handle(new EliminarVarianteCommand(grande.Id), CancellationToken.None);
         }
 
