@@ -651,3 +651,12 @@ grupo de otra variante no aparece (009/RF-17). 404 `Platillo no encontrado` o `V
 restaurante). Cada consulta usa un número fijo de lecturas, nunca una por grupo (RNF-02). Al eliminar un platillo, sus vínculos
 y los de sus variantes se quitan en el mismo guardado; al eliminar una variante, los suyos (después de la comprobación de la
 única variante) (009/RF-15).
+
+## Agotado, marca de agotado y variantes ofrecidas (PlatilloAgotado, VarianteAgotada, VariantesOfrecidas)
+
+**Agotado**: un platillo o una variante que no se puede vender hoy en una sucursal concreta; en otra sucursal sigue disponible
+(010). **Marca de agotado**: `PlatilloAgotado(RestauranteId, SucursalId, PlatilloId, MarcadoEn, MarcadoPor)` (010/RF-02) y
+`VarianteAgotada(RestauranteId, SucursalId, VarianteId, MarcadoEn, MarcadoPor)` (010/RF-03), ambas `IEntidadDeSucursal` con
+`Crear(restauranteId, sucursalId, destinoId, marcadoPor, marcadoEn)`; la ausencia de la marca significa disponible.
+**Variantes ofrecidas**: `VariantesOfrecidas.De(categoria, platillo, variantes, platilloAgotado, variantesAgotadas)` (010/RF-06):
+las de `VariantesALaVenta.De` sin las agotadas, y ninguna si el platillo está agotado; conserva el orden por precio.

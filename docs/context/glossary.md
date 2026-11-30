@@ -232,3 +232,8 @@
   efectivos (primero los del platillo, después los propios). 404 `Platillo no encontrado` / `Variante no encontrada`. Sin N+1:
   `ListarDePlatilloAsync` + `ListarDeVariantesAsync(ids)`. `EliminarPlatilloHandler` y `EliminarVarianteHandler` quitan los vínculos
   (lecturas `…ParaModificarAsync` con seguimiento) en el mismo guardado que la eliminación.
+- **Agotado / marca de agotado / variantes ofrecidas** (010/RF-02, RF-03, RF-06): `PlatilloAgotado` y `VarianteAgotada`
+  (`IEntidadDeSucursal`: restaurante, sucursal, platillo o variante, `MarcadoEn`, `MarcadoPor`; `Crear(restauranteId, sucursalId,
+  destinoId, marcadoPor, marcadoEn)`); sin marca = disponible, y el agotado es por sucursal. `VariantesOfrecidas.De(categoria,
+  platillo, variantes, platilloAgotado, variantesAgotadas)`: las de `VariantesALaVenta.De` sin las agotadas; ninguna si el
+  platillo está agotado.
