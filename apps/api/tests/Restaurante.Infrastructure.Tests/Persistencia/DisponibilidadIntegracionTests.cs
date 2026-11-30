@@ -259,6 +259,86 @@ public sealed class DisponibilidadIntegracionTests(PostgresFixture postgres)
         Assert.Equal([varianteB.Id], variantesRestantes);
     }
 
+    private sealed class RelojDePrueba(DateTimeOffset ahora) : Restaurante.Application.Abstracciones.IReloj
+    {
+        public DateTimeOffset Ahora { get; } = ahora;
+    }
+
+    [Fact(DisplayName = "010/RF-07: eliminar un platillo agotado en dos sucursales borra las marcas en la base")]
+    public async Task Eliminar_platillo_agotado_en_dos_sucursales_borra_las_marcas_en_la_base()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var centro = await SembrarSucursalAsync(cadena, r, "centro", "+525500000001");
+        var norte = await SembrarSucursalAsync(cadena, r, "norte", "+525500000002");
+        var usuario = await SembrarUsuarioAsync(cadena, r, centro, "ana");
+        var categoria = await SembrarCategoriaAsync(cadena, r, "Sopas");
+        var platillo = await SembrarPlatilloAsync(cadena, r, categoria.Id, "Pozole");
+        var otro = await SembrarPlatilloAsync(cadena, r, categoria.Id, "Menudo");
+        var grande = await SembrarVarianteAsync(cadena, r, platillo.Id, "Grande");
+        var chica = await SembrarVarianteAsync(cadena, r, platillo.Id, "Chica");
+        var deOtro = await SembrarVarianteAsync(cadena, r, otro.Id, "Regular");
+        await MarcarPlatilloAsync(cadena, r, centro, platillo.Id, usuario);
+        await MarcarPlatilloAsync(cadena, r, norte, platillo.Id, usuario);
+        await MarcarPlatilloAsync(cadena, r, norte, otro.Id, usuario);
+        await MarcarVarianteAsync(cadena, r, centro, grande.Id, usuario);
+        await MarcarVarianteAsync(cadena, r, norte, grande.Id, usuario);
+        await MarcarVarianteAsync(cadena, r, norte, chica.Id, usuario);
+        await MarcarVarianteAsync(cadena, r, centro, deOtro.Id, usuario);
+
+        // Handler real con repositorios reales sobre un contexto de la sucursal Centro: las de Norte también se borran.
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r, centro))
+        {
+            var handler = new Restaurante.Application.Features.Platillos.EliminarPlatillo.EliminarPlatilloHandler(
+                new PlatilloRepository(ctx), new VarianteRepository(ctx), new GrupoModificadoresRepository(ctx),
+                Repo(ctx, r), new RelojDePrueba(Ahora.AddDays(1)));
+            await handler.Handle(
+                new Restaurante.Application.Features.Platillos.EliminarPlatillo.EliminarPlatilloCommand(platillo.Id),
+                CancellationToken.None);
+        }
+
+        await using var nuevo = PostgresFixture.CrearContexto(cadena, r, centro);
+        var platillos = await nuevo.Set<PlatilloAgotado>().IgnoreQueryFilters().AsNoTracking().ToListAsync();
+        var marcaRestante = Assert.Single(platillos);
+        Assert.Equal(otro.Id, marcaRestante.PlatilloId);
+        Assert.Equal(norte, marcaRestante.SucursalId);
+        var variantes = await nuevo.Set<VarianteAgotada>().IgnoreQueryFilters().AsNoTracking().ToListAsync();
+        var varianteRestante = Assert.Single(variantes);
+        Assert.Equal(deOtro.Id, varianteRestante.VarianteId);
+        Assert.Equal(centro, varianteRestante.SucursalId);
+    }
+
+    [Fact(DisplayName = "010/RF-07: eliminar una variante borra sus marcas en la base")]
+    public async Task Eliminar_variante_borra_sus_marcas_en_la_base()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var centro = await SembrarSucursalAsync(cadena, r, "centro", "+525500000001");
+        var norte = await SembrarSucursalAsync(cadena, r, "norte", "+525500000002");
+        var usuario = await SembrarUsuarioAsync(cadena, r, centro, "ana");
+        var categoria = await SembrarCategoriaAsync(cadena, r, "Sopas");
+        var platillo = await SembrarPlatilloAsync(cadena, r, categoria.Id, "Pozole");
+        var grande = await SembrarVarianteAsync(cadena, r, platillo.Id, "Grande");
+        var chica = await SembrarVarianteAsync(cadena, r, platillo.Id, "Chica");
+        await MarcarVarianteAsync(cadena, r, centro, grande.Id, usuario);
+        await MarcarVarianteAsync(cadena, r, norte, grande.Id, usuario);
+        await MarcarVarianteAsync(cadena, r, norte, chica.Id, usuario);
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r, centro))
+        {
+            var handler = new Restaurante.Application.Features.Variantes.EliminarVariante.EliminarVarianteHandler(
+                new PlatilloRepository(ctx), new VarianteRepository(ctx), new GrupoModificadoresRepository(ctx),
+                Repo(ctx, r), new RelojDePrueba(Ahora.AddDays(1)));
+            await handler.Handle(
+                new Restaurante.Application.Features.Variantes.EliminarVariante.EliminarVarianteCommand(grande.Id),
+                CancellationToken.None);
+        }
+
+        await using var nuevo = PostgresFixture.CrearContexto(cadena, r, centro);
+        var restante = Assert.Single(await nuevo.Set<VarianteAgotada>().IgnoreQueryFilters().AsNoTracking().ToListAsync());
+        Assert.Equal(chica.Id, restante.VarianteId);
+    }
+
     [Fact(DisplayName = "010/RF-02: una marca repetida viola la clave primaria y el usuario se exige")]
     public async Task Marca_repetida_viola_la_clave_primaria_y_el_usuario_se_exige()
     {

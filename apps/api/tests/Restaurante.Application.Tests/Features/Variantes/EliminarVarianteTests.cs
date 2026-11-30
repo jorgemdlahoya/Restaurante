@@ -15,6 +15,7 @@ public class EliminarVarianteTests
     private readonly PlatilloRepositoryEnMemoria _platillos;
     private readonly VarianteRepositoryEnMemoria _variantes;
     private readonly GrupoModificadoresRepositoryEnMemoria _grupos;
+    private readonly DisponibilidadRepositoryEnMemoria _disponibilidad;
     private readonly RelojFijo _reloj = new();
 
     public EliminarVarianteTests()
@@ -22,9 +23,11 @@ public class EliminarVarianteTests
         _platillos = new(_contexto);
         _variantes = new(_contexto);
         _grupos = new(_contexto, _platillos, _variantes);
+        // La sucursal del contexto es otra: las marcas de todas las sucursales deben borrarse igual.
+        _disponibilidad = new(new(_contexto), _platillos, _variantes, _contexto, new ContextoSucursalFalso(Guid.NewGuid()));
     }
 
-    private EliminarVarianteHandler Handler() => new(_platillos, _variantes, _grupos, _reloj);
+    private EliminarVarianteHandler Handler() => new(_platillos, _variantes, _grupos, _disponibilidad, _reloj);
 
     private Platillo SembrarPlatillo(Guid? restauranteId = null)
     {
@@ -91,6 +94,41 @@ public class EliminarVarianteTests
         Assert.Equal(0, _variantes.GuardadosLlamados);
     }
 
+    [Fact(DisplayName = "010/RF-07: eliminar una variante borra sus marcas")]
+    public async Task EliminarBorraSusMarcas()
+    {
+        var platillo = SembrarPlatillo();
+        var variante = SembrarVariante(platillo.Id, "Regular");
+        var otra = SembrarVariante(platillo.Id, "Grande");
+        var centro = Guid.NewGuid();
+        var norte = Guid.NewGuid();
+        var usuario = Guid.NewGuid();
+        _disponibilidad.Agregar(VarianteAgotada.Crear(RestauranteId, centro, variante.Id, usuario, _reloj.Ahora));
+        _disponibilidad.Agregar(VarianteAgotada.Crear(RestauranteId, norte, variante.Id, usuario, _reloj.Ahora));
+        _disponibilidad.Agregar(VarianteAgotada.Crear(RestauranteId, centro, otra.Id, usuario, _reloj.Ahora));
+        _disponibilidad.Agregar(PlatilloAgotado.Crear(RestauranteId, centro, platillo.Id, usuario, _reloj.Ahora));
+
+        await Handler().Handle(new EliminarVarianteCommand(variante.Id), CancellationToken.None);
+
+        Assert.Equal(otra.Id, Assert.Single(_disponibilidad.VariantesAgotadas).VarianteId);
+        Assert.Single(_disponibilidad.PlatillosAgotados);
+    }
+
+    [Fact(DisplayName = "010/RF-07: la única variante mantiene el conflicto y sus marcas siguen")]
+    public async Task UnicaVarianteMantieneSusMarcas()
+    {
+        var platillo = SembrarPlatillo();
+        var variante = SembrarVariante(platillo.Id, "Regular");
+        _disponibilidad.Agregar(
+            VarianteAgotada.Crear(RestauranteId, Guid.NewGuid(), variante.Id, Guid.NewGuid(), _reloj.Ahora));
+
+        await Assert.ThrowsAsync<UnicaVarianteException>(() =>
+            Handler().Handle(new EliminarVarianteCommand(variante.Id), CancellationToken.None));
+
+        Assert.Single(_disponibilidad.VariantesAgotadas);
+        Assert.Equal(0, _variantes.GuardadosLlamados);
+    }
+
     [Fact(DisplayName = "007/RF-10: la única variante lanza conflicto y no se elimina")]
     public async Task UnicaVarianteLanzaConflicto()
     {
@@ -150,7 +188,7 @@ public class EliminarVarianteTests
         var hora = new DateTimeOffset(2031, 5, 6, 7, 8, 9, TimeSpan.Zero);
         _reloj.Ahora = hora;
 
-        await new EliminarPlatilloHandler(_platillos, _variantes, _grupos, _reloj)
+        await new EliminarPlatilloHandler(_platillos, _variantes, _grupos, _disponibilidad, _reloj)
             .Handle(new EliminarPlatilloCommand(platillo.Id), CancellationToken.None);
 
         Assert.Equal(hora, platillo.EliminadaEn);

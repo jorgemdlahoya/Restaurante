@@ -349,6 +349,40 @@ public sealed class DisponibilidadEndpointsTests : IDisposable
         Assert.False(varianteNorte.GetProperty("agotada").GetBoolean());
     }
 
+    [Fact(DisplayName = "010/RF-07: eliminar un platillo borra sus marcas y las de sus variantes en todas las sucursales")]
+    public async Task Eliminar_platillo_borra_sus_marcas_en_todas_las_sucursales()
+    {
+        var cliente = ClienteDe(Rol.AdministradorGeneral);
+        await PutJsonAsync(cliente, RutaPlatillo("centro", _tacos.Id), """{"agotado":true}""");
+        await PutJsonAsync(cliente, RutaPlatillo("norte", _tacos.Id), """{"agotado":true}""");
+        await PutJsonAsync(cliente, RutaVariante("centro", _chica.Id), """{"agotada":true}""");
+        await PutJsonAsync(cliente, RutaVariante("norte", _chica.Id), """{"agotada":true}""");
+        Assert.Equal(2, _fabrica.Disponibilidad.Platillos.Count);
+        Assert.Equal(2, _fabrica.Disponibilidad.Variantes.Count);
+
+        var respuesta = await cliente.DeleteAsync($"/api/r/la-esquina/platillos/{_tacos.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+        Assert.Empty(_fabrica.Disponibilidad.Platillos);
+        Assert.Empty(_fabrica.Disponibilidad.Variantes);
+    }
+
+    [Fact(DisplayName = "010/RF-07: eliminar una variante borra sus marcas")]
+    public async Task Eliminar_variante_borra_sus_marcas()
+    {
+        var grande = Variante.Crear(_restaurante.Id, _tacos.Id, new DatosVariante("Grande", 80m, null), DateTimeOffset.UtcNow);
+        _fabrica.Variantes.Variantes.Add(grande);
+        var cliente = ClienteDe(Rol.AdministradorGeneral);
+        await PutJsonAsync(cliente, RutaVariante("centro", _chica.Id), """{"agotada":true}""");
+        await PutJsonAsync(cliente, RutaVariante("norte", _chica.Id), """{"agotada":true}""");
+        await PutJsonAsync(cliente, RutaVariante("centro", grande.Id), """{"agotada":true}""");
+
+        var respuesta = await cliente.DeleteAsync($"/api/r/la-esquina/variantes/{_chica.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+        Assert.Equal(grande.Id, Assert.Single(_fabrica.Disponibilidad.Variantes).VarianteId);
+    }
+
     [Fact(DisplayName = "010/RF-08: lo agotado sigue agotado al día siguiente")]
     public async Task Lo_agotado_sigue_agotado_al_dia_siguiente()
     {

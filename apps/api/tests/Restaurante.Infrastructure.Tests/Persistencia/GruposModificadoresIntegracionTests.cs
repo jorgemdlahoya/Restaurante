@@ -389,7 +389,7 @@ public sealed class GruposModificadoresIntegracionTests(PostgresFixture postgres
         {
             var handler = new Restaurante.Application.Features.Platillos.EliminarPlatillo.EliminarPlatilloHandler(
                 new PlatilloRepository(ctx), new VarianteRepository(ctx), new GrupoModificadoresRepository(ctx),
-                new RelojDePrueba(Ahora.AddDays(1)));
+                new DisponibilidadRepository(ctx, new ContextoRestauranteFijo(r)), new RelojDePrueba(Ahora.AddDays(1)));
             await handler.Handle(
                 new Restaurante.Application.Features.Platillos.EliminarPlatillo.EliminarPlatilloCommand(p),
                 CancellationToken.None);
@@ -423,7 +423,7 @@ public sealed class GruposModificadoresIntegracionTests(PostgresFixture postgres
         {
             var handler = new Restaurante.Application.Features.Variantes.EliminarVariante.EliminarVarianteHandler(
                 new PlatilloRepository(ctx), new VarianteRepository(ctx), new GrupoModificadoresRepository(ctx),
-                new RelojDePrueba(Ahora.AddDays(1)));
+                new DisponibilidadRepository(ctx, new ContextoRestauranteFijo(r)), new RelojDePrueba(Ahora.AddDays(1)));
             await handler.Handle(
                 new Restaurante.Application.Features.Variantes.EliminarVariante.EliminarVarianteCommand(v1),
                 CancellationToken.None);
