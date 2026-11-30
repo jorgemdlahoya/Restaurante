@@ -312,6 +312,21 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 - Dobles de prueba `GrupoModificadoresRepositoryEnMemoria` (Application.Tests y WebApi.Tests, expuesto como `FabricaApi.Grupos`)
   calculan el uso como la base, con los dobles de platillos y variantes.
 
+## Disponibilidad por sucursal (feature 010)
+
+- `platillos_agotados` (PK compuesta `pk_platillos_agotados` = `sucursal_id`, `platillo_id`; `restaurante_id`,
+  `marcado_en`, `marcado_por`; índice `ix_platillos_agotados_platillo`) y `variantes_agotadas` (PK
+  `pk_variantes_agotadas` = `sucursal_id`, `variante_id`; índice `ix_variantes_agotadas_variante`). Migración
+  `Disponibilidad`. FK `Restrict` a `restaurantes`, `sucursales`, `platillos`/`variantes` y `usuarios`
+  (`marcado_por`). La ausencia de fila significa disponible. Son `IEntidadDeSucursal`: el filtro global las acota
+  al restaurante y la sucursal del contexto.
+- `DisponibilidadRepository` (puerto `IDisponibilidadRepository`): `CargarMenuALaVentaAsync` hace tres consultas
+  `AsNoTracking` (categorías activas, sus platillos activos y sus variantes activas, sin eliminados por el filtro) y
+  no ordena. Los `…ParaModificarAsync` usan `IgnoreQueryFilters()` y acotan a mano con
+  `RestauranteId == IContextoRestaurante.RestauranteId`, para ver las marcas de todas las sucursales del
+  restaurante (borrar un platillo limpia todas) sin tocar otro restaurante. `GuardarCambiosAsync` no traduce
+  errores: la idempotencia se comprueba antes de agregar.
+
 ## Directorio público de sucursales (feature 008)
 
 - `GET /api/r/{slug}/directorio` (`DirectorioController`, `[EndpointAnonimo]`, sin token): lista las sucursales

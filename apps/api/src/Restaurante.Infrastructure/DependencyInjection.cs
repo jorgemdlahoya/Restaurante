@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IPlatilloRepository, PlatilloRepository>();
         services.AddScoped<IVarianteRepository, VarianteRepository>();
         services.AddScoped<IGrupoModificadoresRepository, GrupoModificadoresRepository>();
+        services.AddScoped<IDisponibilidadRepository, DisponibilidadRepository>();
         services.AddScoped<AplicadorMigraciones>();
         services.AddScoped<InicializadorAdministrador>();
         services.AddSingleton<IReloj, Reloj>();

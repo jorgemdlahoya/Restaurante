@@ -290,6 +290,41 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("Restaurante.Domain.Menu.PlatilloAgotado", b =>
+                {
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<Guid>("PlatilloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("platillo_id");
+
+                    b.Property<DateTimeOffset>("MarcadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("marcado_en");
+
+                    b.Property<Guid>("MarcadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("marcado_por");
+
+                    b.Property<Guid>("RestauranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("restaurante_id");
+
+                    b.HasKey("SucursalId", "PlatilloId")
+                        .HasName("pk_platillos_agotados");
+
+                    b.HasIndex("MarcadoPor");
+
+                    b.HasIndex("PlatilloId")
+                        .HasDatabaseName("ix_platillos_agotados_platillo");
+
+                    b.HasIndex("RestauranteId");
+
+                    b.ToTable("platillos_agotados", (string)null);
+                });
+
             modelBuilder.Entity("Restaurante.Domain.Menu.Variante", b =>
                 {
                     b.Property<Guid>("Id")
@@ -361,6 +396,41 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         {
                             t.HasCheckConstraint("ck_variantes_precio", "precio >= 0 and precio <= 99999.99");
                         });
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.Menu.VarianteAgotada", b =>
+                {
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<Guid>("VarianteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variante_id");
+
+                    b.Property<DateTimeOffset>("MarcadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("marcado_en");
+
+                    b.Property<Guid>("MarcadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("marcado_por");
+
+                    b.Property<Guid>("RestauranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("restaurante_id");
+
+                    b.HasKey("SucursalId", "VarianteId")
+                        .HasName("pk_variantes_agotadas");
+
+                    b.HasIndex("MarcadoPor");
+
+                    b.HasIndex("RestauranteId");
+
+                    b.HasIndex("VarianteId")
+                        .HasDatabaseName("ix_variantes_agotadas_variante");
+
+                    b.ToTable("variantes_agotadas", (string)null);
                 });
 
             modelBuilder.Entity("Restaurante.Domain.Restaurantes.LogoRestaurante", b =>
@@ -784,6 +854,33 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Restaurante.Domain.Menu.PlatilloAgotado", b =>
+                {
+                    b.HasOne("Restaurante.Domain.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("MarcadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Menu.Platillo", null)
+                        .WithMany()
+                        .HasForeignKey("PlatilloId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
+                        .WithMany()
+                        .HasForeignKey("RestauranteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Sucursales.Sucursal", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Restaurante.Domain.Menu.Variante", b =>
                 {
                     b.HasOne("Restaurante.Domain.Menu.Platillo", null)
@@ -795,6 +892,33 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                     b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
                         .WithMany()
                         .HasForeignKey("RestauranteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.Menu.VarianteAgotada", b =>
+                {
+                    b.HasOne("Restaurante.Domain.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("MarcadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
+                        .WithMany()
+                        .HasForeignKey("RestauranteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Sucursales.Sucursal", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Menu.Variante", null)
+                        .WithMany()
+                        .HasForeignKey("VarianteId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
