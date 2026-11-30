@@ -9,6 +9,9 @@ export type GrupoModificadores = {
   esObligatorio: boolean;
   activo: boolean;
   platillosQueLoUsan: number;
+  /** 011/RF-13: opciones activas no eliminadas y si el grupo se puede ofrecer (011/RF-12). */
+  opcionesActivas: number;
+  completo: boolean;
 };
 export type DatosGrupo = { nombre: string; minimo: number; maximo: number };
 

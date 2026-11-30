@@ -12,6 +12,8 @@ const g = (id: string, nombre: string): GrupoModificadores => ({
   esObligatorio: false,
   activo: true,
   platillosQueLoUsan: 0,
+  opcionesActivas: 1,
+  completo: true,
 });
 
 const PICOSO = g('g1', 'Picoso');

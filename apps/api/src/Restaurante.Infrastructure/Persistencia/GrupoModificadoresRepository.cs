@@ -41,15 +41,24 @@ public sealed class GrupoModificadoresRepository(RestauranteDbContext contexto) 
     public async Task<IReadOnlyList<GrupoConUso>> ListarConUsoAsync(CancellationToken ct)
     {
         var pares = ParesDeUso();
+        var opciones = contexto.OpcionesModificador.Where(o => o.Activa);
         var filas = await contexto.GruposModificadores.AsNoTracking()
             .OrderBy(g => g.Nombre).ThenBy(g => g.Id)
-            .Select(g => new { Grupo = g, Uso = pares.Count(par => par.GrupoId == g.Id) })
+            .Select(g => new
+            {
+                Grupo = g,
+                Uso = pares.Count(par => par.GrupoId == g.Id),
+                Opciones = opciones.Count(o => o.GrupoId == g.Id),
+            })
             .ToListAsync(ct);
-        return filas.Select(f => new GrupoConUso(f.Grupo, f.Uso)).ToList();
+        return filas.Select(f => new GrupoConUso(f.Grupo, f.Uso, f.Opciones)).ToList();
     }
 
     public Task<int> ContarPlatillosQueLoUsanAsync(Guid grupoId, CancellationToken ct) =>
         ParesDeUso().CountAsync(par => par.GrupoId == grupoId, ct);
+
+    public Task<int> ContarOpcionesActivasAsync(Guid grupoId, CancellationToken ct) =>
+        contexto.OpcionesModificador.CountAsync(o => o.GrupoId == grupoId && o.Activa, ct);
 
     public Task<bool> ExisteNombreAsync(string nombreNormalizado, Guid? excluirId, CancellationToken ct) =>
         contexto.GruposModificadores.AnyAsync(
@@ -62,13 +71,19 @@ public sealed class GrupoModificadoresRepository(RestauranteDbContext contexto) 
     public async Task<IReadOnlyList<GrupoConUso>> ListarDePlatilloAsync(Guid platilloId, CancellationToken ct)
     {
         var pares = ParesDeUso();
+        var opciones = contexto.OpcionesModificador.Where(o => o.Activa);
         var filas = await contexto.GruposPlatillo.AsNoTracking()
             .Where(l => l.PlatilloId == platilloId)
             .Join(contexto.GruposModificadores, l => l.GrupoId, g => g.Id, (l, g) => new { l, g })
             .OrderBy(x => x.l.VinculadoEn).ThenBy(x => x.l.GrupoId)
-            .Select(x => new { x.g, Uso = pares.Count(par => par.GrupoId == x.g.Id) })
+            .Select(x => new
+            {
+                x.g,
+                Uso = pares.Count(par => par.GrupoId == x.g.Id),
+                Opciones = opciones.Count(o => o.GrupoId == x.g.Id),
+            })
             .ToListAsync(ct);
-        return filas.Select(f => new GrupoConUso(f.g, f.Uso)).ToList();
+        return filas.Select(f => new GrupoConUso(f.g, f.Uso, f.Opciones)).ToList();
     }
 
     public async Task<IReadOnlyList<GrupoDeVariante>> ListarDeVariantesAsync(
@@ -76,13 +91,20 @@ public sealed class GrupoModificadoresRepository(RestauranteDbContext contexto) 
     {
         var ids = varianteIds.ToList();
         var pares = ParesDeUso();
+        var opciones = contexto.OpcionesModificador.Where(o => o.Activa);
         var filas = await contexto.GruposVariante.AsNoTracking()
             .Where(l => ids.Contains(l.VarianteId))
             .Join(contexto.GruposModificadores, l => l.GrupoId, g => g.Id, (l, g) => new { l, g })
             .OrderBy(x => x.l.VinculadoEn).ThenBy(x => x.l.GrupoId).ThenBy(x => x.l.VarianteId)
-            .Select(x => new { x.l.VarianteId, x.g, Uso = pares.Count(par => par.GrupoId == x.g.Id) })
+            .Select(x => new
+            {
+                x.l.VarianteId,
+                x.g,
+                Uso = pares.Count(par => par.GrupoId == x.g.Id),
+                Opciones = opciones.Count(o => o.GrupoId == x.g.Id),
+            })
             .ToListAsync(ct);
-        return filas.Select(f => new GrupoDeVariante(f.VarianteId, new GrupoConUso(f.g, f.Uso))).ToList();
+        return filas.Select(f => new GrupoDeVariante(f.VarianteId, new GrupoConUso(f.g, f.Uso, f.Opciones))).ToList();
     }
 
     public Task<GrupoPlatillo?> ObtenerVinculoPlatilloAsync(Guid grupoId, Guid platilloId, CancellationToken ct) =>

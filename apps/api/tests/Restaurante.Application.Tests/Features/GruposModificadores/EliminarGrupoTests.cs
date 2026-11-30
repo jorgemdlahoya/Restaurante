@@ -11,9 +11,14 @@ public class EliminarGrupoTests
     private static readonly Guid RestauranteId = Guid.NewGuid();
     private readonly ContextoRestauranteFalso _contexto = new(RestauranteId);
     private readonly GrupoModificadoresRepositoryEnMemoria _grupos;
+    private readonly OpcionModificadorRepositoryEnMemoria _opciones;
     private readonly RelojFijo _reloj = new();
 
-    public EliminarGrupoTests() => _grupos = new(_contexto);
+    public EliminarGrupoTests()
+    {
+        _grupos = new(_contexto);
+        _opciones = new(_contexto);
+    }
 
     private GrupoModificadores Sembrar(string nombre, Guid? restauranteId = null)
     {
@@ -23,7 +28,43 @@ public class EliminarGrupoTests
         return grupo;
     }
 
-    private EliminarGrupoHandler Handler() => new(_grupos, _reloj);
+    private EliminarGrupoHandler Handler() => new(_grupos, _opciones, _reloj);
+
+    [Fact(DisplayName = "011/RF-10: eliminar un grupo elimina sus opciones y libera sus nombres para otro grupo")]
+    public async Task EliminarUnGrupoEliminaSusOpciones()
+    {
+        var grupo = Sembrar("Extras");
+        var otro = Sembrar("Salsas");
+        var propias = new[] { "Huevo", "Queso" }.Select(n => OpcionModificador.Crear(
+            RestauranteId, grupo.Id, new DatosOpcionModificador(n, 0m, 1), _reloj.Ahora)).ToList();
+        var ajena = OpcionModificador.Crear(
+            RestauranteId, otro.Id, new DatosOpcionModificador("Picante", 0m, 1), _reloj.Ahora);
+        propias.ForEach(_opciones.Agregar);
+        _opciones.Agregar(ajena);
+
+        await Handler().Handle(new EliminarGrupoCommand(grupo.Id), CancellationToken.None);
+
+        Assert.All(propias, o => Assert.Equal(_reloj.Ahora, o.EliminadaEn));
+        Assert.Null(ajena.EliminadaEn);
+        Assert.Empty(await _opciones.ListarPorGrupoAsync(grupo.Id, CancellationToken.None));
+        Assert.False(await _opciones.ExisteNombreAsync(grupo.Id, "huevo", null, CancellationToken.None));
+        Assert.Equal(1, _grupos.GuardadosLlamados);
+    }
+
+    [Fact(DisplayName = "011/RF-10: un grupo en uso da conflicto y sus opciones no se eliminan")]
+    public async Task GrupoEnUsoConservaSusOpciones()
+    {
+        var grupo = Sembrar("Extras");
+        var opcion = OpcionModificador.Crear(
+            RestauranteId, grupo.Id, new DatosOpcionModificador("Huevo", 0m, 1), _reloj.Ahora);
+        _opciones.Agregar(opcion);
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, grupo.Id, Guid.NewGuid(), _reloj.Ahora));
+
+        await Assert.ThrowsAsync<ConflictoException>(() =>
+            Handler().Handle(new EliminarGrupoCommand(grupo.Id), CancellationToken.None));
+
+        Assert.Null(opcion.EliminadaEn);
+    }
 
     [Fact(DisplayName = "009/RF-07: eliminar un grupo sin vínculos lo marca eliminado y libera el nombre")]
     public async Task EliminaSinVinculosYLiberaElNombre()

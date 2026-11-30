@@ -343,6 +343,32 @@ public sealed class VinculosEndpointsTests : IDisposable
         Assert.Equal(salsas.Id, primero.GetProperty("id").GetGuid());
     }
 
+    [Fact(DisplayName = "011/RF-13: los grupos de un platillo y de una variante también llevan opcionesActivas y completo")]
+    public async Task Grupos_de_platillo_y_variante_llevan_opciones_activas_y_completo()
+    {
+        var platillo = SembrarPlatillo(_a.Id);
+        var variante = SembrarVariante(_a.Id, platillo.Id);
+        var delPlatillo = SembrarGrupo(_a.Id, "Salsas");
+        var propio = SembrarGrupo(_a.Id, "Tamaño");
+        _fabrica.Opciones.Opciones.Add(OpcionModificador.Crear(
+            _a.Id, delPlatillo.Id, new DatosOpcionModificador("Verde", 0m, 1), DateTimeOffset.UtcNow));
+        var cliente = AdminDeA();
+        await VincularAsync(cliente, RutaPlatillo(platillo.Id), delPlatillo.Id);
+        await VincularAsync(cliente, RutaVariante(variante.Id), propio.Id);
+
+        var cuerpoPlatillo = await LeerAsync(await cliente.GetAsync(RutaPlatillo(platillo.Id)));
+        var grupoPlatillo = cuerpoPlatillo.GetProperty("platillo")[0];
+        Assert.Equal(1, grupoPlatillo.GetProperty("opcionesActivas").GetInt32());
+        Assert.True(grupoPlatillo.GetProperty("completo").GetBoolean());
+        var grupoVariante = cuerpoPlatillo.GetProperty("variantes")[0].GetProperty("grupos")[0];
+        Assert.Equal(0, grupoVariante.GetProperty("opcionesActivas").GetInt32());
+        Assert.False(grupoVariante.GetProperty("completo").GetBoolean());
+
+        var cuerpoVariante = await LeerAsync(await cliente.GetAsync(RutaVariante(variante.Id)));
+        Assert.Equal([1, 0], cuerpoVariante.EnumerateArray().Select(g => g.GetProperty("opcionesActivas").GetInt32()));
+        Assert.Equal([true, false], cuerpoVariante.EnumerateArray().Select(g => g.GetProperty("completo").GetBoolean()));
+    }
+
     [Fact(DisplayName = "009/RF-17: GET de variante devuelve primero los del platillo y después los propios")]
     public async Task Get_de_variante_devuelve_primero_los_del_platillo()
     {

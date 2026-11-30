@@ -4,6 +4,7 @@ import { DisponibilidadPagina } from './disponibilidad/DisponibilidadPagina';
 import { CategoriasPagina } from './menu/CategoriasPagina';
 import { GruposModificadoresPagina } from './menu/GruposModificadoresPagina';
 import { ModificadoresPlatilloPagina } from './menu/ModificadoresPlatilloPagina';
+import { OpcionesPagina } from './menu/OpcionesPagina';
 import { PlatillosPagina } from './menu/PlatillosPagina';
 import { VariantesPagina } from './menu/VariantesPagina';
 import { LoginPlataforma } from './plataforma/LoginPlataforma';
@@ -44,6 +45,7 @@ export const rutas: RouteObject[] = [
       { path: 'usuarios', element: <UsuariosPagina /> },
       { path: 'menu/categorias', element: <CategoriasPagina /> },
       { path: 'menu/modificadores', element: <GruposModificadoresPagina /> },
+      { path: 'menu/modificadores/:grupoId/opciones', element: <OpcionesPagina /> },
       { path: 'disponibilidad', element: <DisponibilidadPagina /> },
       { path: 'menu/platillos/:platilloId/modificadores', element: <ModificadoresPlatilloPagina /> },
       { path: 'menu/categorias/:categoriaId/platillos', element: <PlatillosPagina /> },

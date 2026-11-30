@@ -30,7 +30,7 @@ public class CrearGrupoTests
         Assert.True(guardado.Activo);
         Assert.Equal(_reloj.Ahora, guardado.CreadoEn);
         Assert.Equal(1, _grupos.GuardadosLlamados);
-        Assert.Equal(GrupoModificadoresDto.Desde(new(guardado, 0)), dto);
+        Assert.Equal(GrupoModificadoresDto.Desde(new(guardado, 0, 0)), dto);
         Assert.Equal("Elige 2 guisos", dto.Nombre);
         Assert.Equal(2, dto.Minimo);
         Assert.Equal(2, dto.Maximo);

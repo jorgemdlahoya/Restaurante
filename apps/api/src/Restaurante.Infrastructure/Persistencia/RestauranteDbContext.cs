@@ -26,6 +26,7 @@ public sealed class RestauranteDbContext(
     public DbSet<GrupoModificadores> GruposModificadores => Set<GrupoModificadores>();
     public DbSet<GrupoPlatillo> GruposPlatillo => Set<GrupoPlatillo>();
     public DbSet<GrupoVariante> GruposVariante => Set<GrupoVariante>();
+    public DbSet<OpcionModificador> OpcionesModificador => Set<OpcionModificador>();
     public DbSet<PlatilloAgotado> PlatillosAgotados => Set<PlatilloAgotado>();
     public DbSet<VarianteAgotada> VariantesAgotadas => Set<VarianteAgotada>();
 

@@ -21,7 +21,8 @@ Content-Type: application/json
 
 ### Crear un grupo de modificadores (009/RF-01, RF-02, RF-03, RF-18). Sólo administrador general; otro rol recibe 403.
 # Responde 201 con Location: /api/r/{slug}/grupos-modificadores/{id} y
-# { id, nombre, minimo, maximo, esObligatorio, activo, platillosQueLoUsan }; nace activo y con platillosQueLoUsan 0.
+# { id, nombre, minimo, maximo, esObligatorio, activo, platillosQueLoUsan, opcionesActivas, completo }; nace activo, con platillosQueLoUsan 0,
+# opcionesActivas 0 y completo false (011/RF-13).
 # nombre: 1-24 caracteres tras recortar espacios (obligatorio). minimo: entero JSON de 0 a 10 (obligatorio).
 # maximo: entero JSON de 1 a 10 (obligatorio), con minimo <= maximo. Un decimal (1.5) o un texto ("2") da 400 en su campo
 # con "El cuerpo de la petición no es válido."; nunca se redondea. esObligatorio es minimo > 0.
@@ -40,15 +41,17 @@ Content-Type: application/json
 }
 
 ### Listar los grupos de modificadores (009/RF-04, RF-18). Sólo administrador general.
-# Responde 200 con un arreglo sin paginar de { id, nombre, minimo, maximo, esObligatorio, activo, platillosQueLoUsan }:
+# Responde 200 con un arreglo sin paginar de { id, nombre, minimo, maximo, esObligatorio, activo, platillosQueLoUsan, opcionesActivas, completo }:
 # grupos no eliminados del restaurante, activos e inactivos, ordenados por nombre e id. platillosQueLoUsan cuenta los
 # platillos distintos y no eliminados que usan el grupo, directo o por una variante (un platillo por dos rutas cuenta 1).
+# opcionesActivas cuenta las opciones activas y no eliminadas del grupo; completo es opcionesActivas >= max(minimo, 1) (011/RF-12, RF-13).
+# Los GET de grupos de un platillo o de una variante (009/RF-16, RF-17) devuelven los mismos dos campos.
 # @name listarGrupos
 GET {{baseUrl}}/api/r/{{slug}}/grupos-modificadores
 Authorization: Bearer {{token}}
 
 ### Editar un grupo de modificadores (009/RF-05, RF-09, RF-18). Sólo administrador general.
-# Mismo cuerpo y mismas validaciones que el alta. Responde 200 con el grupo y su platillosQueLoUsan. El cambio aplica a todos
+# Mismo cuerpo y mismas validaciones que el alta. Responde 200 con el grupo, su platillosQueLoUsan, opcionesActivas y completo. El cambio aplica a todos
 # los platillos que lo usan. Orden de comprobación: 400 (validación) -> 404 "Grupo no encontrado" (inexistente, eliminado o de
 # otro restaurante) -> 409 en nombre si otro grupo vigente lo tiene; el propio grupo no cuenta como repetido.
 # @name editarGrupo

@@ -14,7 +14,8 @@ namespace Restaurante.Application.Tests.Dobles;
 public sealed class GrupoModificadoresRepositoryEnMemoria(
     IContextoRestaurante? contexto = null,
     PlatilloRepositoryEnMemoria? platillos = null,
-    VarianteRepositoryEnMemoria? variantes = null) : IGrupoModificadoresRepository
+    VarianteRepositoryEnMemoria? variantes = null,
+    OpcionModificadorRepositoryEnMemoria? opciones = null) : IGrupoModificadoresRepository
 {
     private readonly Guid? _restauranteId = contexto?.RestauranteId;
 
@@ -55,7 +56,12 @@ public sealed class GrupoModificadoresRepositoryEnMemoria(
         return directos.Concat(porVariante).Where(vigentes.Contains).Distinct().Count();
     }
 
-    private GrupoConUso ConUso(GrupoModificadores grupo) => new(grupo, Uso(grupo.Id));
+    // Opciones activas y no eliminadas del restaurante, contadas desde el doble de opciones (0 si no se pasa).
+    private int OpcionesActivas(Guid grupoId) =>
+        opciones?.Opciones.Count(o =>
+            o.GrupoId == grupoId && o.Activa && o.RestauranteId == _restauranteId && o.EliminadaEn is null) ?? 0;
+
+    private GrupoConUso ConUso(GrupoModificadores grupo) => new(grupo, Uso(grupo.Id), OpcionesActivas(grupo.Id));
 
     public Task<GrupoModificadores?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
         Task.FromResult(Visibles.FirstOrDefault(g => g.Id == id));
@@ -66,6 +72,9 @@ public sealed class GrupoModificadoresRepositoryEnMemoria(
 
     public Task<int> ContarPlatillosQueLoUsanAsync(Guid grupoId, CancellationToken ct) =>
         Task.FromResult(Uso(grupoId));
+
+    public Task<int> ContarOpcionesActivasAsync(Guid grupoId, CancellationToken ct) =>
+        Task.FromResult(OpcionesActivas(grupoId));
 
     public Task<bool> ExisteNombreAsync(string nombreNormalizado, Guid? excluirId, CancellationToken ct) =>
         Task.FromResult(Visibles.Any(g => g.Id != excluirId && g.NombreNormalizado == nombreNormalizado));

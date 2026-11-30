@@ -227,6 +227,9 @@
   `GrupoDelContexto.ObtenerAsync` lanza `NoEncontradoException` si el grupo no está vigente en el restaurante.
 - **platillosQueLoUsan**: platillos distintos y no eliminados que usan el grupo, directo o por una variante no eliminada; un
   platillo por dos rutas cuenta 1 (`GrupoConUso.PlatillosQueLoUsan`).
+- **opcionesActivas / completo** (011/RF-13): `opcionesActivas` cuenta las opciones activas y no eliminadas del grupo
+  (`GrupoConUso.OpcionesActivas`); `completo` = `GrupoCompleto.Es(grupo, opcionesActivas)`. Salen en todo `GrupoModificadoresDto`
+  (catálogo, crear, editar, estado y grupos de platillo o variante).
 - **VincularGrupoAPlatilloCommand / VincularGrupoAVarianteCommand / DesvincularGrupoDePlatilloCommand / DesvincularGrupoDeVarianteCommand**
   (009/RF-10..RF-14, RF-18): `ModificadoresMenuController` (`api/r/{slug}`, sólo `administrador_general`). `POST
   platillos/{id}/grupos-modificadores` y `POST variantes/{id}/grupos-modificadores` (cuerpo `VinculoPeticion { grupoId }`) → 201 sin
@@ -246,3 +249,24 @@
   destinoId, marcadoPor, marcadoEn)`); sin marca = disponible, y el agotado es por sucursal. `VariantesOfrecidas.De(categoria,
   platillo, variantes, platilloAgotado, variantesAgotadas)`: las de `VariantesALaVenta.De` sin las agotadas; ninguna si el
   platillo está agotado.
+- **Opción de modificador / DatosOpcionModificador** (011/RF-02, RF-08): `Restaurante.Domain.Menu.OpcionModificador` es una opción
+  de un grupo de modificadores: `GrupoId`, `Nombre` (1–24 tras `Trim()`; `NombreNormalizado` con `Trim().ToLowerInvariant()`),
+  `PrecioExtra`, `Orden` (≥ 1) y `Activa` (empieza en `true`). `Crear`/`Editar(DatosOpcionModificador(Nombre, PrecioExtra, Orden))`
+  validan todo antes de asignar y lanzan `ArgumentException`; `Eliminar` marca `EliminadaEn` y conserva los datos.
+- **Costo extra / PrecioExtra**: `decimal` de 0.00 a 99,999.99 con hasta 2 decimales, sin redondear. `PrecioExtra.Errores(decimal?)`
+  es la única fuente de los mensajes (`El costo extra es obligatorio|no puede ser negativo|no puede superar 99,999.99|debe tener como
+  máximo 2 decimales`).
+- **Grupo completo o incompleto** (011/RF-12): completo si tiene al menos máx(mínimo, 1) opciones activas; `GrupoCompleto.Es(grupo,
+  opcionesActivas)`. Un grupo incompleto no se muestra a los clientes.
+- **OpcionDto / DatosOpcionDto / CrearOpcionCommand / ListarOpcionesQuery** (011/RF-01..RF-05, RF-11): `OpcionDto(Id, GrupoId,
+  Nombre, PrecioExtra, Orden, Activa)`; `DatosOpcionDto(Nombre?, PrecioExtra?, Orden?)` + `ValidadorDatosOpcion` (claves planas
+  `nombre`, `precioExtra`, `orden`; el costo sale de `PrecioExtra.Errores`). `POST /api/r/{slug}/grupos-modificadores/{grupoId}/opciones`
+  (`{ nombre, precioExtra, orden }`, sólo `administrador_general`; `precioExtra`/`orden` sólo números JSON) → 201 + `Location:
+  /api/r/{slug}/opciones/{id}`; orden 400 → 404 `Grupo no encontrado` → 409 `nombre: ["Ya existe una opción con ese nombre en este
+  grupo"]` (`ComprobadorUnicidadOpcion`). `GET` → 200 sin paginar, por `orden`, `nombre` e `id`, con activas e inactivas.
+- **EditarOpcionCommand / CambiarEstadoOpcionCommand / EliminarOpcionCommand / OpcionDelContexto** (011/RF-06..RF-11, solo
+  `administrador_general`): `PUT /api/r/{slug}/opciones/{id}` (mismo cuerpo que el alta) → 200 `OpcionDto`, 400 → 404 → 409 `nombre` sin
+  contar la propia opción; `PUT .../opciones/{id}/estado` (`{ activa }`, ausente/`null` → 400 `El estado es obligatorio`, texto → 400 en
+  `activa`) → 200; `DELETE .../opciones/{id}` → 204 (borrado lógico, libera el nombre). `OpcionDelContexto` da 404 `Opción no encontrada`
+  si no existe, está eliminada, su grupo está eliminado o es de otro restaurante. `EliminarGrupoHandler` elimina también las opciones del
+  grupo (011/RF-10, mismo guardado).

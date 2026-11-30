@@ -178,6 +178,11 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
     `Agotados`, con `Centro`, pulsa `Agotado` en el platillo y lo ve `Disponible`; con `Norte` sigue disponible.
     En un contexto de navegador nuevo, el cocinero entra, abre `Agotados` y ve `Sucursal: Norte` (sin selector)
     con el platillo disponible: agotar en una sucursal no lo agota en otra.
+  - `opciones.spec.ts` (011/RF-14): el administrador general crea el grupo `Salsas` (mínimo 1, máximo 2) desde
+    `Modificadores` y ve `Incompleto` con `0` en `Opciones`; en `Opciones` ve el aviso «Este grupo pide elegir 1
+    y sólo tiene 0 opciones activas: no se muestra a los clientes.», agrega `Verde` (costo `0`, orden `1`) y
+    `Roja` (costo `5`, orden `2`) y ve `Sin costo` y `$5.00`; el aviso desaparece y en el catálogo `Salsas`
+    muestra `2` y ya no `Incompleto`.
 
 ## Dependencias de desarrollo con avisos
 

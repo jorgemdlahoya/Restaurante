@@ -13,6 +13,8 @@ const picoso: GrupoModificadores = {
   esObligatorio: false,
   activo: true,
   platillosQueLoUsan: 1,
+  opcionesActivas: 1,
+  completo: true,
 };
 
 function montar(g?: GrupoModificadores) {

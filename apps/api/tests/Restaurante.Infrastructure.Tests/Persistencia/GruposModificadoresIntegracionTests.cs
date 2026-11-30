@@ -151,6 +151,51 @@ public sealed class GruposModificadoresIntegracionTests(PostgresFixture postgres
         Assert.Equal(0, await repo.ContarPlatillosQueLoUsanAsync(vacio.Id, CancellationToken.None));
     }
 
+    [Fact(DisplayName = "011/RF-13: el conteo de opciones activas sale en la consulta del catálogo")]
+    public async Task Conteo_de_opciones_activas_sale_en_la_consulta_del_catalogo()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var p = await SembrarPlatilloAsync(cadena, r, "Pozole");
+        var v = await SembrarVarianteAsync(cadena, r, p, "Grande");
+        var uno = await GuardarGrupoAsync(cadena, r, "Guisos");
+        var dos = await GuardarGrupoAsync(cadena, r, "Salsas");
+        var sin = await GuardarGrupoAsync(cadena, r, "Sin opciones");
+        await VincularPlatilloAsync(cadena, r, uno.Id, p, Ahora);
+        await VincularVarianteAsync(cadena, r, dos.Id, v, Ahora);
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            var repo = new OpcionModificadorRepository(ctx);
+            var opciones = new[]
+            {
+                OpcionModificador.Crear(r, uno.Id, new DatosOpcionModificador("Pollo", 0m, 1), Ahora),
+                OpcionModificador.Crear(r, uno.Id, new DatosOpcionModificador("Res", 0m, 2), Ahora),
+                OpcionModificador.Crear(r, uno.Id, new DatosOpcionModificador("Inactiva", 0m, 3), Ahora),
+                OpcionModificador.Crear(r, uno.Id, new DatosOpcionModificador("Eliminada", 0m, 4), Ahora),
+                OpcionModificador.Crear(r, dos.Id, new DatosOpcionModificador("Verde", 0m, 1), Ahora),
+            };
+            opciones[2].Desactivar();
+            opciones[3].Eliminar(Ahora);
+            foreach (var opcion in opciones)
+            {
+                repo.Agregar(opcion);
+            }
+
+            await repo.GuardarCambiosAsync(CancellationToken.None);
+        }
+
+        await using var lectura = PostgresFixture.CrearContexto(cadena, r);
+        var grupos = new GrupoModificadoresRepository(lectura);
+        var lista = await grupos.ListarConUsoAsync(CancellationToken.None);
+        Assert.Equal(2, lista.Single(x => x.Grupo.Id == uno.Id).OpcionesActivas);
+        Assert.Equal(1, lista.Single(x => x.Grupo.Id == dos.Id).OpcionesActivas);
+        Assert.Equal(0, lista.Single(x => x.Grupo.Id == sin.Id).OpcionesActivas);
+        Assert.Equal(2, await grupos.ContarOpcionesActivasAsync(uno.Id, CancellationToken.None));
+        Assert.Equal(0, await grupos.ContarOpcionesActivasAsync(sin.Id, CancellationToken.None));
+        Assert.Equal(2, Assert.Single(await grupos.ListarDePlatilloAsync(p, CancellationToken.None)).OpcionesActivas);
+        Assert.Equal(1, Assert.Single(await grupos.ListarDeVariantesAsync([v], CancellationToken.None)).Grupo.OpcionesActivas);
+    }
+
     [Fact(DisplayName = "009/RF-04: el conteo de uso ignora platillos y variantes eliminados")]
     public async Task Conteo_de_uso_ignora_platillos_y_variantes_eliminados()
     {

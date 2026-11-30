@@ -299,7 +299,9 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 - `GrupoModificadoresRepository` (puerto `IGrupoModificadoresRepository`): `platillosQueLoUsan` se calcula en SQL en
   una sola consulta (unión de `grupos_platillo` y `grupos_variante` → `variantes`, platillos no eliminados, sin
   duplicar un platillo vinculado por varias rutas). Obtener, `…ParaModificar` y `ObtenerVinculo…` usan seguimiento
-  (necesario para quitar vínculos en cascada); los `Listar…` usan `AsNoTracking`. `UniqueViolation` del nombre →
+  (necesario para quitar vínculos en cascada); los `Listar…` usan `AsNoTracking`. `opcionesActivas` (011/RF-13) sale en esas
+  mismas consultas con una subconsulta de conteo sobre `opciones_modificador` activas (sin una consulta por grupo); las
+  respuestas de un solo grupo usan `ContarOpcionesActivasAsync`. `UniqueViolation` del nombre →
   `ConflictoCamposException` (`nombre`); de una PK de vínculo → `ConflictoException` (`MensajesGrupo.YaVinculado`).
 
 ### Grupos de modificadores: alta y catálogo (009, T-03)
@@ -311,6 +313,18 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   /api/r/{slug}/grupos-modificadores`; el cuerpo `GrupoPeticion` usa `[JsonNumberHandling(Strict)]` en `minimo` y `maximo`.
 - Dobles de prueba `GrupoModificadoresRepositoryEnMemoria` (Application.Tests y WebApi.Tests, expuesto como `FabricaApi.Grupos`)
   calculan el uso como la base, con los dobles de platillos y variantes.
+
+### Opciones de modificadores: persistencia (011, migración `OpcionesModificador`)
+
+- `opciones_modificador`: `id`, `restaurante_id` (FK `Restrict`), `grupo_id` (FK `Restrict` a `grupos_modificadores`),
+  `nombre` varchar(24), `nombre_normalizado`, `precio_extra` `numeric(10,2)`, `orden`, `activa`, `creada_en`,
+  `eliminada_en` nulo (borrado lógico). Checks `ck_opciones_modificador_precio_extra` (0 a 99999.99) y
+  `ck_opciones_modificador_orden` (`orden >= 1`); índice único parcial `ix_opciones_modificador_grupo_nombre`
+  (`grupo_id`, `nombre_normalizado`, `eliminada_en IS NULL`) e índice `ix_opciones_modificador_grupo_orden_nombre`.
+- Bajo los filtros globales de restaurante (`IEntidadDeRestaurante`) y de eliminados (`IEliminable`).
+- `OpcionModificadorRepository` (puerto `IOpcionModificadorRepository`): `ListarPorGrupo` (sin seguimiento) y
+  `ListarParaModificar` (con seguimiento) ordenan por `orden`, `nombre` e `id`; el `UniqueViolation` del índice de nombre
+  se traduce a `ConflictoCamposException` (`nombre`, `MensajesOpcion.NombreRepetido`).
 
 ## Disponibilidad por sucursal (feature 010)
 
@@ -408,6 +422,16 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   "Grupo"; `gruposDisponibles` no ofrece los ya vinculados al destino ni, en una variante, los del platillo; los 409
   se muestran como aviso general). Tras vincular o desvincular se invalidan `claveGruposDePlatillo` y
   `claveGrupos`. `pedirApi` devuelve `undefined` ante un cuerpo vacío (el 201 de los vínculos).
+  Opciones (feature 011): el catálogo de grupos añade la columna "Opciones" (`opcionesActivas`), la etiqueta
+  "Incompleto" si `completo` es falso y la acción "Opciones", que abre `OpcionesPagina`
+  (`/r/{slug}/menu/modificadores/{grupoId}/opciones`; enlace "Grupos de modificadores", título "Opciones de {grupo}"
+  con `textoRegla`, botón "Nueva opción", tabla con Orden, Nombre, Costo extra, Estado y Acciones, activar/desactivar
+  sin confirmación, eliminar con `DialogoConfirmacion`, "Grupo no encontrado" si el grupo no está en el catálogo o la
+  lista da 404). El grupo se toma de `listarGrupos`; tras cada cambio se invalidan `claveOpciones` y `claveGrupos`.
+  `avisoGrupo.ts`: `avisoIncompleto(minimo, activas)` (N = máx(mínimo, 1), singular con 1) y `formatearCostoExtra`
+  ("Sin costo" para 0). `apiOpciones.ts`: `claveOpciones`, listar, crear, editar, cambiar estado y eliminar.
+  `FormularioOpcion` ("Nueva opción" o "Editar {nombre}"; contador N/24, costo validado con `leerPrecio`, orden con
+  `leerOrden` como entero ≥ 1; el alta propone el orden siguiente al último; errores 400/409 junto a su campo).
 - `src/publico/` (feature 008, sin sesión): `api.ts` (`obtenerDirectorio` sin token, `claveDirectorio`), `whatsApp.ts`
   (`formatearWhatsApp`, `enlaceWhatsApp`), `TarjetaSucursal` (nombre, dirección, estado, WhatsApp en pestaña nueva y
   "Pedir en línea": enlace a `/r/{slug}/s/{sucursal}` si está abierta, botón deshabilitado si no) y `DirectorioPagina`

@@ -47,7 +47,7 @@ public class EditarGrupoTests
         Assert.Equal(1, grupo.Minimo);
         Assert.Equal(2, grupo.Maximo);
         Assert.Equal(1, _grupos.GuardadosLlamados);
-        Assert.Equal(GrupoModificadoresDto.Desde(new(grupo, 0)), dto);
+        Assert.Equal(GrupoModificadoresDto.Desde(new(grupo, 0, 0)), dto);
         Assert.True(dto.EsObligatorio);
     }
 

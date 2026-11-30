@@ -177,6 +177,89 @@ public sealed class GruposModificadoresEndpointsTests : IDisposable
         Assert.Equal([0, 2], lista.Select(e => e.GetProperty("platillosQueLoUsan").GetInt32()));
     }
 
+    private async Task<Guid> CrearOpcionAsync(HttpClient cliente, Guid grupoId, string nombre)
+    {
+        var respuesta = await PostJsonAsync(
+            cliente, $"{RutaGrupo(grupoId)}/opciones", $$"""{"nombre":"{{nombre}}","precioExtra":0,"orden":1}""");
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+        return (await LeerAsync(respuesta)).GetProperty("id").GetGuid();
+    }
+
+    private static async Task<JsonElement> GrupoDelCatalogoAsync(HttpClient cliente, Guid id)
+    {
+        var lista = (await LeerAsync(await cliente.GetAsync(Ruta))).EnumerateArray();
+        return lista.Single(e => e.GetProperty("id").GetGuid() == id);
+    }
+
+    [Fact(DisplayName = "011/RF-13: el catálogo incluye opciones activas y completo")]
+    public async Task Catalogo_incluye_opciones_activas_y_completo()
+    {
+        var grupo = SembrarGrupo(_a.Id, "Guisos", 2, 2);
+        var cliente = AdminDeA();
+        var primera = await CrearOpcionAsync(cliente, grupo.Id, "Pollo");
+        await CrearOpcionAsync(cliente, grupo.Id, "Res");
+
+        var completo = await GrupoDelCatalogoAsync(cliente, grupo.Id);
+        Assert.Equal(2, completo.GetProperty("opcionesActivas").GetInt32());
+        Assert.True(completo.GetProperty("completo").GetBoolean());
+
+        var desactivada = await PutJsonAsync(
+            cliente, $"/api/r/resto-a/opciones/{primera}/estado", """{"activa":false}""");
+        Assert.Equal(HttpStatusCode.OK, desactivada.StatusCode);
+
+        var incompleto = await GrupoDelCatalogoAsync(cliente, grupo.Id);
+        Assert.Equal(1, incompleto.GetProperty("opcionesActivas").GetInt32());
+        Assert.False(incompleto.GetProperty("completo").GetBoolean());
+    }
+
+    [Fact(DisplayName = "011/RF-13: un grupo sin opciones sale incompleto")]
+    public async Task Grupo_sin_opciones_sale_incompleto()
+    {
+        var grupo = SembrarGrupo(_a.Id, "Vacío", 0, 1);
+
+        var dto = await GrupoDelCatalogoAsync(AdminDeA(), grupo.Id);
+
+        Assert.Equal(0, dto.GetProperty("opcionesActivas").GetInt32());
+        Assert.False(dto.GetProperty("completo").GetBoolean());
+    }
+
+    [Fact(DisplayName = "011/RF-13: las opciones inactivas o eliminadas no cuentan")]
+    public async Task Opciones_inactivas_o_eliminadas_no_cuentan()
+    {
+        var grupo = SembrarGrupo(_a.Id, "Extras", 1, 2);
+        var cliente = AdminDeA();
+        await CrearOpcionAsync(cliente, grupo.Id, "Activa");
+        var inactiva = await CrearOpcionAsync(cliente, grupo.Id, "Inactiva");
+        var eliminada = await CrearOpcionAsync(cliente, grupo.Id, "Eliminada");
+        await PutJsonAsync(cliente, $"/api/r/resto-a/opciones/{inactiva}/estado", """{"activa":false}""");
+        var borrado = await cliente.DeleteAsync($"/api/r/resto-a/opciones/{eliminada}");
+        Assert.Equal(HttpStatusCode.NoContent, borrado.StatusCode);
+
+        var dto = await GrupoDelCatalogoAsync(cliente, grupo.Id);
+
+        Assert.Equal(1, dto.GetProperty("opcionesActivas").GetInt32());
+        Assert.True(dto.GetProperty("completo").GetBoolean());
+    }
+
+    [Fact(DisplayName = "011/RF-13: crear, editar y cambiar el estado de un grupo devuelven opcionesActivas y completo")]
+    public async Task Crear_editar_y_cambiar_estado_devuelven_opciones_activas_y_completo()
+    {
+        var cliente = AdminDeA();
+        var creado = await LeerAsync(await PostJsonAsync(cliente, Ruta, """{"nombre":"Salsas","minimo":1,"maximo":2}"""));
+        Assert.Equal(0, creado.GetProperty("opcionesActivas").GetInt32());
+        Assert.False(creado.GetProperty("completo").GetBoolean());
+        var id = creado.GetProperty("id").GetGuid();
+        await CrearOpcionAsync(cliente, id, "Verde");
+
+        var editado = await LeerAsync(await PutJsonAsync(cliente, RutaGrupo(id), """{"nombre":"Salsas","minimo":1,"maximo":2}"""));
+        Assert.Equal(1, editado.GetProperty("opcionesActivas").GetInt32());
+        Assert.True(editado.GetProperty("completo").GetBoolean());
+
+        var estado = await LeerAsync(await PutJsonAsync(cliente, $"{RutaGrupo(id)}/estado", """{"activo":false}"""));
+        Assert.Equal(1, estado.GetProperty("opcionesActivas").GetInt32());
+        Assert.True(estado.GetProperty("completo").GetBoolean());
+    }
+
     [Fact(DisplayName = "009/RF-04: un platillo vinculado directo y por su variante cuenta una sola vez")]
     public async Task Platillo_por_dos_rutas_cuenta_una_vez()
     {
