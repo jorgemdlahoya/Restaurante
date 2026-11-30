@@ -683,3 +683,22 @@ y los de sus variantes se quitan en el mismo guardado; al eliminar una variante,
 `Crear(restauranteId, sucursalId, destinoId, marcadoPor, marcadoEn)`; la ausencia de la marca significa disponible.
 **Variantes ofrecidas**: `VariantesOfrecidas.De(categoria, platillo, variantes, platilloAgotado, variantesAgotadas)` (010/RF-06):
 las de `VariantesALaVenta.De` sin las agotadas, y ninguna si el platillo está agotado; conserva el orden por precio.
+
+## Opción de modificador (OpcionModificador, DatosOpcionModificador)
+
+Opción elegible de un grupo de modificadores (`Restaurante.Domain.Menu.OpcionModificador`, 011/RF-02): `GrupoId`, `Nombre`
+(1–24 tras `Trim()`; `NombreNormalizado` con `Trim().ToLowerInvariant()`), `PrecioExtra` (decimal), `Orden` (entero ≥ 1) y
+`Activa` (empieza en `true`). Se crea con `DatosOpcionModificador(Nombre, PrecioExtra, Orden)` y se edita con `Editar(datos)`,
+que valida todo antes de asignar y lanza `ArgumentException`. `Eliminar` sólo marca `EliminadaEn` y conserva los datos (RF-08).
+
+## Costo extra (PrecioExtra)
+
+Importe que una opción suma al precio: de 0.00 a 99,999.99 (`Maximo`, el de `PrecioVariante`) con hasta 2 decimales; nunca se
+redondea. `PrecioExtra.Errores(decimal?)` devuelve los mensajes (`El costo extra es obligatorio` si es nulo, `El costo extra no
+puede ser negativo`, `El costo extra no puede superar 99,999.99`, `El costo extra debe tener como máximo 2 decimales`) y es la
+única fuente de la regla (011/RF-02).
+
+## Grupo completo o incompleto (GrupoCompleto)
+
+Un grupo está **completo** si tiene al menos máx(mínimo, 1) opciones activas; si no, está **incompleto** y no se muestra a los
+clientes. `GrupoCompleto.Es(grupo, opcionesActivas)` es la única fuente de la regla (011/RF-12).

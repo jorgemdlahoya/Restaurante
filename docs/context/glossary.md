@@ -246,3 +246,12 @@
   destinoId, marcadoPor, marcadoEn)`); sin marca = disponible, y el agotado es por sucursal. `VariantesOfrecidas.De(categoria,
   platillo, variantes, platilloAgotado, variantesAgotadas)`: las de `VariantesALaVenta.De` sin las agotadas; ninguna si el
   platillo está agotado.
+- **Opción de modificador / DatosOpcionModificador** (011/RF-02, RF-08): `Restaurante.Domain.Menu.OpcionModificador` es una opción
+  de un grupo de modificadores: `GrupoId`, `Nombre` (1–24 tras `Trim()`; `NombreNormalizado` con `Trim().ToLowerInvariant()`),
+  `PrecioExtra`, `Orden` (≥ 1) y `Activa` (empieza en `true`). `Crear`/`Editar(DatosOpcionModificador(Nombre, PrecioExtra, Orden))`
+  validan todo antes de asignar y lanzan `ArgumentException`; `Eliminar` marca `EliminadaEn` y conserva los datos.
+- **Costo extra / PrecioExtra**: `decimal` de 0.00 a 99,999.99 con hasta 2 decimales, sin redondear. `PrecioExtra.Errores(decimal?)`
+  es la única fuente de los mensajes (`El costo extra es obligatorio|no puede ser negativo|no puede superar 99,999.99|debe tener como
+  máximo 2 decimales`).
+- **Grupo completo o incompleto** (011/RF-12): completo si tiene al menos máx(mínimo, 1) opciones activas; `GrupoCompleto.Es(grupo,
+  opcionesActivas)`. Un grupo incompleto no se muestra a los clientes.
