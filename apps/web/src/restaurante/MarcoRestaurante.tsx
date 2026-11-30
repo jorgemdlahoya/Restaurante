@@ -6,8 +6,15 @@ import type { Identidad } from './api';
 import { EncabezadoMarca } from './EncabezadoMarca';
 import estilos from './MarcoRestaurante.module.css';
 
+type Props = {
+  identidad: Identidad;
+  children: ReactNode;
+  /** Oculta el selector de sucursal del encabezado en pantallas que traen el suyo (010: Agotados). */
+  sinSelectorSucursal?: boolean;
+};
+
 /** Pantallas autenticadas del restaurante: encabezado de marca con "Cerrar sesión" y el contenido. */
-export function MarcoRestaurante({ identidad, children }: { identidad: Identidad; children: ReactNode }) {
+export function MarcoRestaurante({ identidad, children, sinSelectorSucursal = false }: Props) {
   const { sesion, cerrar } = useSesion();
   const navegar = useNavigate();
 
@@ -22,7 +29,7 @@ export function MarcoRestaurante({ identidad, children }: { identidad: Identidad
         identidad={identidad}
         nombreUsuario={sesion?.nombreUsuario ?? ''}
         onCerrarSesion={cerrarSesion}
-        extra={sesion ? <SelectorSucursal slugRestaurante={identidad.slug} /> : null}
+        extra={sesion && !sinSelectorSucursal ? <SelectorSucursal slugRestaurante={identidad.slug} /> : null}
       />
       <main className={estilos.contenido}>{children}</main>
     </>
