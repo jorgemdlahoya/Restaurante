@@ -24,6 +24,7 @@ public sealed class GrupoModificadoresRepositoryEnMemoria(
     AlmacenGrupos almacen,
     AlmacenPlatillos platillos,
     AlmacenVariantes variantes,
+    AlmacenOpciones opciones,
     IContextoRestaurante contexto) : IGrupoModificadoresRepository
 {
     private IEnumerable<GrupoModificadores> Visibles =>
@@ -50,7 +51,11 @@ public sealed class GrupoModificadoresRepositoryEnMemoria(
         return directos.Concat(porVariante).Where(vigentes.Contains).Distinct().Count();
     }
 
-    private GrupoConUso ConUso(GrupoModificadores grupo) => new(grupo, Uso(grupo.Id));
+    private int OpcionesActivas(Guid grupoId) =>
+        opciones.Opciones.Count(o =>
+            o.GrupoId == grupoId && o.Activa && o.RestauranteId == contexto.RestauranteId && o.EliminadaEn is null);
+
+    private GrupoConUso ConUso(GrupoModificadores grupo) => new(grupo, Uso(grupo.Id), OpcionesActivas(grupo.Id));
 
     public Task<GrupoModificadores?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
         Task.FromResult(Visibles.FirstOrDefault(g => g.Id == id));
@@ -61,6 +66,9 @@ public sealed class GrupoModificadoresRepositoryEnMemoria(
 
     public Task<int> ContarPlatillosQueLoUsanAsync(Guid grupoId, CancellationToken ct) =>
         Task.FromResult(Uso(grupoId));
+
+    public Task<int> ContarOpcionesActivasAsync(Guid grupoId, CancellationToken ct) =>
+        Task.FromResult(OpcionesActivas(grupoId));
 
     public Task<bool> ExisteNombreAsync(string nombreNormalizado, Guid? excluirId, CancellationToken ct) =>
         Task.FromResult(Visibles.Any(g => g.Id != excluirId && g.NombreNormalizado == nombreNormalizado));

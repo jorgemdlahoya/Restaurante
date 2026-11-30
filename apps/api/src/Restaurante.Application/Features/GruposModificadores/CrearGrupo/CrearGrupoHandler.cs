@@ -22,7 +22,7 @@ public sealed class CrearGrupoHandler(
         grupos.Agregar(grupo);
         await grupos.GuardarCambiosAsync(cancellationToken);
 
-        // Un grupo recién creado no tiene vínculos: nadie lo usa todavía.
-        return GrupoModificadoresDto.Desde(new GrupoConUso(grupo, 0));
+        // Un grupo recién creado no tiene vínculos ni opciones.
+        return GrupoModificadoresDto.Desde(new GrupoConUso(grupo, 0, 0));
     }
 }

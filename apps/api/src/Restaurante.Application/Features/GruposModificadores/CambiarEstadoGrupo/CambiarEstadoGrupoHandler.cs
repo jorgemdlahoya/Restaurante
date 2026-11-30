@@ -25,6 +25,7 @@ public sealed class CambiarEstadoGrupoHandler(IGrupoModificadoresRepository grup
         await grupos.GuardarCambiosAsync(cancellationToken);
 
         var uso = await grupos.ContarPlatillosQueLoUsanAsync(grupo.Id, cancellationToken);
-        return GrupoModificadoresDto.Desde(new GrupoConUso(grupo, uso));
+        var opciones = await grupos.ContarOpcionesActivasAsync(grupo.Id, cancellationToken);
+        return GrupoModificadoresDto.Desde(new GrupoConUso(grupo, uso, opciones));
     }
 }

@@ -299,7 +299,9 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 - `GrupoModificadoresRepository` (puerto `IGrupoModificadoresRepository`): `platillosQueLoUsan` se calcula en SQL en
   una sola consulta (unión de `grupos_platillo` y `grupos_variante` → `variantes`, platillos no eliminados, sin
   duplicar un platillo vinculado por varias rutas). Obtener, `…ParaModificar` y `ObtenerVinculo…` usan seguimiento
-  (necesario para quitar vínculos en cascada); los `Listar…` usan `AsNoTracking`. `UniqueViolation` del nombre →
+  (necesario para quitar vínculos en cascada); los `Listar…` usan `AsNoTracking`. `opcionesActivas` (011/RF-13) sale en esas
+  mismas consultas con una subconsulta de conteo sobre `opciones_modificador` activas (sin una consulta por grupo); las
+  respuestas de un solo grupo usan `ContarOpcionesActivasAsync`. `UniqueViolation` del nombre →
   `ConflictoCamposException` (`nombre`); de una PK de vínculo → `ConflictoException` (`MensajesGrupo.YaVinculado`).
 
 ### Grupos de modificadores: alta y catálogo (009, T-03)

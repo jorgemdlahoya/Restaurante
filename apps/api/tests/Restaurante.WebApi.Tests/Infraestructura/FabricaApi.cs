@@ -300,7 +300,7 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
             servicios.RemoveAll<IGrupoModificadoresRepository>();
             servicios.AddScoped<IGrupoModificadoresRepository>(sp =>
                 new GrupoModificadoresRepositoryEnMemoria(
-                    Grupos, Platillos, Variantes, sp.GetRequiredService<IContextoRestaurante>()));
+                    Grupos, Platillos, Variantes, Opciones, sp.GetRequiredService<IContextoRestaurante>()));
             servicios.RemoveAll<IOpcionModificadorRepository>();
             servicios.AddScoped<IOpcionModificadorRepository>(sp =>
                 new OpcionModificadorRepositoryEnMemoria(Opciones, sp.GetRequiredService<IContextoRestaurante>()));

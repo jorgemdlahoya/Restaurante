@@ -651,6 +651,13 @@ el grupo vigente del restaurante o lanza `NoEncontradoException` (009/RF-05, RF-
 Número de platillos distintos, no eliminados, que usan un grupo, ya sea vinculado al platillo o a una de sus variantes no
 eliminadas. Un platillo vinculado por varias rutas cuenta una sola vez (`GrupoConUso.PlatillosQueLoUsan`, 009/RF-04).
 
+## opcionesActivas y completo
+
+`opcionesActivas` es el número de opciones activas y no eliminadas de un grupo (`GrupoConUso.OpcionesActivas`) y `completo` es
+`GrupoCompleto.Es(grupo, opcionesActivas)`. Ambos salen en todas las respuestas de `GrupoModificadoresDto`: catálogo, crear,
+editar, cambiar estado y los grupos de un platillo o de una variante. Las listas lo calculan en la misma consulta con una
+subconsulta de conteo; las respuestas de un solo grupo usan `ContarOpcionesActivasAsync` (011/RF-13).
+
 ## Vincular y desvincular grupos (VincularGrupoAPlatilloCommand y afines)
 
 `ModificadoresMenuController` (`[Route("api/r/{slug}")]`, sólo `administrador_general`) expone `POST platillos/{platilloId}/grupos-modificadores`

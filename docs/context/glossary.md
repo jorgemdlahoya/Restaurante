@@ -227,6 +227,9 @@
   `GrupoDelContexto.ObtenerAsync` lanza `NoEncontradoException` si el grupo no está vigente en el restaurante.
 - **platillosQueLoUsan**: platillos distintos y no eliminados que usan el grupo, directo o por una variante no eliminada; un
   platillo por dos rutas cuenta 1 (`GrupoConUso.PlatillosQueLoUsan`).
+- **opcionesActivas / completo** (011/RF-13): `opcionesActivas` cuenta las opciones activas y no eliminadas del grupo
+  (`GrupoConUso.OpcionesActivas`); `completo` = `GrupoCompleto.Es(grupo, opcionesActivas)`. Salen en todo `GrupoModificadoresDto`
+  (catálogo, crear, editar, estado y grupos de platillo o variante).
 - **VincularGrupoAPlatilloCommand / VincularGrupoAVarianteCommand / DesvincularGrupoDePlatilloCommand / DesvincularGrupoDeVarianteCommand**
   (009/RF-10..RF-14, RF-18): `ModificadoresMenuController` (`api/r/{slug}`, sólo `administrador_general`). `POST
   platillos/{id}/grupos-modificadores` y `POST variantes/{id}/grupos-modificadores` (cuerpo `VinculoPeticion { grupoId }`) → 201 sin

@@ -2,8 +2,11 @@ using Restaurante.Domain.Menu;
 
 namespace Restaurante.Application.Abstracciones;
 
-/// <summary>Un grupo con el número de platillos distintos (no eliminados) que lo usan, por platillo o por variante.</summary>
-public sealed record GrupoConUso(GrupoModificadores Grupo, int PlatillosQueLoUsan);
+/// <summary>
+/// Un grupo con el número de platillos distintos (no eliminados) que lo usan, por platillo o por variante, y con sus
+/// opciones activas (no eliminadas).
+/// </summary>
+public sealed record GrupoConUso(GrupoModificadores Grupo, int PlatillosQueLoUsan, int OpcionesActivas);
 
 /// <summary>Un grupo vinculado a una variante concreta.</summary>
 public sealed record GrupoDeVariante(Guid VarianteId, GrupoConUso Grupo);
@@ -18,6 +21,9 @@ public interface IGrupoModificadoresRepository
     Task<IReadOnlyList<GrupoConUso>> ListarConUsoAsync(CancellationToken ct);
 
     Task<int> ContarPlatillosQueLoUsanAsync(Guid grupoId, CancellationToken ct);
+
+    /// <summary>Opciones activas y no eliminadas del grupo (011/RF-13), para las respuestas de un solo grupo.</summary>
+    Task<int> ContarOpcionesActivasAsync(Guid grupoId, CancellationToken ct);
 
     Task<bool> ExisteNombreAsync(string nombreNormalizado, Guid? excluirId, CancellationToken ct);
 
