@@ -419,7 +419,11 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   encabezado con `MarcoRestaurante sinSelectorSucursal`; aviso de sólo lectura para el cajero; "Sucursal no
   disponible" ante 404), `ListaDisponibilidad` (secciones por categoría con una lista plana de filas nombradas
   `{platillo}` y `{platillo} · {variante}`; botones "Agotado"/"Disponible"; "Agotado por el platillo" en las variantes
-  de un platillo agotado; aviso si no hay nada a la venta) y `api.ts` (`claveDisponibilidad`, `obtenerDisponibilidad`).
+  de un platillo agotado; aviso si no hay nada a la venta), `api.ts` (`claveDisponibilidad`, `obtenerDisponibilidad`,
+  `cambiarDisponibilidadPlatillo`, `cambiarDisponibilidadVariante`, y `conPlatillo`/`conVariante`, que aplican la
+  respuesta del PUT a la caché con `setQueryData`; un error se muestra como aviso y el estado no cambia) y
+  `buscarPlatillos.ts` (`normalizar` sin mayúsculas ni acentos, `filtrarPorNombre` para "Buscar platillo", con el
+  aviso "Ningún platillo coincide con la búsqueda.").
   `InicioRestaurante` muestra "Agotados" a los cuatro roles de restaurante.
 - `src/rutas/`: `RutaProtegida.tsx` (exige rol y, en restaurante, el `slug`; si no, redirige al login).
 - `src/restaurante/`: `DisenoRestaurante` (layout de `/r/:slug`: carga la identidad con `api.ts`, aplica el

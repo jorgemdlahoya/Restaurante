@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { ErrorApi } from '../api/cliente';
@@ -10,12 +10,22 @@ import { RutaProtegida } from '../rutas/RutaProtegida';
 import { claveMiSesion, obtenerMiSesion, type SucursalDeSesion } from '../sesion/miSesion';
 import { useSesion } from '../sesion/ProveedorSesion';
 import { listarSucursales } from '../sucursales/api';
-import { claveDisponibilidad, obtenerDisponibilidad } from './api';
+import {
+  cambiarDisponibilidadPlatillo,
+  cambiarDisponibilidadVariante,
+  claveDisponibilidad,
+  conPlatillo,
+  conVariante,
+  obtenerDisponibilidad,
+  type Disponibilidad,
+} from './api';
+import { filtrarPorNombre } from './buscarPlatillos';
 import estilos from './DisponibilidadPagina.module.css';
 import { ListaDisponibilidad } from './ListaDisponibilidad';
 
 export const AVISO_SOLO_LECTURA = 'Sólo el administrador o la cocina pueden cambiar la disponibilidad.';
 export const SUCURSAL_NO_DISPONIBLE = 'Sucursal no disponible';
+export const AVISO_SIN_COINCIDENCIAS = 'Ningún platillo coincide con la búsqueda.';
 
 /** `/r/{slug}/disponibilidad`: lo agotado en cada sucursal (010/RF-09). */
 export function DisponibilidadPagina() {
@@ -66,6 +76,29 @@ function Agotados({ slugRestaurante }: { slugRestaurante: string }) {
 
   const errorSucursales = todas.error ?? miSesion.error;
 
+  // 010/RF-11: sin confirmación; la respuesta reemplaza el estado en la caché y un error lo deja igual.
+  const consultas = useQueryClient();
+  const clave = claveDisponibilidad(slugRestaurante, sucursal?.slug ?? '');
+  const cambiarPlatillo = useMutation({
+    mutationFn: ({ platilloId, agotado }: { platilloId: string; agotado: boolean }) =>
+      cambiarDisponibilidadPlatillo(token, slugRestaurante, sucursal!.slug, platilloId, agotado),
+    onSuccess: (platillo) =>
+      consultas.setQueryData<Disponibilidad>(clave, (d) => (d ? conPlatillo(d, platillo) : d)),
+  });
+  const cambiarVariante = useMutation({
+    mutationFn: ({ varianteId, agotada }: { varianteId: string; agotada: boolean }) =>
+      cambiarDisponibilidadVariante(token, slugRestaurante, sucursal!.slug, varianteId, agotada),
+    onSuccess: (r) => consultas.setQueryData<Disponibilidad>(clave, (d) => (d ? conVariante(d, r.id, r.agotada) : d)),
+  });
+  const errorCambio = cambiarPlatillo.error ?? cambiarVariante.error;
+
+  // 010/RF-12: búsqueda por nombre de platillo.
+  const idBuscador = useId();
+  const [busqueda, setBusqueda] = useState('');
+  const visibles = disponibilidad.data
+    ? { categorias: filtrarPorNombre(disponibilidad.data.categorias, busqueda) }
+    : undefined;
+
   return (
     <>
       <h1 className={estilos.titulo}>Agotados</h1>
@@ -98,7 +131,32 @@ function Agotados({ slugRestaurante }: { slugRestaurante: string }) {
             : mensajeDeError(disponibilidad.error, 'No se pudo cargar la disponibilidad.')}
         </p>
       )}
-      {disponibilidad.data && <ListaDisponibilidad disponibilidad={disponibilidad.data} puedeCambiar={puedeCambiar} />}
+      {errorCambio && <p role="alert">{mensajeDeError(errorCambio, 'No se pudo cambiar la disponibilidad.')}</p>}
+      {disponibilidad.data && (
+        <>
+          <div className={estilos.buscador}>
+            <label htmlFor={idBuscador}>Buscar platillo</label>
+            <input id={idBuscador} type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+          </div>
+          {visibles && visibles.categorias.length === 0 && disponibilidad.data.categorias.length > 0 ? (
+            <p>{AVISO_SIN_COINCIDENCIAS}</p>
+          ) : (
+            <ListaDisponibilidad
+              disponibilidad={visibles ?? disponibilidad.data}
+              puedeCambiar={puedeCambiar}
+              ocupado={cambiarPlatillo.isPending || cambiarVariante.isPending}
+              onCambiarPlatillo={(p, agotado) => {
+                cambiarVariante.reset();
+                cambiarPlatillo.mutate({ platilloId: p.id, agotado });
+              }}
+              onCambiarVariante={(v, agotada) => {
+                cambiarPlatillo.reset();
+                cambiarVariante.mutate({ varianteId: v.id, agotada });
+              }}
+            />
+          )}
+        </>
+      )}
     </>
   );
 }

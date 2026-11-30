@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import type { Disponibilidad } from './api';
 import { ListaDisponibilidad } from './ListaDisponibilidad';
 
@@ -49,6 +50,29 @@ describe('ListaDisponibilidad', () => {
 
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(within(fila('Pozole verde')).getByText('Agotado')).toBeInTheDocument();
+  });
+
+  it('010/RF-11: al pulsar llama con el valor contrario', async () => {
+    const onCambiarPlatillo = vi.fn();
+    const onCambiarVariante = vi.fn();
+    render(
+      <ListaDisponibilidad
+        disponibilidad={MENU}
+        puedeCambiar
+        onCambiarPlatillo={onCambiarPlatillo}
+        onCambiarVariante={onCambiarVariante}
+      />,
+    );
+
+    await userEvent.click(within(fila('Pozole rojo')).getByRole('button', { name: 'Agotado' }));
+    await userEvent.click(within(fila('Pozole verde')).getByRole('button', { name: 'Disponible' }));
+    await userEvent.click(within(fila('Pozole rojo · Chico')).getByRole('button', { name: 'Disponible' }));
+
+    expect(onCambiarPlatillo.mock.calls.map(([p, agotado]) => [p.id, agotado])).toEqual([
+      ['p1', true],
+      ['p2', false],
+    ]);
+    expect(onCambiarVariante).toHaveBeenCalledWith(expect.objectContaining({ id: 'v2' }), false);
   });
 
   it('010/RF-10: sin categorías se ve el aviso', () => {
