@@ -78,17 +78,22 @@ function Agotados({ slugRestaurante }: { slugRestaurante: string }) {
 
   // 010/RF-11: sin confirmación; la respuesta reemplaza el estado en la caché y un error lo deja igual.
   const consultas = useQueryClient();
-  const clave = claveDisponibilidad(slugRestaurante, sucursal?.slug ?? '');
+  // La sucursal viaja en las variables: una respuesta tardía de Centro no se escribe en la caché de Norte.
   const cambiarPlatillo = useMutation({
-    mutationFn: ({ platilloId, agotado }: { platilloId: string; agotado: boolean }) =>
-      cambiarDisponibilidadPlatillo(token, slugRestaurante, sucursal!.slug, platilloId, agotado),
-    onSuccess: (platillo) =>
-      consultas.setQueryData<Disponibilidad>(clave, (d) => (d ? conPlatillo(d, platillo) : d)),
+    mutationFn: ({ sucursal: slugSucursal, platilloId, agotado }: { sucursal: string; platilloId: string; agotado: boolean }) =>
+      cambiarDisponibilidadPlatillo(token, slugRestaurante, slugSucursal, platilloId, agotado),
+    onSuccess: (platillo, variables) =>
+      consultas.setQueryData<Disponibilidad>(claveDisponibilidad(slugRestaurante, variables.sucursal), (d) =>
+        d ? conPlatillo(d, platillo) : d,
+      ),
   });
   const cambiarVariante = useMutation({
-    mutationFn: ({ varianteId, agotada }: { varianteId: string; agotada: boolean }) =>
-      cambiarDisponibilidadVariante(token, slugRestaurante, sucursal!.slug, varianteId, agotada),
-    onSuccess: (r) => consultas.setQueryData<Disponibilidad>(clave, (d) => (d ? conVariante(d, r.id, r.agotada) : d)),
+    mutationFn: ({ sucursal: slugSucursal, varianteId, agotada }: { sucursal: string; varianteId: string; agotada: boolean }) =>
+      cambiarDisponibilidadVariante(token, slugRestaurante, slugSucursal, varianteId, agotada),
+    onSuccess: (r, variables) =>
+      consultas.setQueryData<Disponibilidad>(claveDisponibilidad(slugRestaurante, variables.sucursal), (d) =>
+        d ? conVariante(d, r.id, r.agotada) : d,
+      ),
   });
   const errorCambio = cambiarPlatillo.error ?? cambiarVariante.error;
 
@@ -105,7 +110,12 @@ function Agotados({ slugRestaurante }: { slugRestaurante: string }) {
       {sucursales && sucursales.length > 1 && (
         <div className={estilos.selector}>
           <label htmlFor={idSelector}>Sucursal</label>
-          <select id={idSelector} value={sucursal?.slug} onChange={(e) => setElegida(e.target.value)}>
+          <select id={idSelector} value={sucursal?.slug} onChange={(e) => {
+              cambiarPlatillo.reset();
+              cambiarVariante.reset();
+              setElegida(e.target.value);
+            }}
+          >
             {sucursales.map((s) => (
               <option key={s.slug} value={s.slug}>
                 {s.nombre}
@@ -147,11 +157,11 @@ function Agotados({ slugRestaurante }: { slugRestaurante: string }) {
               ocupado={cambiarPlatillo.isPending || cambiarVariante.isPending}
               onCambiarPlatillo={(p, agotado) => {
                 cambiarVariante.reset();
-                cambiarPlatillo.mutate({ platilloId: p.id, agotado });
+                cambiarPlatillo.mutate({ sucursal: sucursal!.slug, platilloId: p.id, agotado });
               }}
               onCambiarVariante={(v, agotada) => {
                 cambiarPlatillo.reset();
-                cambiarVariante.mutate({ varianteId: v.id, agotada });
+                cambiarVariante.mutate({ sucursal: sucursal!.slug, varianteId: v.id, agotada });
               }}
             />
           )}

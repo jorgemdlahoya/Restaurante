@@ -339,8 +339,8 @@ public sealed class DisponibilidadIntegracionTests(PostgresFixture postgres)
         Assert.Equal(chica.Id, restante.VarianteId);
     }
 
-    [Fact(DisplayName = "010/RF-02: una marca repetida viola la clave primaria y el usuario se exige")]
-    public async Task Marca_repetida_viola_la_clave_primaria_y_el_usuario_se_exige()
+    [Fact(DisplayName = "010/RF-02: una marca repetida se absorbe y queda una sola fila; el usuario se exige")]
+    public async Task Marca_repetida_se_absorbe_y_queda_una_sola_fila_y_el_usuario_se_exige()
     {
         var cadena = await BaseMigradaAsync();
         var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
@@ -417,6 +417,149 @@ public sealed class DisponibilidadIntegracionTests(PostgresFixture postgres)
 
         await using var verificacion = PostgresFixture.CrearContexto(cadena, r, centro);
         Assert.True((await verificacion.Categorias.SingleAsync(c => c.Id == categoria.Id)).Activa);
+    }
+
+    [Fact(DisplayName = "010/RF-02: quitar la misma marca dos veces a la vez no falla")]
+    public async Task Quitar_la_misma_marca_de_platillo_dos_veces_a_la_vez_no_falla()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var centro = await SembrarSucursalAsync(cadena, r, "centro", "+525500000001");
+        var usuario = await SembrarUsuarioAsync(cadena, r, centro, "ana");
+        var categoria = await SembrarCategoriaAsync(cadena, r, "Sopas");
+        var platillo = await SembrarPlatilloAsync(cadena, r, categoria.Id, "Pozole");
+        await MarcarPlatilloAsync(cadena, r, centro, platillo.Id, usuario);
+
+        await using var ctx1 = PostgresFixture.CrearContexto(cadena, r, centro);
+        await using var ctx2 = PostgresFixture.CrearContexto(cadena, r, centro);
+        var repo1 = Repo(ctx1, r);
+        var repo2 = Repo(ctx2, r);
+        repo1.Quitar((await repo1.ObtenerPlatilloAgotadoAsync(platillo.Id, CancellationToken.None))!);
+        repo2.Quitar((await repo2.ObtenerPlatilloAgotadoAsync(platillo.Id, CancellationToken.None))!);
+
+        await repo1.GuardarCambiosAsync(CancellationToken.None);
+        await repo2.GuardarCambiosAsync(CancellationToken.None);
+
+        Assert.Empty(ctx2.ChangeTracker.Entries<PlatilloAgotado>());
+        await using var lectura = PostgresFixture.CrearContexto(cadena, r, centro);
+        Assert.Empty(await Repo(lectura, r).ListarPlatillosAgotadosAsync(CancellationToken.None));
+    }
+
+    [Fact(DisplayName = "010/RF-03: quitar la misma marca de variante dos veces a la vez no falla")]
+    public async Task Quitar_la_misma_marca_de_variante_dos_veces_a_la_vez_no_falla()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var centro = await SembrarSucursalAsync(cadena, r, "centro", "+525500000001");
+        var usuario = await SembrarUsuarioAsync(cadena, r, centro, "ana");
+        var categoria = await SembrarCategoriaAsync(cadena, r, "Sopas");
+        var platillo = await SembrarPlatilloAsync(cadena, r, categoria.Id, "Pozole");
+        var variante = await SembrarVarianteAsync(cadena, r, platillo.Id, "Grande");
+        await MarcarVarianteAsync(cadena, r, centro, variante.Id, usuario);
+
+        await using var ctx1 = PostgresFixture.CrearContexto(cadena, r, centro);
+        await using var ctx2 = PostgresFixture.CrearContexto(cadena, r, centro);
+        var repo1 = Repo(ctx1, r);
+        var repo2 = Repo(ctx2, r);
+        repo1.Quitar((await repo1.ObtenerVarianteAgotadaAsync(variante.Id, CancellationToken.None))!);
+        repo2.Quitar((await repo2.ObtenerVarianteAgotadaAsync(variante.Id, CancellationToken.None))!);
+
+        await repo1.GuardarCambiosAsync(CancellationToken.None);
+        await repo2.GuardarCambiosAsync(CancellationToken.None);
+
+        Assert.Empty(ctx2.ChangeTracker.Entries<VarianteAgotada>());
+        await using var lectura = PostgresFixture.CrearContexto(cadena, r, centro);
+        Assert.Empty(await Repo(lectura, r).ListarVariantesAgotadasAsync(CancellationToken.None));
+    }
+
+    [Fact(DisplayName = "010/RF-02: un borrado concurrente de marca junto con otro cambio no se absorbe")]
+    public async Task Borrado_concurrente_de_marca_junto_con_otro_cambio_no_se_absorbe()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var centro = await SembrarSucursalAsync(cadena, r, "centro", "+525500000001");
+        var usuario = await SembrarUsuarioAsync(cadena, r, centro, "ana");
+        var categoria = await SembrarCategoriaAsync(cadena, r, "Sopas");
+        var platillo = await SembrarPlatilloAsync(cadena, r, categoria.Id, "Pozole");
+        await MarcarPlatilloAsync(cadena, r, centro, platillo.Id, usuario);
+
+        await using var ctx1 = PostgresFixture.CrearContexto(cadena, r, centro);
+        await using var ctx2 = PostgresFixture.CrearContexto(cadena, r, centro);
+        var repo1 = Repo(ctx1, r);
+        var repo2 = Repo(ctx2, r);
+        repo1.Quitar((await repo1.ObtenerPlatilloAgotadoAsync(platillo.Id, CancellationToken.None))!);
+        repo2.Quitar((await repo2.ObtenerPlatilloAgotadoAsync(platillo.Id, CancellationToken.None))!);
+        (await ctx2.Categorias.SingleAsync(c => c.Id == categoria.Id)).Desactivar();
+
+        await repo1.GuardarCambiosAsync(CancellationToken.None);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => repo2.GuardarCambiosAsync(CancellationToken.None));
+
+        await using var verificacion = PostgresFixture.CrearContexto(cadena, r, centro);
+        Assert.True((await verificacion.Categorias.SingleAsync(c => c.Id == categoria.Id)).Activa);
+    }
+
+    private sealed class ContadorDeComandos : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public int Total { get; private set; }
+
+        public override System.Data.Common.DbDataReader ReaderExecuted(
+            System.Data.Common.DbCommand comando,
+            Microsoft.EntityFrameworkCore.Diagnostics.CommandExecutedEventData datos,
+            System.Data.Common.DbDataReader resultado)
+        {
+            Total++;
+            return resultado;
+        }
+
+        public override ValueTask<System.Data.Common.DbDataReader> ReaderExecutedAsync(
+            System.Data.Common.DbCommand comando,
+            Microsoft.EntityFrameworkCore.Diagnostics.CommandExecutedEventData datos,
+            System.Data.Common.DbDataReader resultado,
+            CancellationToken ct = default)
+        {
+            Total++;
+            return ValueTask.FromResult(resultado);
+        }
+    }
+
+    private static async Task<int> ContarConsultasDelGetAsync(string cadena, Guid r, Guid sucursal)
+    {
+        var contador = new ContadorDeComandos();
+        var opciones = new DbContextOptionsBuilder<RestauranteDbContext>().UseNpgsql(cadena).AddInterceptors(contador).Options;
+        await using var ctx = new RestauranteDbContext(opciones, new ContextoRestauranteFijo(r), new ContextoSucursalFijo(sucursal));
+        var repo = Repo(ctx, r);
+        await repo.CargarMenuALaVentaAsync(CancellationToken.None);
+        await repo.ListarPlatillosAgotadosAsync(CancellationToken.None);
+        await repo.ListarVariantesAgotadasAsync(CancellationToken.None);
+        return contador.Total;
+    }
+
+    [Fact(DisplayName = "010/RNF-02: GET de disponibilidad hace un número fijo de consultas")]
+    public async Task Get_de_disponibilidad_hace_un_numero_fijo_de_consultas()
+    {
+        var cadenaUno = await BaseMigradaAsync();
+        var cadenaCinco = await BaseMigradaAsync();
+        var conteos = new List<int>();
+        foreach (var (cadena, n) in new[] { (cadenaUno, 1), (cadenaCinco, 5) })
+        {
+            var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+            var centro = await SembrarSucursalAsync(cadena, r, "centro", "+525500000001");
+            var usuario = await SembrarUsuarioAsync(cadena, r, centro, "ana");
+            var categoria = await SembrarCategoriaAsync(cadena, r, "Sopas");
+            for (var i = 0; i < n; i++)
+            {
+                var platillo = await SembrarPlatilloAsync(cadena, r, categoria.Id, $"Platillo {i}");
+                var variante = await SembrarVarianteAsync(cadena, r, platillo.Id, "Grande");
+                await SembrarVarianteAsync(cadena, r, platillo.Id, "Chica");
+                await MarcarPlatilloAsync(cadena, r, centro, platillo.Id, usuario);
+                await MarcarVarianteAsync(cadena, r, centro, variante.Id, usuario);
+            }
+
+            conteos.Add(await ContarConsultasDelGetAsync(cadena, r, centro));
+        }
+
+        Assert.True(conteos[0] > 0);
+        Assert.Equal(conteos[0], conteos[1]);
     }
 
     [Fact(DisplayName = "010/RF-03: dos marcas simultáneas de la misma variante dejan una sola fila sin error")]

@@ -324,8 +324,12 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   `AsNoTracking` (categorías activas, sus platillos activos y sus variantes activas, sin eliminados por el filtro) y
   no ordena. Los `…ParaModificarAsync` usan `IgnoreQueryFilters()` y acotan a mano con
   `RestauranteId == IContextoRestaurante.RestauranteId`, para ver las marcas de todas las sucursales del
-  restaurante (borrar un platillo limpia todas) sin tocar otro restaurante. `GuardarCambiosAsync` no traduce
-  errores: la idempotencia se comprueba antes de agregar.
+  restaurante (borrar un platillo limpia todas) sin tocar otro restaurante. `GuardarCambiosAsync` absorbe dos
+  carreras de peticiones simultáneas, ambas idempotentes: la violación de la clave primaria al agregar la misma
+  marca (`DbUpdateException` con `23505` sobre `pk_platillos_agotados` o `pk_variantes_agotadas`) y el
+  `DbUpdateConcurrencyException` al quitar una marca que otra petición ya borró. Sólo se absorben cuando lo
+  pendiente son únicamente marcas (`Added` en el primer caso, `Deleted` en el segundo); con cualquier otro cambio
+  pendiente se relanza.
 
 ## Directorio público de sucursales (feature 008)
 

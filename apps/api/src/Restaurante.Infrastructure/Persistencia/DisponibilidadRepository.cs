@@ -70,8 +70,9 @@ public sealed class DisponibilidadRepository(RestauranteDbContext contexto, ICon
 
     /// <summary>
     /// Guarda. Si dos peticiones marcan a la vez lo mismo, la segunda choca con la clave primaria: la marca ya existe,
-    /// que es el estado pedido, así que se trata como éxito (idempotencia, 010/RF-02 y RF-03). Cualquier otro error
-    /// se relanza.
+    /// que es el estado pedido, así que se trata como éxito (idempotencia, 010/RF-02 y RF-03). Lo mismo si dos
+    /// peticiones quitan a la vez la misma marca: el segundo borrado afecta 0 filas y la marca ya no existe. Cualquier
+    /// otro error, o cualquier otro cambio pendiente además de las marcas, se relanza.
     /// </summary>
     public async Task GuardarCambiosAsync(CancellationToken ct)
     {
@@ -79,27 +80,38 @@ public sealed class DisponibilidadRepository(RestauranteDbContext contexto, ICon
         {
             await contexto.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (EsMarcaDuplicada(ex) && SoloHayMarcasNuevas())
+        catch (DbUpdateException ex) when (EsMarcaDuplicada(ex) && SoloHayMarcas(EntityState.Added))
         {
             // Sólo había marcas por agregar: se desenganchan para no dejar el contexto sucio.
-            foreach (var entrada in contexto.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
-            {
-                entrada.State = EntityState.Detached;
-            }
+            DesengancharMarcas(EntityState.Added);
+        }
+        catch (DbUpdateConcurrencyException) when (SoloHayMarcas(EntityState.Deleted))
+        {
+            // Sólo había marcas por borrar y otra petición ya las borró: el estado pedido ya se cumple.
+            DesengancharMarcas(EntityState.Deleted);
         }
     }
 
     /// <summary>
     /// SaveChanges es una transacción única: si había otros cambios además de las marcas, se habrían revertido, así
-    /// que absorber el error los perdería en silencio. Sólo se absorbe si lo pendiente son marcas <c>Added</c>.
+    /// que absorber el error los perdería en silencio. Sólo se absorbe si lo pendiente son marcas en el estado dado
+    /// (y hay al menos una).
     /// </summary>
-    private bool SoloHayMarcasNuevas() =>
+    private bool SoloHayMarcas(EntityState estado) =>
         contexto.ChangeTracker.Entries().All(e => e.State switch
         {
             EntityState.Unchanged or EntityState.Detached => true,
-            EntityState.Added => e.Entity is PlatilloAgotado or VarianteAgotada,
+            _ when e.State == estado => e.Entity is PlatilloAgotado or VarianteAgotada,
             _ => false,
         });
+
+    private void DesengancharMarcas(EntityState estado)
+    {
+        foreach (var entrada in contexto.ChangeTracker.Entries().Where(e => e.State == estado).ToList())
+        {
+            entrada.State = EntityState.Detached;
+        }
+    }
 
     private static bool EsMarcaDuplicada(DbUpdateException ex) =>
         ex.InnerException is PostgresException
