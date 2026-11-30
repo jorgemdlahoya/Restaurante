@@ -79,15 +79,27 @@ public sealed class DisponibilidadRepository(RestauranteDbContext contexto, ICon
         {
             await contexto.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (EsMarcaDuplicada(ex))
+        catch (DbUpdateException ex) when (EsMarcaDuplicada(ex) && SoloHayMarcasNuevas())
         {
-            // Desengancha las altas que fallaron para no dejar el contexto sucio.
-            foreach (var entrada in ex.Entries.Where(e => e.State == EntityState.Added))
+            // Sólo había marcas por agregar: se desenganchan para no dejar el contexto sucio.
+            foreach (var entrada in contexto.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
             {
                 entrada.State = EntityState.Detached;
             }
         }
     }
+
+    /// <summary>
+    /// SaveChanges es una transacción única: si había otros cambios además de las marcas, se habrían revertido, así
+    /// que absorber el error los perdería en silencio. Sólo se absorbe si lo pendiente son marcas <c>Added</c>.
+    /// </summary>
+    private bool SoloHayMarcasNuevas() =>
+        contexto.ChangeTracker.Entries().All(e => e.State switch
+        {
+            EntityState.Unchanged or EntityState.Detached => true,
+            EntityState.Added => e.Entity is PlatilloAgotado or VarianteAgotada,
+            _ => false,
+        });
 
     private static bool EsMarcaDuplicada(DbUpdateException ex) =>
         ex.InnerException is PostgresException

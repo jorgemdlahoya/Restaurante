@@ -314,6 +314,31 @@ public sealed class DisponibilidadIntegracionTests(PostgresFixture postgres)
         Assert.Equal([platillo.Id], await Repo(lectura, r).ListarPlatillosAgotadosAsync(CancellationToken.None));
     }
 
+    [Fact(DisplayName = "010/RF-02: una marca duplicada junto con otro cambio no se absorbe")]
+    public async Task Marca_duplicada_junto_con_otro_cambio_no_se_absorbe()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var centro = await SembrarSucursalAsync(cadena, r, "centro", "+525500000001");
+        var usuario = await SembrarUsuarioAsync(cadena, r, centro, "ana");
+        var categoria = await SembrarCategoriaAsync(cadena, r, "Sopas");
+        var platillo = await SembrarPlatilloAsync(cadena, r, categoria.Id, "Pozole");
+        await MarcarPlatilloAsync(cadena, r, centro, platillo.Id, usuario);
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r, centro))
+        {
+            var repo = Repo(ctx, r);
+            var cargada = await ctx.Categorias.SingleAsync(c => c.Id == categoria.Id);
+            cargada.Desactivar();
+            repo.Agregar(PlatilloAgotado.Crear(r, centro, platillo.Id, usuario, Ahora));
+
+            await Assert.ThrowsAsync<DbUpdateException>(() => repo.GuardarCambiosAsync(CancellationToken.None));
+        }
+
+        await using var verificacion = PostgresFixture.CrearContexto(cadena, r, centro);
+        Assert.True((await verificacion.Categorias.SingleAsync(c => c.Id == categoria.Id)).Activa);
+    }
+
     [Fact(DisplayName = "010/RF-03: dos marcas simultáneas de la misma variante dejan una sola fila sin error")]
     public async Task Dos_marcas_simultaneas_de_la_misma_variante_dejan_una_sola_fila()
     {
