@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Features.Disponibilidad;
 using Restaurante.Domain.Menu;
@@ -67,6 +68,31 @@ public sealed class DisponibilidadRepository(RestauranteDbContext contexto, ICon
 
     public void Quitar(VarianteAgotada marca) => contexto.VariantesAgotadas.Remove(marca);
 
-    // No traduce errores: la idempotencia se garantiza comprobando antes de agregar.
-    public Task GuardarCambiosAsync(CancellationToken ct) => contexto.SaveChangesAsync(ct);
+    /// <summary>
+    /// Guarda. Si dos peticiones marcan a la vez lo mismo, la segunda choca con la clave primaria: la marca ya existe,
+    /// que es el estado pedido, así que se trata como éxito (idempotencia, 010/RF-02 y RF-03). Cualquier otro error
+    /// se relanza.
+    /// </summary>
+    public async Task GuardarCambiosAsync(CancellationToken ct)
+    {
+        try
+        {
+            await contexto.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (EsMarcaDuplicada(ex))
+        {
+            // Desengancha las altas que fallaron para no dejar el contexto sucio.
+            foreach (var entrada in ex.Entries.Where(e => e.State == EntityState.Added))
+            {
+                entrada.State = EntityState.Detached;
+            }
+        }
+    }
+
+    private static bool EsMarcaDuplicada(DbUpdateException ex) =>
+        ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: PlatilloAgotadoConfiguration.ClavePrimaria or VarianteAgotadaConfiguration.ClavePrimaria,
+        };
 }

@@ -253,7 +253,7 @@ public sealed class DisponibilidadIntegracionTests(PostgresFixture postgres)
         await using var verificacion = PostgresFixture.CrearContexto(cadena, a, centroA);
         var platillosRestantes = await verificacion.Set<PlatilloAgotado>().IgnoreQueryFilters()
             .Select(m => m.PlatilloId).ToListAsync();
-        Assert.Equal([otroA.Id, platilloB.Id], platillosRestantes.Order());
+        Assert.Equal(new[] { otroA.Id, platilloB.Id }.Order(), platillosRestantes.Order());
         var variantesRestantes = await verificacion.Set<VarianteAgotada>().IgnoreQueryFilters()
             .Select(m => m.VarianteId).ToListAsync();
         Assert.Equal([varianteB.Id], variantesRestantes);
@@ -273,22 +273,70 @@ public sealed class DisponibilidadIntegracionTests(PostgresFixture postgres)
         await MarcarPlatilloAsync(cadena, r, centro, platillo.Id, usuario);
         await MarcarVarianteAsync(cadena, r, centro, variante.Id, usuario);
 
-        var repetidaPlatillo = await Assert.ThrowsAsync<DbUpdateException>(
-            () => MarcarPlatilloAsync(cadena, r, centro, platillo.Id, usuario));
-        var pgPlatillo = Assert.IsType<PostgresException>(repetidaPlatillo.InnerException);
-        Assert.Equal(PostgresErrorCodes.UniqueViolation, pgPlatillo.SqlState);
-        Assert.Equal(PlatilloAgotadoConfiguration.ClavePrimaria, pgPlatillo.ConstraintName);
-
-        var repetidaVariante = await Assert.ThrowsAsync<DbUpdateException>(
-            () => MarcarVarianteAsync(cadena, r, centro, variante.Id, usuario));
-        var pgVariante = Assert.IsType<PostgresException>(repetidaVariante.InnerException);
-        Assert.Equal(PostgresErrorCodes.UniqueViolation, pgVariante.SqlState);
-        Assert.Equal(VarianteAgotadaConfiguration.ClavePrimaria, pgVariante.ConstraintName);
+        // Repetir la marca ya no es un error (idempotencia): el repositorio absorbe la violación de la clave primaria.
+        await MarcarPlatilloAsync(cadena, r, centro, platillo.Id, usuario);
+        await MarcarVarianteAsync(cadena, r, centro, variante.Id, usuario);
+        await using (var lectura = PostgresFixture.CrearContexto(cadena, r, centro))
+        {
+            Assert.Single(await Repo(lectura, r).ListarPlatillosAgotadosAsync(CancellationToken.None));
+            Assert.Single(await Repo(lectura, r).ListarVariantesAgotadasAsync(CancellationToken.None));
+        }
 
         var otroPlatillo = await SembrarPlatilloAsync(cadena, r, categoria.Id, "Menudo");
         var sinUsuario = await Assert.ThrowsAsync<DbUpdateException>(
             () => MarcarPlatilloAsync(cadena, r, centro, otroPlatillo.Id, Guid.NewGuid()));
         Assert.Equal(
             PostgresErrorCodes.ForeignKeyViolation, Assert.IsType<PostgresException>(sinUsuario.InnerException).SqlState);
+    }
+
+    [Fact(DisplayName = "010/RF-02: dos marcas simultáneas del mismo platillo dejan una sola fila sin error")]
+    public async Task Dos_marcas_simultaneas_del_mismo_platillo_dejan_una_sola_fila()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var centro = await SembrarSucursalAsync(cadena, r, "centro", "+525500000001");
+        var usuario = await SembrarUsuarioAsync(cadena, r, centro, "ana");
+        var categoria = await SembrarCategoriaAsync(cadena, r, "Sopas");
+        var platillo = await SembrarPlatilloAsync(cadena, r, categoria.Id, "Pozole");
+
+        await using var ctx1 = PostgresFixture.CrearContexto(cadena, r, centro);
+        await using var ctx2 = PostgresFixture.CrearContexto(cadena, r, centro);
+        var repo1 = Repo(ctx1, r);
+        var repo2 = Repo(ctx2, r);
+        repo1.Agregar(PlatilloAgotado.Crear(r, centro, platillo.Id, usuario, Ahora));
+        repo2.Agregar(PlatilloAgotado.Crear(r, centro, platillo.Id, usuario, Ahora));
+
+        await repo1.GuardarCambiosAsync(CancellationToken.None);
+        await repo2.GuardarCambiosAsync(CancellationToken.None);
+
+        Assert.DoesNotContain(ctx2.ChangeTracker.Entries<PlatilloAgotado>(), e => e.State == EntityState.Added);
+        await using var lectura = PostgresFixture.CrearContexto(cadena, r, centro);
+        Assert.Equal([platillo.Id], await Repo(lectura, r).ListarPlatillosAgotadosAsync(CancellationToken.None));
+    }
+
+    [Fact(DisplayName = "010/RF-03: dos marcas simultáneas de la misma variante dejan una sola fila sin error")]
+    public async Task Dos_marcas_simultaneas_de_la_misma_variante_dejan_una_sola_fila()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var centro = await SembrarSucursalAsync(cadena, r, "centro", "+525500000001");
+        var usuario = await SembrarUsuarioAsync(cadena, r, centro, "ana");
+        var categoria = await SembrarCategoriaAsync(cadena, r, "Sopas");
+        var platillo = await SembrarPlatilloAsync(cadena, r, categoria.Id, "Pozole");
+        var variante = await SembrarVarianteAsync(cadena, r, platillo.Id, "Grande");
+
+        await using var ctx1 = PostgresFixture.CrearContexto(cadena, r, centro);
+        await using var ctx2 = PostgresFixture.CrearContexto(cadena, r, centro);
+        var repo1 = Repo(ctx1, r);
+        var repo2 = Repo(ctx2, r);
+        repo1.Agregar(VarianteAgotada.Crear(r, centro, variante.Id, usuario, Ahora));
+        repo2.Agregar(VarianteAgotada.Crear(r, centro, variante.Id, usuario, Ahora));
+
+        await repo1.GuardarCambiosAsync(CancellationToken.None);
+        await repo2.GuardarCambiosAsync(CancellationToken.None);
+
+        Assert.DoesNotContain(ctx2.ChangeTracker.Entries<VarianteAgotada>(), e => e.State == EntityState.Added);
+        await using var lectura = PostgresFixture.CrearContexto(cadena, r, centro);
+        Assert.Equal([variante.Id], await Repo(lectura, r).ListarVariantesAgotadasAsync(CancellationToken.None));
     }
 }
