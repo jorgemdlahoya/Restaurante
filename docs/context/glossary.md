@@ -120,6 +120,11 @@
   (010/RF-01); `GET /api/r/{slug}/s/{sucursal}/disponibilidad` (administrador general o de sucursal, cocinero y cajero; 404
   `Sucursal no disponible` si no es del personal). Sólo activos, sin categorías vacías ni platillos sin variantes activas;
   orden por `orden`/nombre y variantes por precio/nombre. `DisponibilidadPlatilloDto.Desde(...)` lo reutiliza el `PUT`.
+  Marcar (010/RF-02..05, RF-08): `PUT …/disponibilidad/platillos/{platilloId}` con `{ agotado }` → 200 `DisponibilidadPlatilloDto`;
+  `PUT …/disponibilidad/variantes/{varianteId}` con `{ agotada }` → 200 `{ id, agotada }` (administrador general o de
+  sucursal y cocinero; el cajero recibe 403). 400 `El estado es obligatorio` (no booleano: `El cuerpo de la petición no es
+  válido.`), 404 `Platillo no encontrado`/`Variante no encontrada`. Idempotente (una sola marca, `MarcadoPor`/`MarcadoEn`);
+  no caduca al día siguiente.
 - **Estado de atención / EstadoAtencionDto**: `{ abierta, mensaje? }` (horario + cierres + zona de la sucursal);
   `GET /api/r/{slug}/s/{sucursal}/estado` público sin token; 404 `Sucursal no disponible` si no existe o está inactiva.
 - **EstadoAtencionDetalle** (008/RF-02): `{ Abierta, DiaApertura?, HoraApertura? }` de `CalculadoraEstadoAtencion.CalcularDetalle`;

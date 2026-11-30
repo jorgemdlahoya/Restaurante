@@ -367,7 +367,20 @@ con `DisponibilidadPlatilloDto { id, nombre, agotado, variantes: [{ id, nombre, 
 404 `Sucursal no disponible` para la sucursal que no es del personal) lleva sólo categorías activas, sus platillos activos
 y sus variantes activas, mostrando todas con su marca; no hay categorías vacías ni platillos sin variantes activas. Orden:
 categorías y platillos por `orden` y nombre; variantes por `precio` y nombre. `DisponibilidadPlatilloDto.Desde(platillo,
-activas, agotado, variantesAgotadas)` arma el platillo y lo reutiliza el `PUT` de T-04.
+activas, agotado, variantesAgotadas)` arma el platillo y lo reutiliza el `PUT` de platillo.
+
+**Marcar agotado (010/RF-02, RF-03, RF-04, RF-05, RF-08).** `PUT /api/r/{slug}/s/{sucursal}/disponibilidad/platillos/{platilloId}`
+con `{ agotado }` responde 200 `DisponibilidadPlatilloDto` (el platillo con sus variantes activas y su `agotada`);
+`PUT …/disponibilidad/variantes/{varianteId}` con `{ agotada }` responde 200 `{ id, agotada }`. Roles: `administrador_general`,
+`administrador_sucursal` y `cocinero` (el `cajero` recibe 403 `Acceso denegado`). Orden de comprobación: 400 (`agotado` o
+`agotada` ausente o nulo → `El estado es obligatorio`; un no booleano → `El cuerpo de la petición no es válido.`), 404 del
+destino (`Platillo no encontrado` / `Variante no encontrada`, también una variante de un platillo eliminado o de otro
+restaurante) y luego el cambio. Es idempotente: marcar `true` sin marca crea `PlatilloAgotado`/`VarianteAgotada` con
+`MarcadoPor` (usuario actual) y `MarcadoEn` (reloj) en la sucursal de la ruta; `false` con marca la quita; cualquier otro caso
+no hace nada ni guarda, de modo que un doble clic responde 200 las dos veces y deja una sola fila. Un platillo inactivo sí se
+puede marcar. La marca no caduca: sigue agotado al día siguiente hasta que alguien lo marque disponible. Comandos:
+`CambiarDisponibilidadPlatilloCommand(PlatilloId, bool? Agotado)` y `CambiarDisponibilidadVarianteCommand(VarianteId, bool?
+Agotada)` → `DisponibilidadVarianteEstadoDto(Id, Agotada)`.
 
 ## Estado de atención / EstadoAtencionDto
 
