@@ -422,6 +422,14 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   "Grupo"; `gruposDisponibles` no ofrece los ya vinculados al destino ni, en una variante, los del platillo; los 409
   se muestran como aviso general). Tras vincular o desvincular se invalidan `claveGruposDePlatillo` y
   `claveGrupos`. `pedirApi` devuelve `undefined` ante un cuerpo vacío (el 201 de los vínculos).
+  Opciones (feature 011): el catálogo de grupos añade la columna "Opciones" (`opcionesActivas`), la etiqueta
+  "Incompleto" si `completo` es falso y la acción "Opciones", que abre `OpcionesPagina`
+  (`/r/{slug}/menu/modificadores/{grupoId}/opciones`; enlace "Grupos de modificadores", título "Opciones de {grupo}"
+  con `textoRegla`, botón "Nueva opción", tabla con Orden, Nombre, Costo extra, Estado y Acciones, activar/desactivar
+  sin confirmación, eliminar con `DialogoConfirmacion`, "Grupo no encontrado" si el grupo no está en el catálogo o la
+  lista da 404). El grupo se toma de `listarGrupos`; tras cada cambio se invalidan `claveOpciones` y `claveGrupos`.
+  `avisoGrupo.ts`: `avisoIncompleto(minimo, activas)` (N = máx(mínimo, 1), singular con 1) y `formatearCostoExtra`
+  ("Sin costo" para 0). `apiOpciones.ts`: `claveOpciones`, listar, crear, editar, cambiar estado y eliminar.
 - `src/publico/` (feature 008, sin sesión): `api.ts` (`obtenerDirectorio` sin token, `claveDirectorio`), `whatsApp.ts`
   (`formatearWhatsApp`, `enlaceWhatsApp`), `TarjetaSucursal` (nombre, dirección, estado, WhatsApp en pestaña nueva y
   "Pedir en línea": enlace a `/r/{slug}/s/{sucursal}` si está abierta, botón deshabilitado si no) y `DirectorioPagina`

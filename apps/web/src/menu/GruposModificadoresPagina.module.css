@@ -116,3 +116,15 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* 011/RF-14: grupo que todavía no se puede ofrecer. */
+.incompleto {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.875rem;
+  background: color-mix(in srgb, var(--color-acento) 20%, transparent);
+  color: var(--color-oscuro);
+}

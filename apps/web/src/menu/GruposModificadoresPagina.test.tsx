@@ -17,6 +17,8 @@ const PICOSO = {
   esObligatorio: false,
   activo: true,
   platillosQueLoUsan: 1,
+  opcionesActivas: 3,
+  completo: true,
 };
 
 function montar() {

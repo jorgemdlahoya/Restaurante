@@ -8,7 +8,7 @@ import { ModificadoresPlatilloPagina } from './ModificadoresPlatilloPagina';
 
 const IDENTIDAD = { nombre: 'La Esquina', slug: 'la-esquina', paleta: {}, logoUrl: null };
 
-const PICOSO = { id: 'g1', nombre: 'Picoso', minimo: 0, maximo: 1, esObligatorio: false, activo: false, platillosQueLoUsan: 1 };
+const PICOSO = { id: 'g1', nombre: 'Picoso', minimo: 0, maximo: 1, esObligatorio: false, activo: false, platillosQueLoUsan: 1, opcionesActivas: 1, completo: true };
 
 function montar(platilloId = 'p1') {
   const enrutador = createMemoryRouter(

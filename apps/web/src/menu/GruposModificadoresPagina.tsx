@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useOutletContext } from 'react-router';
+import { Link, useOutletContext } from 'react-router';
 import { ErrorApi } from '../api/cliente';
 import { DialogoConfirmacion } from '../componentes/DialogoConfirmacion';
 import type { Identidad } from '../restaurante/api';
@@ -127,6 +127,7 @@ function CatalogoGrupos({ slugRestaurante }: { slugRestaurante: string }) {
                 <th scope="col">Regla</th>
                 <th scope="col">Tipo</th>
                 <th scope="col">Platillos</th>
+                <th scope="col">Opciones</th>
                 <th scope="col">Estado</th>
                 <th scope="col">Acciones</th>
               </tr>
@@ -139,9 +140,19 @@ function CatalogoGrupos({ slugRestaurante }: { slugRestaurante: string }) {
                   <td>{tipoGrupo(g.minimo)}</td>
                   <td>{g.platillosQueLoUsan}</td>
                   <td>
+                    {g.opcionesActivas}
+                    {!g.completo && <span className={estilos.incompleto}>Incompleto</span>}
+                  </td>
+                  <td>
                     <span className={g.activo ? estilos.activo : estilos.inactivo}>{g.activo ? 'Activo' : 'Inactivo'}</span>
                   </td>
                   <td className={estilos.acciones}>
+                    <Link
+                      className={estilos.secundario}
+                      to={`/r/${slugRestaurante}/menu/modificadores/${encodeURIComponent(g.id)}/opciones`}
+                    >
+                      Opciones
+                    </Link>
                     <button type="button" className={estilos.secundario} onClick={() => abrirFormulario({ modo: 'editar', grupo: g })}>
                       Editar
                     </button>
