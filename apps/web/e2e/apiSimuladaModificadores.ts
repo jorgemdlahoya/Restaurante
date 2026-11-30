@@ -10,6 +10,9 @@ export type GrupoSimulado = {
   esObligatorio: boolean;
   activo: boolean;
   platillosQueLoUsan: number;
+  /** 011/RF-13: opciones activas no eliminadas y si el grupo está completo. */
+  opcionesActivas: number;
+  completo: boolean;
 };
 
 function json(route: Route, status: number, cuerpo: unknown) {
@@ -54,6 +57,8 @@ export async function simularGrupos(page: Page, slugRestaurante: string, inicial
       esObligatorio: minimo > 0,
       activo: true,
       platillosQueLoUsan: 0,
+      opcionesActivas: 0,
+      completo: false,
     };
     grupos.push(nuevo);
     return json(route, 201, nuevo);
@@ -83,6 +88,7 @@ export async function simularGrupos(page: Page, slugRestaurante: string, inicial
       maximo: Number(cuerpo.maximo),
       esObligatorio: minimo > 0,
     });
+    grupos[indice].completo = estaCompleto(grupos[indice]);
     return json(route, 200, grupos[indice]);
   });
 
@@ -185,5 +191,19 @@ export async function simularGruposDePlatillo(
 export function grupo(
   parcial: Partial<GrupoSimulado> & Pick<GrupoSimulado, 'id' | 'nombre' | 'minimo' | 'maximo'>,
 ): GrupoSimulado {
-  return { esObligatorio: parcial.minimo > 0, activo: true, platillosQueLoUsan: 0, ...parcial };
+  // Por omisión el grupo tiene las opciones activas justas para estar completo (011/RF-12).
+  const opcionesActivas = parcial.opcionesActivas ?? Math.max(parcial.minimo, 1);
+  return {
+    esObligatorio: parcial.minimo > 0,
+    activo: true,
+    platillosQueLoUsan: 0,
+    completo: estaCompleto({ minimo: parcial.minimo, opcionesActivas }),
+    ...parcial,
+    opcionesActivas,
+  };
+}
+
+/** 011/RF-12: al menos una opción activa y al menos tantas como el mínimo. */
+export function estaCompleto(g: Pick<GrupoSimulado, 'minimo' | 'opcionesActivas'>): boolean {
+  return g.opcionesActivas >= Math.max(g.minimo, 1);
 }
