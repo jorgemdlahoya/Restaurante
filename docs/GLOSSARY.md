@@ -359,6 +359,16 @@ no pasado; `motivo` hasta 120 caracteres); `POST …/cierres/{id}/cancelar` lo c
 otra sucursal, ya cancelado o ya terminado responde 404 `Cierre no encontrado`. Los errores de fecha salen en las
 claves `inicio` y `fin`. Sólo `administrador_general`.
 
+## DisponibilidadDto
+
+Disponibilidad de una sucursal (010/RF-01): `{ categorias: [{ id, nombre, platillos: [DisponibilidadPlatilloDto] }] }`,
+con `DisponibilidadPlatilloDto { id, nombre, agotado, variantes: [{ id, nombre, agotada }] }`. `GET
+/api/r/{slug}/s/{sucursal}/disponibilidad` (200; `administrador_general`, `administrador_sucursal`, `cocinero` y `cajero`;
+404 `Sucursal no disponible` para la sucursal que no es del personal) lleva sólo categorías activas, sus platillos activos
+y sus variantes activas, mostrando todas con su marca; no hay categorías vacías ni platillos sin variantes activas. Orden:
+categorías y platillos por `orden` y nombre; variantes por `precio` y nombre. `DisponibilidadPlatilloDto.Desde(platillo,
+activas, agotado, variantesAgotadas)` arma el platillo y lo reutiliza el `PUT` de T-04.
+
 ## Estado de atención / EstadoAtencionDto
 
 Estado de atención: si una sucursal acepta pedidos en este momento, según su horario semanal, sus cierres temporales

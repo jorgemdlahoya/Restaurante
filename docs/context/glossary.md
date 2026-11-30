@@ -116,6 +116,10 @@
 - **CierreTemporalDto**: `{ id, inicio, fin, motivo? }` con fechas locales de la sucursal `yyyy-MM-ddTHH:mm` (UTC en BD);
   `GET`/`POST /api/r/{slug}/s/{sucursal}/cierres` (vigentes y futuros / crear, `inicio` opcional = ahora) y
   `POST …/cierres/{id}/cancelar` (404 si es de otra sucursal, ya cancelado o ya terminado; sólo `administrador_general`).
+- **DisponibilidadDto**: `{ categorias: [{ id, nombre, platillos: [{ id, nombre, agotado, variantes: [{ id, nombre, agotada }] }] }] }`
+  (010/RF-01); `GET /api/r/{slug}/s/{sucursal}/disponibilidad` (administrador general o de sucursal, cocinero y cajero; 404
+  `Sucursal no disponible` si no es del personal). Sólo activos, sin categorías vacías ni platillos sin variantes activas;
+  orden por `orden`/nombre y variantes por precio/nombre. `DisponibilidadPlatilloDto.Desde(...)` lo reutiliza el `PUT`.
 - **Estado de atención / EstadoAtencionDto**: `{ abierta, mensaje? }` (horario + cierres + zona de la sucursal);
   `GET /api/r/{slug}/s/{sucursal}/estado` público sin token; 404 `Sucursal no disponible` si no existe o está inactiva.
 - **EstadoAtencionDetalle** (008/RF-02): `{ Abierta, DiaApertura?, HoraApertura? }` de `CalculadoraEstadoAtencion.CalcularDetalle`;

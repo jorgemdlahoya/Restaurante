@@ -1,0 +1,29 @@
+@baseUrl = http://localhost:5000
+@slug = la-esquina
+@sucursal = centro
+# Autocontenido: la petición "login" de abajo produce @token. Ejecútala primero, con las credenciales de un
+# administrador general, administrador de sucursal, cocinero o cajero. Sustituir los marcadores sólo en local;
+# no commitear datos reales.
+
+### Iniciar sesión. Produce el token de este archivo.
+# @name login
+POST {{baseUrl}}/api/r/{{slug}}/auth/login
+Content-Type: application/json
+
+{
+  "nombreUsuario": "<NOMBRE_USUARIO>",
+  "contrasena": "<CONTRASENA>"
+}
+
+### Token capturado para las peticiones siguientes
+@token = {{login.response.body.$.token}}
+
+### Consultar la disponibilidad de una sucursal (010/RF-01, RF-05, RNF-01).
+# Roles: administrador general, administrador de sucursal, cocinero y cajero. Sin sesión: 401.
+# Responde 200 con { categorias: [{ id, nombre, platillos: [{ id, nombre, agotado, variantes: [{ id, nombre, agotada }] }] }] }.
+# Sólo categorías activas, platillos activos y variantes activas; sin categorías vacías ni platillos sin variantes
+# activas. Orden: categorías y platillos por orden y nombre; variantes por precio y nombre. El estado es por sucursal:
+# agotar en una no afecta a las demás.
+# El personal sin la sucursal asignada, una sucursal inactiva o de otro restaurante recibe 404 "Sucursal no disponible".
+GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/disponibilidad
+Authorization: Bearer {{token}}
