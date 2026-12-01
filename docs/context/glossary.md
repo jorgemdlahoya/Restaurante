@@ -270,3 +270,10 @@
   `activa`) → 200; `DELETE .../opciones/{id}` → 204 (borrado lógico, libera el nombre). `OpcionDelContexto` da 404 `Opción no encontrada`
   si no existe, está eliminada, su grupo está eliminado o es de otro restaurante. `EliminarGrupoHandler` elimina también las opciones del
   grupo (011/RF-10, mismo guardado).
+
+## TipoPlatilloPublico
+
+`TipoPlatilloPublico` (Domain/Menu, 012/RF-02 y RF-03) decide cómo se muestra un platillo en el menú público.
+`De(variantesOfrecidas, hayGruposVisibles)` devuelve `null` sin variantes ofrecidas, `Simple(VarianteId, Precio)` con una sola variante
+y sin grupos visibles, y `Configurable(PrecioDesde)` en los demás casos. Platillo simple: se pide tal cual. Platillo configurable:
+varias variantes o grupos visibles. Precio desde: el menor precio de las variantes ofrecidas.

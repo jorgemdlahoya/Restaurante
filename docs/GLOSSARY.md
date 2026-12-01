@@ -730,3 +730,14 @@ alta) responde 200 con el `OpcionDto`: 400 → 404 → 409 `nombre`, y la propia
 (`EliminarOpcionCommand(Id)`) responde 204 (borrado lógico) y libera el nombre en el grupo (011/RF-08). `EliminarGrupoHandler` marca además
 como eliminadas, con la misma fecha y en el mismo guardado, las opciones del grupo (011/RF-10); todos exigen `administrador_general`
 (011/RF-11).
+
+## TipoPlatilloPublico
+
+Regla de dominio (`Restaurante.Domain.Menu.TipoPlatilloPublico`) que decide cómo se presenta un platillo en el menú
+público (012/RF-02, RF-03) a partir de sus variantes ofrecidas (`VariantesOfrecidas`) y de si tiene grupos visibles.
+`TipoPlatilloPublico.De(variantesOfrecidas, hayGruposVisibles)` devuelve `null` sin variantes ofrecidas (el platillo no se ofrece),
+`Simple(VarianteId, Precio)` con una sola variante y sin grupos visibles, y `Configurable(PrecioDesde)` en cualquier otro caso.
+
+- **Platillo simple**: una sola variante ofrecida y ningún grupo visible; se puede pedir tal cual con su precio.
+- **Platillo configurable**: varias variantes ofrecidas o algún grupo visible; todavía no se pide en línea.
+- **Precio desde**: el menor precio entre las variantes ofrecidas de un platillo configurable.
