@@ -183,6 +183,12 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
     y sólo tiene 0 opciones activas: no se muestra a los clientes.», agrega `Verde` (costo `0`, orden `1`) y
     `Roja` (costo `5`, orden `2`) y ve `Sin costo` y `$5.00`; el aviso desaparece y en el catálogo `Salsas`
     muestra `2` y ya no `Incompleto`.
+  - `menuPublico.spec.ts` (012/RF-12): el administrador general crea la sucursal `Centro` abierta todo el día,
+    la categoría `Bebidas` con `Agua de jamaica` (`33.33`) y `Pozoles` con `Pozole` (variantes `Chico` `95.00` y
+    `Grande` `120.00`). En un contexto de navegador nuevo, sin sesión, `/r/<slug>` → `Pedir en línea` muestra
+    ambos platillos (`Pozole` con `Desde $95.00`); al pulsar 3 veces `Agregar uno de Agua de jamaica` la barra
+    muestra `Total a pagar` `$99.99` y `3 artículos`, y `Continuar` abre `Tu pedido` con la línea y el total
+    `$99.99`.
 
 ## Dependencias de desarrollo con avisos
 
