@@ -438,9 +438,14 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   (índice de `/r/:slug`: encabezado de marca propio, "Nuestras sucursales", aviso sin sucursales, error de carga que
   conserva las tarjetas, `refetchInterval: 60_000`, aviso "Esa sucursal no está disponible." si
   `location.state.sucursalNoDisponible`, y pie "Acceso del personal" hacia `login`), `SucursalPublicaPagina`
-  (`/r/{slug}/s/{sucursal}`: busca la sucursal en el mismo directorio en caché; si está, nombre, "El menú en línea
-  estará disponible pronto", WhatsApp y "Ver todas las sucursales"; si no, `Navigate` a `/r/{slug}` con
-  `state.sucursalNoDisponible`; mientras carga no redirige) y `EncabezadoPublico` (logo y nombre, sin sesión).
+  (`/r/{slug}/s/{sucursal}`: busca la sucursal en el mismo directorio en caché; si está, nombre, aviso
+  `role="status"` con su `estado` si está cerrada, el menú público (feature 012), WhatsApp y "Ver todas las
+  sucursales"; si no está o el menú da 404, `Navigate` a `/r/{slug}` con `state.sucursalNoDisponible`; mientras carga
+  no redirige) y `EncabezadoPublico` (logo y nombre, sin sesión). Menú público (feature 012): `apiMenu.ts`
+  (`claveMenu`, `obtenerMenu` sin token; un solo reintento ante 5xx), `MenuSucursal` (una sección `h2` por categoría,
+  tarjetas `article` con nombre, descripción y precio; los configurables con "Desde $X" y "Pronto podrás elegirlo en
+  línea"; "Por ahora no hay platillos disponibles en esta sucursal." sin categorías; hueco `controles` para los
+  simples) y `carrito.ts` (sessionStorage por sucursal, total en centavos, `conciliar` con el menú).
 - `src/disponibilidad/` (feature 010): `DisponibilidadPagina` (`/r/{slug}/disponibilidad`, los cuatro roles de
   restaurante; título "Agotados"; selector "Sucursal" con las activas para el general y las de `mi-sesion` para el resto,
   que arranca en la sucursal activa de la sesión; con una sola, "Sucursal: {nombre}"; oculta el selector del

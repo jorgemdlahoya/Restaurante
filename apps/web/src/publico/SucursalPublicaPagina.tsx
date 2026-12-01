@@ -1,14 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useOutletContext, useParams } from 'react-router';
+import { ErrorApi } from '../api/cliente';
 import type { Identidad } from '../restaurante/api';
 import { claveDirectorio, obtenerDirectorio } from './api';
+import { claveMenu, obtenerMenu } from './apiMenu';
 import { EncabezadoPublico } from './EncabezadoPublico';
+import { MenuSucursal } from './MenuSucursal';
 import estilos from './SucursalPublicaPagina.module.css';
 import { enlaceWhatsApp, formatearWhatsApp } from './whatsApp';
 
-export const MENSAJE_MENU_PRONTO = 'El menú en línea estará disponible pronto';
+export const ERROR_MENU = 'No se pudo cargar el menú. Inténtalo de nuevo.';
 
-/** Página pública de una sucursal activa (feature 008); el menú en línea llegará después. */
+/** Página pública de una sucursal activa (008) con su menú en línea (012/RF-06 a RF-10). */
 export function SucursalPublicaPagina() {
   const identidad = useOutletContext<Identidad>();
   const { sucursal: slugSucursal = '' } = useParams();
@@ -21,7 +24,16 @@ export function SucursalPublicaPagina() {
   });
 
   const sucursal = consulta.data?.find((s) => s.slug === slugSucursal);
-  if (consulta.data && !sucursal) {
+  const menu = useQuery({
+    queryKey: claveMenu(slug, slugSucursal),
+    queryFn: () => obtenerMenu(slug, slugSucursal),
+    enabled: sucursal !== undefined,
+    // Un solo reintento ante un fallo del servidor: el cliente ve pronto el aviso (y un 404 no se reintenta).
+    retry: (fallos, error) => !(error instanceof ErrorApi && error.estado < 500) && fallos < 1,
+  });
+
+  const menuNoDisponible = menu.error instanceof ErrorApi && menu.error.estado === 404;
+  if ((consulta.data && !sucursal) || menuNoDisponible) {
     return <Navigate replace to={`/r/${slug}`} state={{ sucursalNoDisponible: true }} />;
   }
 
@@ -38,8 +50,19 @@ export function SucursalPublicaPagina() {
         {sucursal && (
           <>
             <h1 className={estilos.titulo}>{sucursal.nombre}</h1>
-            <p className={estilos.aviso}>{MENSAJE_MENU_PRONTO}</p>
-            <p>
+            {!sucursal.abierta && (
+              <p role="status" className={estilos.aviso}>
+                {sucursal.estado}
+              </p>
+            )}
+            {menu.isPending && <p>Cargando el menú…</p>}
+            {menu.isError && (
+              <p role="alert" className={estilos.aviso}>
+                {ERROR_MENU}
+              </p>
+            )}
+            {menu.data && <MenuSucursal menu={menu.data} />}
+            <p className={estilos.whatsApp}>
               <a href={enlaceWhatsApp(sucursal.whatsApp)} target="_blank" rel="noopener noreferrer">
                 {formatearWhatsApp(sucursal.whatsApp)}
               </a>

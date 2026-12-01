@@ -56,12 +56,16 @@ describe('SucursalPublicaPagina', () => {
     expect(await screen.findByText('portada {"sucursalNoDisponible":true}')).toBeInTheDocument();
   });
 
-  it('008/RF-10: una sucursal activa muestra el aviso del menú y su WhatsApp', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json([centro])));
+  it('012/RF-06: una sucursal activa muestra su menú (sin el aviso de la 008) y su WhatsApp', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => (String(url).endsWith('/menu') ? json({ categorias: [] }) : json([centro]))),
+    );
     montar('centro');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Centro' })).toBeInTheDocument();
-    expect(screen.getByText('El menú en línea estará disponible pronto')).toBeInTheDocument();
+    expect(await screen.findByText('Por ahora no hay platillos disponibles en esta sucursal.')).toBeInTheDocument();
+    expect(screen.queryByText('El menú en línea estará disponible pronto')).toBeNull();
     expect(screen.getByRole('link', { name: '+52 55 1234 5678' })).toHaveAttribute(
       'href',
       'https://wa.me/525512345678?text=Hola',
