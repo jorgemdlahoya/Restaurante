@@ -1,17 +1,30 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, Navigate, useOutletContext, useParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router';
 import { ErrorApi } from '../api/cliente';
 import type { Identidad } from '../restaurante/api';
-import { claveDirectorio, obtenerDirectorio } from './api';
-import { claveMenu, obtenerMenu } from './apiMenu';
+import { claveDirectorio, obtenerDirectorio, type SucursalDirectorio } from './api';
+import { claveMenu, obtenerMenu, type MenuPublico } from './apiMenu';
+import { BarraTotal } from './BarraTotal';
+import {
+  cambiarCantidad,
+  conciliar,
+  contarArticulos,
+  guardarCarrito,
+  leerCarrito,
+  totalEnCentavos,
+  type Carrito,
+} from './carrito';
+import { ControlCantidad } from './ControlCantidad';
 import { EncabezadoPublico } from './EncabezadoPublico';
 import { MenuSucursal } from './MenuSucursal';
 import estilos from './SucursalPublicaPagina.module.css';
 import { enlaceWhatsApp, formatearWhatsApp } from './whatsApp';
 
 export const ERROR_MENU = 'No se pudo cargar el menú. Inténtalo de nuevo.';
+export const AVISO_QUITADOS = 'Algunos platillos ya no están disponibles y se quitaron de tu pedido.';
 
-/** Página pública de una sucursal activa (008) con su menú en línea (012/RF-06 a RF-10). */
+/** Página pública de una sucursal activa (008) con su menú y el cotizador (012/RF-06 a RF-15). */
 export function SucursalPublicaPagina() {
   const identidad = useOutletContext<Identidad>();
   const { sucursal: slugSucursal = '' } = useParams();
@@ -40,37 +53,120 @@ export function SucursalPublicaPagina() {
   return (
     <div className={estilos.pagina}>
       <EncabezadoPublico identidad={identidad} />
-      <main className={estilos.contenido}>
-        {consulta.isPending && <p>Cargando…</p>}
-        {consulta.isError && !sucursal && (
+      {consulta.isPending && (
+        <main className={estilos.contenido}>
+          <p>Cargando…</p>
+        </main>
+      )}
+      {consulta.isError && !sucursal && (
+        <main className={estilos.contenido}>
           <p role="alert" className={estilos.aviso}>
             No se pudo cargar la sucursal. Inténtalo de nuevo.
           </p>
+          <Link to={`/r/${slug}`}>Ver todas las sucursales</Link>
+        </main>
+      )}
+      {sucursal && (
+        // La clave reinicia el carrito al cambiar de sucursal: cada una tiene el suyo (012/RF-14).
+        <MenuConCotizador
+          key={sucursal.slug}
+          slug={slug}
+          sucursal={sucursal}
+          menu={menu.data}
+          cargando={menu.isPending}
+          error={menu.isError}
+        />
+      )}
+    </div>
+  );
+}
+
+type PropsCotizador = {
+  slug: string;
+  sucursal: SucursalDirectorio;
+  menu: MenuPublico | undefined;
+  cargando: boolean;
+  error: boolean;
+};
+
+function MenuConCotizador({ slug, sucursal, menu, cargando, error }: PropsCotizador) {
+  const navegar = useNavigate();
+  const [carrito, setCarrito] = useState<Carrito>(() => leerCarrito(slug, sucursal.slug));
+  const [hayQuitados, setHayQuitados] = useState(false);
+
+  // 012/RF-15: lo que ya no está a la venta como simple se quita (y se guarda así) con un aviso.
+  useEffect(() => {
+    if (!menu) return;
+    setCarrito((actual) => {
+      const { lineas, quitadas } = conciliar(actual, menu);
+      if (quitadas.length === 0) return actual;
+      const vigente = Object.fromEntries(lineas.map((l) => [l.varianteId, l.cantidad]));
+      guardarCarrito(slug, sucursal.slug, vigente);
+      setHayQuitados(true);
+      return vigente;
+    });
+  }, [menu, slug, sucursal.slug]);
+
+  function cambiar(varianteId: string, cantidad: number) {
+    const nuevo = cambiarCantidad(carrito, varianteId, cantidad);
+    setCarrito(nuevo);
+    guardarCarrito(slug, sucursal.slug, nuevo);
+  }
+
+  const lineas = menu ? conciliar(carrito, menu).lineas : [];
+  const articulos = contarArticulos(lineas);
+  const cerrada = !sucursal.abierta;
+
+  return (
+    <>
+      <main className={estilos.contenido}>
+        <h1 className={estilos.titulo}>{sucursal.nombre}</h1>
+        {cerrada && (
+          <p role="status" className={estilos.aviso}>
+            {sucursal.estado}
+          </p>
         )}
-        {sucursal && (
-          <>
-            <h1 className={estilos.titulo}>{sucursal.nombre}</h1>
-            {!sucursal.abierta && (
-              <p role="status" className={estilos.aviso}>
-                {sucursal.estado}
-              </p>
-            )}
-            {menu.isPending && <p>Cargando el menú…</p>}
-            {menu.isError && (
-              <p role="alert" className={estilos.aviso}>
-                {ERROR_MENU}
-              </p>
-            )}
-            {menu.data && <MenuSucursal menu={menu.data} />}
-            <p className={estilos.whatsApp}>
-              <a href={enlaceWhatsApp(sucursal.whatsApp)} target="_blank" rel="noopener noreferrer">
-                {formatearWhatsApp(sucursal.whatsApp)}
-              </a>
-            </p>
-          </>
+        {hayQuitados && (
+          <p role="status" className={estilos.aviso}>
+            {AVISO_QUITADOS}
+          </p>
         )}
+        {cargando && <p>Cargando el menú…</p>}
+        {error && (
+          <p role="alert" className={estilos.aviso}>
+            {ERROR_MENU}
+          </p>
+        )}
+        {menu && (
+          <MenuSucursal
+            menu={menu}
+            controles={(p) => (
+              <ControlCantidad
+                nombre={p.nombre}
+                cantidad={carrito[p.varianteId] ?? 0}
+                deshabilitado={cerrada}
+                onCambiar={(cantidad) => cambiar(p.varianteId, cantidad)}
+              />
+            )}
+          />
+        )}
+        <p className={estilos.whatsApp}>
+          <a href={enlaceWhatsApp(sucursal.whatsApp)} target="_blank" rel="noopener noreferrer">
+            {formatearWhatsApp(sucursal.whatsApp)}
+          </a>
+        </p>
         <Link to={`/r/${slug}`}>Ver todas las sucursales</Link>
       </main>
-    </div>
+      {menu && (
+        <BarraTotal
+          totalCentavos={totalEnCentavos(lineas)}
+          articulos={articulos}
+          puedeContinuar={articulos > 0 && !cerrada}
+          onContinuar={() =>
+            navegar(`/r/${encodeURIComponent(slug)}/s/${encodeURIComponent(sucursal.slug)}/pedido`)
+          }
+        />
+      )}
+    </>
   );
 }

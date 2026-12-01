@@ -445,7 +445,12 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   (`claveMenu`, `obtenerMenu` sin token; un solo reintento ante 5xx), `MenuSucursal` (una sección `h2` por categoría,
   tarjetas `article` con nombre, descripción y precio; los configurables con "Desde $X" y "Pronto podrás elegirlo en
   línea"; "Por ahora no hay platillos disponibles en esta sucursal." sin categorías; hueco `controles` para los
-  simples) y `carrito.ts` (sessionStorage por sucursal, total en centavos, `conciliar` con el menú).
+  simples) y `carrito.ts` (sessionStorage por sucursal, total en centavos, `conciliar` con el menú). Cotizador:
+  `ControlCantidad` ("Quitar uno de {platillo}"/"Agregar uno de {platillo}", 0–99, deshabilitado con la sucursal
+  cerrada) y `BarraTotal` (barra `sticky` al pie con "Total a pagar", "N artículos" y "Continuar", habilitado con ≥ 1
+  artículo y la sucursal abierta; lleva a `/r/{slug}/s/{sucursal}/pedido`). El carrito se reinicia por sucursal
+  (`key`) y al cargar el menú se concilia: lo quitado se guarda y se avisa "Algunos platillos ya no están
+  disponibles y se quitaron de tu pedido.".
 - `src/disponibilidad/` (feature 010): `DisponibilidadPagina` (`/r/{slug}/disponibilidad`, los cuatro roles de
   restaurante; título "Agotados"; selector "Sucursal" con las activas para el general y las de `mi-sesion` para el resto,
   que arranca en la sucursal activa de la sesión; con una sola, "Sucursal: {nombre}"; oculta el selector del
