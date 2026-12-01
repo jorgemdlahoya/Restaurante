@@ -87,3 +87,131 @@ test('012/RF-10: una sucursal que no está en el directorio vuelve al directorio
   await expect(page).toHaveURL(/\/r\/la-esquina$/);
   await expect(page.getByText('Esa sucursal no está disponible.')).toBeVisible();
 });
+
+// T-06: cotizador.
+
+/** Deja un carrito guardado en la pestaña antes de la primera carga (sólo una vez, para no pisar recargas). */
+async function precargarCarrito(page: Page, sucursal: string, carrito: Record<string, number>) {
+  await page.addInitScript(
+    ({ clave, valor }) => {
+      if (!sessionStorage.getItem('__precargado')) {
+        sessionStorage.setItem(clave, valor);
+        sessionStorage.setItem('__precargado', '1');
+      }
+    },
+    { clave: `carrito:la-esquina:${sucursal}`, valor: JSON.stringify(carrito) },
+  );
+}
+
+function agregar(page: Page, nombre: string) {
+  return page.getByRole('button', { name: `Agregar uno de ${nombre}` });
+}
+
+function quitar(page: Page, nombre: string) {
+  return page.getByRole('button', { name: `Quitar uno de ${nombre}` });
+}
+
+function continuar(page: Page) {
+  return page.getByRole('button', { name: 'Continuar' });
+}
+
+test('012/RF-11: más se detiene en 99 y menos no baja de 0', async ({ page }) => {
+  await abrir(page);
+  await expect(tarjeta(page, 'Agua de jamaica').getByText('0', { exact: true })).toBeVisible();
+  await expect(quitar(page, 'Agua de jamaica')).toBeDisabled();
+
+  await agregar(page, 'Agua de jamaica').click();
+  await expect(tarjeta(page, 'Agua de jamaica').getByText('1', { exact: true })).toBeVisible();
+  await quitar(page, 'Agua de jamaica').click();
+  await expect(tarjeta(page, 'Agua de jamaica').getByText('0', { exact: true })).toBeVisible();
+});
+
+test('012/RF-11: con 98 guardados, más llega a 99 y se deshabilita', async ({ page }) => {
+  await precargarCarrito(page, 'centro', { 'v-p1': 98 });
+  await abrir(page);
+
+  await agregar(page, 'Agua de jamaica').click();
+  await expect(tarjeta(page, 'Agua de jamaica').getByText('99', { exact: true })).toBeVisible();
+  await expect(agregar(page, 'Agua de jamaica')).toBeDisabled();
+  await expect(page.getByText('99 artículos')).toBeVisible();
+});
+
+test('012/RF-12: el total y los artículos se actualizan al momento', async ({ page }) => {
+  await abrir(page);
+  await expect(page.getByText('Total a pagar')).toBeVisible();
+  await expect(page.getByText('0 artículos')).toBeVisible();
+
+  for (let i = 0; i < 3; i++) await agregar(page, 'Agua de jamaica').click();
+  await expect(page.getByText('$99.99')).toBeVisible();
+  await expect(page.getByText('3 artículos')).toBeVisible();
+
+  await agregar(page, 'Taco de pastor').click();
+  await expect(page.getByText('$144.99')).toBeVisible();
+  await expect(page.getByText('4 artículos')).toBeVisible();
+
+  for (let i = 0; i < 3; i++) await quitar(page, 'Agua de jamaica').click();
+  await expect(page.getByText('1 artículo', { exact: true })).toBeVisible();
+  await expect(page.getByText('Total a pagar')).toBeVisible();
+});
+
+test('012/RF-13: Continuar se habilita con un artículo de $0.00', async ({ page }) => {
+  const refill = platilloSimple({ id: 'p9', nombre: 'Refill de café', precio: 0 });
+  await abrir(page, 'centro', { categorias: [{ id: 'c1', nombre: 'Bebidas', platillos: [refill] }] });
+  await expect(continuar(page)).toBeDisabled();
+
+  await agregar(page, 'Refill de café').click();
+  await expect(page.getByText('1 artículo', { exact: true })).toBeVisible();
+  await expect(page.getByText('$0.00').last()).toBeVisible();
+  await expect(continuar(page)).toBeEnabled();
+
+  await continuar(page).click();
+  await expect(page).toHaveURL(/\/r\/la-esquina\/s\/centro\/pedido$/);
+});
+
+test('012/RF-09: con la sucursal cerrada los controles y Continuar están deshabilitados', async ({ page }) => {
+  await precargarCarrito(page, 'norte', { 'v-p1': 2 });
+  await abrir(page, 'norte');
+
+  await expect(agregar(page, 'Agua de jamaica')).toBeDisabled();
+  await expect(quitar(page, 'Agua de jamaica')).toBeDisabled();
+  await expect(agregar(page, 'Taco de pastor')).toBeDisabled();
+  await expect(tarjeta(page, 'Agua de jamaica').getByText('2', { exact: true })).toBeVisible();
+  await expect(page.getByText('2 artículos')).toBeVisible();
+  await expect(continuar(page)).toBeDisabled();
+});
+
+test('012/RF-14: al recargar se conservan las cantidades y otra sucursal no las ve', async ({ page }) => {
+  await simularMenu(page, 'la-esquina', 'norte', MENU);
+  await abrir(page);
+
+  await agregar(page, 'Agua de jamaica').click();
+  await agregar(page, 'Agua de jamaica').click();
+  await expect(page.getByText('2 artículos')).toBeVisible();
+
+  await page.reload();
+  await expect(tarjeta(page, 'Agua de jamaica').getByText('2', { exact: true })).toBeVisible();
+  await expect(page.getByText('$66.66')).toBeVisible();
+
+  await page.goto('/r/la-esquina/s/norte');
+  await expect(page.getByRole('heading', { level: 1, name: 'Norte' })).toBeVisible();
+  await expect(tarjeta(page, 'Agua de jamaica').getByText('0', { exact: true })).toBeVisible();
+  await expect(page.getByText('0 artículos')).toBeVisible();
+
+  await page.goto('/r/la-esquina/s/centro');
+  await expect(tarjeta(page, 'Agua de jamaica').getByText('2', { exact: true })).toBeVisible();
+});
+
+test('012/RF-15: un platillo guardado que ya no está a la venta se quita con el aviso', async ({ page }) => {
+  // v-pozole era simple y ahora el Pozole es configurable; v-viejo ya no existe en el menú.
+  await precargarCarrito(page, 'centro', { 'v-p1': 2, 'v-pozole': 1, 'v-viejo': 3 });
+  await abrir(page);
+
+  await expect(page.getByText('Algunos platillos ya no están disponibles y se quitaron de tu pedido.')).toBeVisible();
+  await expect(tarjeta(page, 'Agua de jamaica').getByText('2', { exact: true })).toBeVisible();
+  await expect(page.getByText('2 artículos')).toBeVisible();
+  await expect(page.getByText('$66.66')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText('Algunos platillos ya no están disponibles y se quitaron de tu pedido.')).toHaveCount(0);
+  await expect(page.getByText('2 artículos')).toBeVisible();
+});
