@@ -461,7 +461,10 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   variantes (la más barata preseleccionada), grupos como `fieldset` con "Obligatorio/Opcional · regla" y "Elige N
   más", botones de opción si el grupo es de 1 a 1 y casillas (deshabilitadas al máximo) en otro caso, cantidad 1–99,
   precio y "Agregar al pedido" (deshabilitado si la selección no es válida o la sucursal está cerrada). Sumar más de
-  99 de la misma configuración se recorta con el aviso "Llegaste al máximo de 99 de este platillo.".
+  99 de la misma configuración se recorta con el aviso "Llegaste al máximo de 99 de este platillo.". `PedidoPagina`
+  edita las líneas: nombre con la configuración debajo ("Grande · Salsa: Roja · Extras: Queso"), botones "Quitar uno de
+  {platillo}" / "Agregar uno de {platillo}" (1–99, deshabilitados con la sucursal cerrada, que muestra su estado) y
+  "Quitar {platillo} del pedido"; concilia al cargar y avisa de las líneas quitadas como el menú.
 - `src/disponibilidad/` (feature 010): `DisponibilidadPagina` (`/r/{slug}/disponibilidad`, los cuatro roles de
   restaurante; título "Agotados"; selector "Sucursal" con las activas para el general y las de `mi-sesion` para el resto,
   que arranca en la sucursal activa de la sesión; con una sola, "Sucursal: {nombre}"; oculta el selector del
