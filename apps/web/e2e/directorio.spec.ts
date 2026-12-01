@@ -96,13 +96,13 @@ test('008/RF-05: con sesión del personal la portada se ve y no envía token', a
   expect(api.peticiones.every((p) => p.autorizacion === undefined)).toBe(true);
 });
 
-test('008/RF-10: la página de una sucursal activa avisa que el menú llegará pronto', async ({ page }) => {
+// El aviso "El menú en línea estará disponible pronto" lo sustituye el menú de la 012 (012/RF-06).
+test('008/RF-10: la página de una sucursal activa muestra su nombre y su WhatsApp', async ({ page }) => {
   await simularIdentidad(page, LA_ESQUINA);
   await simularDirectorio(page, 'la-esquina', [CENTRO, NORTE]);
   await page.goto('/r/la-esquina/s/centro');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Centro' })).toBeVisible();
-  await expect(page.getByText('El menú en línea estará disponible pronto')).toBeVisible();
   const whatsApp = page.getByRole('link', { name: '+52 55 1234 5678' });
   await expect(whatsApp).toHaveAttribute('href', 'https://wa.me/525512345678?text=Hola');
   await expect(whatsApp).toHaveAttribute('target', '_blank');
