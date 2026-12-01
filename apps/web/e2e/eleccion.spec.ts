@@ -314,3 +314,71 @@ test('013/RF-13: una línea con una opción que ya no está se quita con el avis
   await expect(page.getByText(AVISO_QUITADOS)).toHaveCount(0);
   await expect(page.getByText('2 artículos')).toBeVisible();
 });
+
+// T-07: "Tu pedido" editable.
+
+async function abrirPedido(page: Page, sucursal: string, lineas: unknown[]) {
+  await precargar(page, sucursal, { v: 2, lineas });
+  await simularIdentidad(page, LA_ESQUINA);
+  await simularDirectorio(page, 'la-esquina', [CENTRO, NORTE]);
+  await simularMenu(page, 'la-esquina', sucursal, MENU_ELECCION);
+  await page.goto(`/r/la-esquina/s/${sucursal}/pedido`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Tu pedido' })).toBeVisible();
+}
+
+function fila(page: Page, nombre: string) {
+  return page.getByRole('row').filter({ hasText: nombre });
+}
+
+const POZOLE_GRANDE = { varianteId: 'v-grande', opcionIds: ['o-queso', 'o-roja'], cantidad: 2 };
+const AGUA_1 = { varianteId: 'v-p-agua', opcionIds: [], cantidad: 1 };
+
+test('013/RF-14: cada línea muestra su configuración, cantidad, precio y subtotal', async ({ page }) => {
+  await abrirPedido(page, 'centro', [POZOLE_GRANDE, AGUA_1]);
+
+  await expect(fila(page, 'Pozole')).toContainText('Grande · Salsa: Roja · Extras: Queso');
+  await expect(fila(page, 'Pozole')).toContainText('$130.00');
+  await expect(fila(page, 'Pozole')).toContainText('$260.00');
+  await expect(fila(page, 'Agua de jamaica')).toContainText('$33.33');
+  await expect(fila(page, 'Agua de jamaica')).not.toContainText('·');
+  await expect(page.getByText('$293.33')).toBeVisible();
+});
+
+test('013/RF-15: más, menos y quitar recalculan hasta Tu pedido está vacío', async ({ page }) => {
+  await abrirPedido(page, 'centro', [POZOLE_GRANDE, AGUA_1]);
+
+  await page.getByRole('button', { name: 'Agregar uno de Pozole' }).click();
+  await expect(fila(page, 'Pozole')).toContainText('$390.00');
+  await expect(page.getByText('$423.33')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Quitar uno de Pozole' }).click();
+  await page.getByRole('button', { name: 'Quitar uno de Pozole' }).click();
+  await expect(fila(page, 'Pozole')).toContainText('$130.00');
+  await expect(page.getByRole('button', { name: 'Quitar uno de Pozole' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Quitar uno de Agua de jamaica' })).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Quitar Pozole del pedido' }).click();
+  await expect(fila(page, 'Pozole')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Quitar Agua de jamaica del pedido' }).click();
+  await expect(page.getByText('Tu pedido está vacío')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Ver el menú' }).click();
+  await expect(page.getByText('0 artículos')).toBeVisible();
+});
+
+test('013/RF-13: Tu pedido avisa de las líneas quitadas', async ({ page }) => {
+  await abrirPedido(page, 'centro', [{ varianteId: 'v-mediano', opcionIds: ['o-verde'], cantidad: 1 }, AGUA_1]);
+
+  await expect(page.getByText(AVISO_QUITADOS)).toBeVisible();
+  await expect(fila(page, 'Agua de jamaica')).toBeVisible();
+  await expect(fila(page, 'Pozole')).toHaveCount(0);
+});
+
+test('013/RF-16: con la sucursal cerrada los botones de cantidad están deshabilitados', async ({ page }) => {
+  await abrirPedido(page, 'norte', [POZOLE_GRANDE]);
+
+  await expect(page.getByRole('button', { name: 'Agregar uno de Pozole' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Quitar uno de Pozole' })).toBeDisabled();
+  await expect(page.getByText('Cerrado · abre mañana a las 09:00')).toBeVisible();
+});
