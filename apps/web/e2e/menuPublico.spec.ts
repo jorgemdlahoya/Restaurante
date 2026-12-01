@@ -215,3 +215,60 @@ test('012/RF-15: un platillo guardado que ya no está a la venta se quita con el
   await expect(page.getByText('Algunos platillos ya no están disponibles y se quitaron de tu pedido.')).toHaveCount(0);
   await expect(page.getByText('2 artículos')).toBeVisible();
 });
+
+// T-07: Tu pedido.
+
+function linea(page: Page, nombre: string) {
+  return page.getByRole('row').filter({ has: page.getByRole('cell', { name: nombre, exact: true }) });
+}
+
+test('012/RF-16: Continuar abre Tu pedido con líneas, subtotales y total', async ({ page }) => {
+  await abrir(page);
+  for (let i = 0; i < 3; i++) await agregar(page, 'Agua de jamaica').click();
+  await agregar(page, 'Taco de pastor').click();
+  await continuar(page).click();
+
+  await expect(page).toHaveURL(/\/r\/la-esquina\/s\/centro\/pedido$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Tu pedido' })).toBeVisible();
+  await expect(linea(page, 'Agua de jamaica')).toContainText('3');
+  await expect(linea(page, 'Agua de jamaica')).toContainText('$33.33');
+  await expect(linea(page, 'Agua de jamaica')).toContainText('$99.99');
+  await expect(linea(page, 'Taco de pastor')).toContainText('$45.00');
+  await expect(page.getByText('$144.99')).toBeVisible();
+});
+
+test('012/RF-17: Tu pedido ofrece Seguir pidiendo y el WhatsApp de la sucursal', async ({ page }) => {
+  await abrir(page);
+  await agregar(page, 'Agua de jamaica').click();
+  await agregar(page, 'Agua de jamaica').click();
+  await continuar(page).click();
+
+  await expect(
+    page.getByText('Muy pronto podrás enviar tu pedido desde aquí. Mientras tanto, pídelo por WhatsApp'),
+  ).toBeVisible();
+  const whatsApp = page.getByRole('link', { name: '+52 55 1234 5678' });
+  await expect(whatsApp).toHaveAttribute('href', 'https://wa.me/525512345678?text=Hola');
+
+  await page.getByRole('link', { name: 'Seguir pidiendo' }).click();
+  await expect(page).toHaveURL(/\/r\/la-esquina\/s\/centro$/);
+  await expect(tarjeta(page, 'Agua de jamaica').getByText('2', { exact: true })).toBeVisible();
+});
+
+test('012/RF-18: sin artículos muestra Tu pedido está vacío', async ({ page }) => {
+  await abrir(page);
+  await page.goto('/r/la-esquina/s/centro/pedido');
+
+  await expect(page.getByText('Tu pedido está vacío')).toBeVisible();
+  await expect(page.getByRole('row')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Ver el menú' }).click();
+  await expect(page).toHaveURL(/\/r\/la-esquina\/s\/centro$/);
+});
+
+test('012/RF-18: Tu pedido de una sucursal que no existe vuelve al directorio', async ({ page }) => {
+  await simularIdentidad(page, LA_ESQUINA);
+  await simularDirectorio(page, 'la-esquina', [CENTRO]);
+  await page.goto('/r/la-esquina/s/sur/pedido');
+
+  await expect(page).toHaveURL(/\/r\/la-esquina$/);
+  await expect(page.getByText('Esa sucursal no está disponible.')).toBeVisible();
+});
