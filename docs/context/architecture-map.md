@@ -467,3 +467,13 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - Regla RNF-02: ningún componente usa colores literales; sólo `var(--color-*)` (lo verifica
   `sinColoresLiterales.test.ts`, que excluye `paleta.ts` y `tema.css`).
 - Desarrollo: `vite.config.ts` hace proxy de `/api` y `/health` a `http://localhost:5000`.
+
+## Menú público (feature 012)
+
+- `GET /api/r/{slug}/s/{sucursal}/menu` (`MenuPublicoController`, `[EndpointAnonimo]`, sin token) devuelve `MenuPublicoDto`
+  (`Application/Features/MenuPublico/`). Restaurante y sucursal los fijan los middlewares (404 `Restaurante no disponible` /
+  `Sucursal no disponible`, nunca 401/403); el handler, además, rechaza una sucursal inactiva con `SucursalNoDisponibleException`.
+- `ObtenerMenuPublicoHandler` hace cinco lecturas fijas, sin importar el tamaño del menú (RNF-04): la sucursal del contexto,
+  `IDisponibilidadRepository.CargarMenuALaVentaAsync`, `ListarPlatillosAgotadosAsync`, `ListarVariantesAgotadasAsync` y
+  `IGrupoModificadoresRepository.ListarVinculosDeGruposActivosAsync`. Combina `VariantesOfrecidas` (010), `GruposVisibles` y
+  `TipoPlatilloPublico`; un grupo sólo cuenta si está vinculado al platillo o a una variante ofrecida (no a una agotada).

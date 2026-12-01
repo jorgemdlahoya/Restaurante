@@ -277,3 +277,11 @@
 `De(variantesOfrecidas, hayGruposVisibles)` devuelve `null` sin variantes ofrecidas, `Simple(VarianteId, Precio)` con una sola variante
 y sin grupos visibles, y `Configurable(PrecioDesde)` en los demás casos. Platillo simple: se pide tal cual. Platillo configurable:
 varias variantes o grupos visibles. Precio desde: el menor precio de las variantes ofrecidas.
+
+## MenuPublicoDto
+
+`GET /api/r/{slug}/s/{sucursal}/menu` (`MenuPublicoController`, anónimo, 012/RF-01..RF-05) devuelve `MenuPublicoDto(Categorias)`:
+categorías `{ id, nombre, platillos }` con platillos `{ id, nombre, descripcion, tipo, varianteId, precio, precioDesde }`. `tipo`
+`simple` lleva `varianteId` y `precio`; `configurable` lleva `precioDesde`. El handler hace cinco lecturas fijas, ordena por orden, nombre
+ordinal e id, omite lo agotado en la sucursal y las categorías vacías, y no expone grupos, opciones, `agotado` ni `activo`.
+Restaurante o sucursal no disponibles: 404.

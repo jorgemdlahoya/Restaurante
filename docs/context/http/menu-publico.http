@@ -1,0 +1,20 @@
+@baseUrl = http://localhost:5000
+@slug = la-esquina
+@sucursal = centro
+# Autocontenido: el menú público no requiere token ni login.
+
+### Menú público de una sucursal (012/RF-01..RF-05). Sin token.
+# 200 { "categorias": [ { "id": "<guid>", "nombre": "Antojitos", "platillos": [
+#   { "id": "<guid>", "nombre": "Tacos", "descripcion": "De la casa", "tipo": "simple",
+#     "varianteId": "<guid>", "precio": 50.00, "precioDesde": null },
+#   { "id": "<guid>", "nombre": "Pozole", "descripcion": null, "tipo": "configurable",
+#     "varianteId": null, "precio": null, "precioDesde": 80.00 } ] } ] }
+# Orden: categorías y platillos por orden, nombre (ordinal) e id. Sólo lo que se vende y no está agotado en la
+# sucursal; una categoría sin platillos a la venta no aparece.
+# tipo "simple": una sola variante ofrecida y ningún grupo visible (activo y completo); "configurable": varias
+# variantes ofrecidas o un grupo visible del platillo o de una variante ofrecida (precioDesde = menor precio).
+# Nunca incluye grupos, opciones, ni los campos agotado o activo.
+# 404 "Restaurante no disponible" (restaurante inexistente o inactivo) o "Sucursal no disponible" (inexistente,
+# inactiva o de otro restaurante). Nunca 401 ni 403.
+# @name menuPublico
+GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/menu
