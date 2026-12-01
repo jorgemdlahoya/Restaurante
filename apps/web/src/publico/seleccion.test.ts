@@ -69,6 +69,18 @@ describe('seleccion', () => {
     expect(precioUnitarioCentavos(centavos, 'v1', ['o1'])).toBe(3334);
   });
 
+  it('013/RF-12: el precio unitario con extras permite totalizar líneas (unitario × cantidad)', () => {
+    const lineas = [
+      { varianteId: 'v-grande', opcionIds: ['o-roja', 'o-queso'], cantidad: 2 },
+      { varianteId: 'v-chico', opcionIds: ['o-verde'], cantidad: 3 },
+    ];
+    const total = lineas.reduce(
+      (suma, l) => suma + precioUnitarioCentavos(platillo, l.varianteId, l.opcionIds) * l.cantidad,
+      0,
+    );
+    expect(total).toBe(13000 * 2 + 10000 * 3);
+  });
+
   it('013/RF-09: la selección valida mínimos, máximos y opciones ajenas', () => {
     expect(seleccionValida(platillo, 'v-grande', ['o-roja'])).toBe(true);
     expect(seleccionValida(platillo, 'v-grande', [])).toBe(false); // falta salsa
