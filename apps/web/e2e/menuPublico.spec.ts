@@ -53,14 +53,16 @@ test('012/RF-06: la página de la sucursal muestra el menú por categorías', as
   expect(api.peticiones.every((p) => p.autorizacion === undefined)).toBe(true);
 });
 
-test('012/RF-07: un platillo configurable muestra Desde y el aviso, sin cantidad', async ({ page }) => {
+// La 013 sustituye "Pronto podrás elegirlo en línea" por el botón "Elegir" (013/RF-04).
+test('012/RF-07: un platillo configurable muestra Desde y el botón Elegir, sin cantidad', async ({ page }) => {
   await abrir(page);
 
   await expect(tarjeta(page, 'Pozole')).toContainText('Con tostadas');
   await expect(tarjeta(page, 'Pozole')).toContainText('Desde $95.00');
-  await expect(tarjeta(page, 'Pozole')).toContainText('Pronto podrás elegirlo en línea');
-  await expect(tarjeta(page, 'Pozole').getByRole('button')).toHaveCount(0);
-  await expect(tarjeta(page, 'Taco de pastor')).not.toContainText('Pronto podrás elegirlo en línea');
+  await expect(tarjeta(page, 'Pozole').getByRole('button')).toHaveCount(1);
+  await expect(tarjeta(page, 'Pozole').getByRole('button', { name: 'Elegir Pozole' })).toBeVisible();
+  await expect(page.getByText('Pronto podrás elegirlo en línea')).toHaveCount(0);
+  await expect(tarjeta(page, 'Taco de pastor').getByRole('button', { name: /Elegir/ })).toHaveCount(0);
 });
 
 test('012/RF-08: menú vacío y error de carga', async ({ page }) => {
