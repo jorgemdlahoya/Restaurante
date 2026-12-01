@@ -189,6 +189,13 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
     ambos platillos (`Pozole` con `Desde $95.00`); al pulsar 3 veces `Agregar uno de Agua de jamaica` la barra
     muestra `Total a pagar` `$99.99` y `3 artículos`, y `Continuar` abre `Tu pedido` con la línea y el total
     `$99.99`.
+  - `eleccion.spec.ts` (013/RF-10): el administrador general crea la sucursal `Centro` abierta todo el día, la
+    categoría `Pozoles` con `Pozole` (variantes `Chico` `95.00` y `Grande` `120.00`), el grupo `Salsa` (de 1 a 1;
+    `Verde` y `Roja` sin costo) vinculado a `Todo el platillo` y el grupo `Extras` (hasta 2; `Queso` `$10.00`)
+    vinculado a `Grande`. En un contexto de navegador nuevo, sin sesión, `/r/<slug>/s/centro` → `Elegir Pozole`
+    abre el panel; el cliente elige `Grande`, `Roja` y `Queso`, sube la cantidad a 2, ve `$260.00` y pulsa
+    `Agregar al pedido`; la barra muestra `2 artículos` y `$260.00` y `Continuar` abre `Tu pedido` con la línea
+    `Grande · Salsa: Roja · Extras: Queso`.
 
 ## Dependencias de desarrollo con avisos
 
