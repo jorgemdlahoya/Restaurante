@@ -479,4 +479,64 @@ public sealed class GruposModificadoresIntegracionTests(PostgresFixture postgres
         Assert.Equal(v2, Assert.Single(await lector.ListarDeVariantesAsync([v1, v2], CancellationToken.None)).VarianteId);
         Assert.Equal(1, await nuevo.Set<GrupoVariante>().IgnoreQueryFilters().CountAsync());
     }
+
+    [Fact(DisplayName = "012/RF-04: lista los vínculos de grupos activos con sus opciones activas")]
+    public async Task Lista_los_vinculos_de_grupos_activos_con_sus_opciones_activas()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var ajeno = await PostgresFixture.SembrarRestauranteAsync(cadena, "beta");
+        var p = await SembrarPlatilloAsync(cadena, r, "Pozole");
+        var v = await SembrarVarianteAsync(cadena, r, p, "Grande");
+        var pAjeno = await SembrarPlatilloAsync(cadena, ajeno, "Birria");
+        var vivo = await GuardarGrupoAsync(cadena, r, "Guisos");
+        var deVariante = await GuardarGrupoAsync(cadena, r, "Salsas");
+        var inactivo = await GuardarGrupoAsync(cadena, r, "Inactivo");
+        var eliminado = await GuardarGrupoAsync(cadena, r, "Eliminado");
+        var deOtro = await GuardarGrupoAsync(cadena, ajeno, "Ajeno");
+        foreach (var g in new[] { vivo, inactivo, eliminado })
+        {
+            await VincularPlatilloAsync(cadena, r, g.Id, p, Ahora);
+        }
+
+        await VincularVarianteAsync(cadena, r, deVariante.Id, v, Ahora);
+        await VincularPlatilloAsync(cadena, ajeno, deOtro.Id, pAjeno, Ahora);
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            var repo = new OpcionModificadorRepository(ctx);
+            var opciones = new[]
+            {
+                OpcionModificador.Crear(r, vivo.Id, new DatosOpcionModificador("Pollo", 0m, 1), Ahora),
+                OpcionModificador.Crear(r, vivo.Id, new DatosOpcionModificador("Res", 0m, 2), Ahora),
+                OpcionModificador.Crear(r, vivo.Id, new DatosOpcionModificador("Inactiva", 0m, 3), Ahora),
+                OpcionModificador.Crear(r, vivo.Id, new DatosOpcionModificador("Eliminada", 0m, 4), Ahora),
+                OpcionModificador.Crear(r, deVariante.Id, new DatosOpcionModificador("Verde", 0m, 1), Ahora),
+            };
+            opciones[2].Desactivar();
+            opciones[3].Eliminar(Ahora);
+            foreach (var opcion in opciones)
+            {
+                repo.Agregar(opcion);
+            }
+
+            await repo.GuardarCambiosAsync(CancellationToken.None);
+        }
+
+        await EjecutarAsync(cadena, $"update grupos_modificadores set activo = false where id = '{inactivo.Id}'");
+        await EjecutarAsync(cadena, $"update grupos_modificadores set eliminada_en = now() where id = '{eliminado.Id}'");
+
+        await using var lectura = PostgresFixture.CrearContexto(cadena, r);
+        var vinculos = await new GrupoModificadoresRepository(lectura)
+            .ListarVinculosDeGruposActivosAsync(CancellationToken.None);
+
+        Assert.Equal(2, vinculos.Count);
+        var dePlatillo = vinculos.Single(x => x.PlatilloId == p);
+        Assert.Null(dePlatillo.VarianteId);
+        Assert.Equal(vivo.Id, dePlatillo.Grupo.Id);
+        Assert.Equal(2, dePlatillo.OpcionesActivas);
+        var porVariante = vinculos.Single(x => x.VarianteId == v);
+        Assert.Null(porVariante.PlatilloId);
+        Assert.Equal(deVariante.Id, porVariante.Grupo.Id);
+        Assert.Equal(1, porVariante.OpcionesActivas);
+    }
 }

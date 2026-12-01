@@ -1,0 +1,30 @@
+.control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.boton {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-principal);
+  background: transparent;
+  color: var(--color-oscuro);
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+.boton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cantidad {
+  min-width: 1.75rem;
+  text-align: center;
+  font-weight: 700;
+  color: var(--color-oscuro);
+}

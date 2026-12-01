@@ -11,6 +11,12 @@ public sealed record GrupoConUso(GrupoModificadores Grupo, int PlatillosQueLoUsa
 /// <summary>Un grupo vinculado a una variante concreta.</summary>
 public sealed record GrupoDeVariante(Guid VarianteId, GrupoConUso Grupo);
 
+/// <summary>
+/// Un vínculo de un grupo activo (no eliminado) con un platillo (<see cref="PlatilloId"/>) o con una variante
+/// (<see cref="VarianteId"/>), uno solo de los dos, con las opciones activas del grupo.
+/// </summary>
+public sealed record VinculoDeGrupoActivo(Guid? PlatilloId, Guid? VarianteId, GrupoModificadores Grupo, int OpcionesActivas);
+
 /// <summary>Grupos de modificadores y sus vínculos en el restaurante del contexto, sin grupos eliminados (filtro global).</summary>
 public interface IGrupoModificadoresRepository
 {
@@ -36,6 +42,12 @@ public interface IGrupoModificadoresRepository
     /// <summary>Grupos vinculados a las variantes dadas, por fecha de vínculo y grupo.</summary>
     Task<IReadOnlyList<GrupoDeVariante>> ListarDeVariantesAsync(
         IReadOnlyCollection<Guid> varianteIds, CancellationToken ct);
+
+    /// <summary>
+    /// Sin seguimiento: vínculos de platillo y de variante de los grupos activos y no eliminados, con las opciones
+    /// activas contadas en la misma consulta (dos consultas en total).
+    /// </summary>
+    Task<IReadOnlyList<VinculoDeGrupoActivo>> ListarVinculosDeGruposActivosAsync(CancellationToken ct);
 
     /// <summary>Con seguimiento.</summary>
     Task<GrupoPlatillo?> ObtenerVinculoPlatilloAsync(Guid grupoId, Guid platilloId, CancellationToken ct);

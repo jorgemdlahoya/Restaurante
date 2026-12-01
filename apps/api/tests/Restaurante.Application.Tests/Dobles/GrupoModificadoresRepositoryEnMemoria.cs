@@ -97,6 +97,16 @@ public sealed class GrupoModificadoresRepositoryEnMemoria(
             .OrderBy(v => v.VinculadoEn).ThenBy(v => v.GrupoId)
             .Select(v => new GrupoDeVariante(v.VarianteId, ConUso(Visibles.First(g => g.Id == v.GrupoId)))).ToList());
 
+    public Task<IReadOnlyList<VinculoDeGrupoActivo>> ListarVinculosDeGruposActivosAsync(CancellationToken ct)
+    {
+        var activos = Visibles.Where(g => g.Activo).ToDictionary(g => g.Id);
+        var dePlatillo = VinculosPlatilloVisibles.Where(v => activos.ContainsKey(v.GrupoId))
+            .Select(v => new VinculoDeGrupoActivo(v.PlatilloId, null, activos[v.GrupoId], OpcionesActivas(v.GrupoId)));
+        var deVariante = VinculosVarianteVisibles.Where(v => activos.ContainsKey(v.GrupoId))
+            .Select(v => new VinculoDeGrupoActivo(null, v.VarianteId, activos[v.GrupoId], OpcionesActivas(v.GrupoId)));
+        return Task.FromResult<IReadOnlyList<VinculoDeGrupoActivo>>(dePlatillo.Concat(deVariante).ToList());
+    }
+
     public Task<GrupoPlatillo?> ObtenerVinculoPlatilloAsync(Guid grupoId, Guid platilloId, CancellationToken ct) =>
         Task.FromResult(VinculosPlatilloVisibles.FirstOrDefault(v => v.GrupoId == grupoId && v.PlatilloId == platilloId));
 

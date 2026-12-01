@@ -107,6 +107,25 @@ public sealed class GrupoModificadoresRepository(RestauranteDbContext contexto) 
         return filas.Select(f => new GrupoDeVariante(f.VarianteId, new GrupoConUso(f.g, f.Uso, f.Opciones))).ToList();
     }
 
+    public async Task<IReadOnlyList<VinculoDeGrupoActivo>> ListarVinculosDeGruposActivosAsync(CancellationToken ct)
+    {
+        var opciones = contexto.OpcionesModificador.Where(o => o.Activa);
+        var dePlatillo = await contexto.GruposPlatillo.AsNoTracking()
+            .Join(contexto.GruposModificadores.Where(g => g.Activo), l => l.GrupoId, g => g.Id, (l, g) => new { l, g })
+            .OrderBy(x => x.l.GrupoId).ThenBy(x => x.l.PlatilloId)
+            .Select(x => new { x.l.PlatilloId, x.g, Opciones = opciones.Count(o => o.GrupoId == x.g.Id) })
+            .ToListAsync(ct);
+        var deVariante = await contexto.GruposVariante.AsNoTracking()
+            .Join(contexto.GruposModificadores.Where(g => g.Activo), l => l.GrupoId, g => g.Id, (l, g) => new { l, g })
+            .OrderBy(x => x.l.GrupoId).ThenBy(x => x.l.VarianteId)
+            .Select(x => new { x.l.VarianteId, x.g, Opciones = opciones.Count(o => o.GrupoId == x.g.Id) })
+            .ToListAsync(ct);
+        return dePlatillo
+            .Select(f => new VinculoDeGrupoActivo(f.PlatilloId, null, f.g, f.Opciones))
+            .Concat(deVariante.Select(f => new VinculoDeGrupoActivo(null, f.VarianteId, f.g, f.Opciones)))
+            .ToList();
+    }
+
     public Task<GrupoPlatillo?> ObtenerVinculoPlatilloAsync(Guid grupoId, Guid platilloId, CancellationToken ct) =>
         contexto.GruposPlatillo.FirstOrDefaultAsync(l => l.GrupoId == grupoId && l.PlatilloId == platilloId, ct);
 

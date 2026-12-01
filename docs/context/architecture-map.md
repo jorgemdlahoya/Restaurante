@@ -438,9 +438,22 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   (índice de `/r/:slug`: encabezado de marca propio, "Nuestras sucursales", aviso sin sucursales, error de carga que
   conserva las tarjetas, `refetchInterval: 60_000`, aviso "Esa sucursal no está disponible." si
   `location.state.sucursalNoDisponible`, y pie "Acceso del personal" hacia `login`), `SucursalPublicaPagina`
-  (`/r/{slug}/s/{sucursal}`: busca la sucursal en el mismo directorio en caché; si está, nombre, "El menú en línea
-  estará disponible pronto", WhatsApp y "Ver todas las sucursales"; si no, `Navigate` a `/r/{slug}` con
-  `state.sucursalNoDisponible`; mientras carga no redirige) y `EncabezadoPublico` (logo y nombre, sin sesión).
+  (`/r/{slug}/s/{sucursal}`: busca la sucursal en el mismo directorio en caché; si está, nombre, aviso
+  `role="status"` con su `estado` si está cerrada, el menú público (feature 012), WhatsApp y "Ver todas las
+  sucursales"; si no está o el menú da 404, `Navigate` a `/r/{slug}` con `state.sucursalNoDisponible`; mientras carga
+  no redirige) y `EncabezadoPublico` (logo y nombre, sin sesión). Menú público (feature 012): `apiMenu.ts`
+  (`claveMenu`, `obtenerMenu` sin token; un solo reintento ante 5xx), `MenuSucursal` (una sección `h2` por categoría,
+  tarjetas `article` con nombre, descripción y precio; los configurables con "Desde $X" y "Pronto podrás elegirlo en
+  línea"; "Por ahora no hay platillos disponibles en esta sucursal." sin categorías; hueco `controles` para los
+  simples) y `carrito.ts` (sessionStorage por sucursal, total en centavos, `conciliar` con el menú). Cotizador:
+  `ControlCantidad` ("Quitar uno de {platillo}"/"Agregar uno de {platillo}", 0–99, deshabilitado con la sucursal
+  cerrada) y `BarraTotal` (barra `sticky` al pie con "Total a pagar", "N artículos" y "Continuar", habilitado con ≥ 1
+  artículo y la sucursal abierta; lleva a `/r/{slug}/s/{sucursal}/pedido`). El carrito se reinicia por sucursal
+  (`key`) y al cargar el menú se concilia: lo quitado se guarda y se avisa "Algunos platillos ya no están
+  disponibles y se quitaron de tu pedido.". `PedidoPagina` (`/r/{slug}/s/{sucursal}/pedido`, pública): título "Tu
+  pedido", tabla Platillo/Cantidad/Precio/Subtotal con las líneas conciliadas con el menú, total, "Seguir pidiendo",
+  aviso "Muy pronto podrás enviar tu pedido desde aquí. Mientras tanto, pídelo por WhatsApp" con el WhatsApp de la
+  sucursal, "Tu pedido está vacío" con "Ver el menú" y la misma redirección al directorio que la página de la sucursal.
 - `src/disponibilidad/` (feature 010): `DisponibilidadPagina` (`/r/{slug}/disponibilidad`, los cuatro roles de
   restaurante; título "Agotados"; selector "Sucursal" con las activas para el general y las de `mi-sesion` para el resto,
   que arranca en la sucursal activa de la sesión; con una sola, "Sucursal: {nombre}"; oculta el selector del
@@ -467,3 +480,13 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - Regla RNF-02: ningún componente usa colores literales; sólo `var(--color-*)` (lo verifica
   `sinColoresLiterales.test.ts`, que excluye `paleta.ts` y `tema.css`).
 - Desarrollo: `vite.config.ts` hace proxy de `/api` y `/health` a `http://localhost:5000`.
+
+## Menú público (feature 012)
+
+- `GET /api/r/{slug}/s/{sucursal}/menu` (`MenuPublicoController`, `[EndpointAnonimo]`, sin token) devuelve `MenuPublicoDto`
+  (`Application/Features/MenuPublico/`). Restaurante y sucursal los fijan los middlewares (404 `Restaurante no disponible` /
+  `Sucursal no disponible`, nunca 401/403); el handler, además, rechaza una sucursal inactiva con `SucursalNoDisponibleException`.
+- `ObtenerMenuPublicoHandler` hace cinco lecturas fijas, sin importar el tamaño del menú (RNF-04): la sucursal del contexto,
+  `IDisponibilidadRepository.CargarMenuALaVentaAsync`, `ListarPlatillosAgotadosAsync`, `ListarVariantesAgotadasAsync` y
+  `IGrupoModificadoresRepository.ListarVinculosDeGruposActivosAsync`. Combina `VariantesOfrecidas` (010), `GruposVisibles` y
+  `TipoPlatilloPublico`; un grupo sólo cuenta si está vinculado al platillo o a una variante ofrecida (no a una agotada).
