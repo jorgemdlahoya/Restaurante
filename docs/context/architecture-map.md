@@ -450,7 +450,10 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   cerrada) y `BarraTotal` (barra `sticky` al pie con "Total a pagar", "N artículos" y "Continuar", habilitado con ≥ 1
   artículo y la sucursal abierta; lleva a `/r/{slug}/s/{sucursal}/pedido`). El carrito se reinicia por sucursal
   (`key`) y al cargar el menú se concilia: lo quitado se guarda y se avisa "Algunos platillos ya no están
-  disponibles y se quitaron de tu pedido.".
+  disponibles y se quitaron de tu pedido.". `PedidoPagina` (`/r/{slug}/s/{sucursal}/pedido`, pública): título "Tu
+  pedido", tabla Platillo/Cantidad/Precio/Subtotal con las líneas conciliadas con el menú, total, "Seguir pidiendo",
+  aviso "Muy pronto podrás enviar tu pedido desde aquí. Mientras tanto, pídelo por WhatsApp" con el WhatsApp de la
+  sucursal, "Tu pedido está vacío" con "Ver el menú" y la misma redirección al directorio que la página de la sucursal.
 - `src/disponibilidad/` (feature 010): `DisponibilidadPagina` (`/r/{slug}/disponibilidad`, los cuatro roles de
   restaurante; título "Agotados"; selector "Sucursal" con las activas para el general y las de `mi-sesion` para el resto,
   que arranca en la sucursal activa de la sesión; con una sola, "Sucursal: {nombre}"; oculta el selector del
