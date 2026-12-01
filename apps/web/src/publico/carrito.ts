@@ -139,7 +139,8 @@ export function conciliar(
     for (const platillo of categoria.platillos) {
       const o = { platillo, orden: orden++ };
       if (platillo.tipo === 'simple') ofertas.set(platillo.varianteId, o);
-      else for (const v of platillo.variantes) ofertas.set(v.id, o);
+      // Un menú sin `variantes` (respuestas anteriores a la 013) no ofrece nada que configurar.
+      else for (const v of platillo.variantes ?? []) ofertas.set(v.id, o);
     }
   }
 
