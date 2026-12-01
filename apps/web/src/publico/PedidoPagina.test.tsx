@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Identidad } from '../restaurante/api';
@@ -78,5 +79,17 @@ describe('PedidoPagina', () => {
 
     expect(await screen.findByText('Tu pedido está vacío')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver el menú' })).toHaveAttribute('href', '/r/la-esquina/s/centro');
+  });
+
+  it('013/RF-15: nombres accesibles por línea', async () => {
+    sessionStorage.setItem('carrito:la-esquina:centro', JSON.stringify({ v: 2, lineas: [{ varianteId: 'v1', opcionIds: [], cantidad: 1 }] }));
+    montar();
+
+    expect(await screen.findByRole('button', { name: 'Agregar uno de Agua de jamaica' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Quitar uno de Agua de jamaica' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar uno de Agua de jamaica' }));
+    expect(screen.getByRole('button', { name: 'Quitar uno de Agua de jamaica' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar Agua de jamaica del pedido' }));
+    expect(screen.getByText('Tu pedido está vacío')).toBeInTheDocument();
   });
 });

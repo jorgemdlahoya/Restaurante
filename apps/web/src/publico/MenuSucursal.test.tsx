@@ -13,7 +13,7 @@ const MENU: MenuPublico = {
     {
       id: 'c2',
       nombre: 'Pozoles',
-      platillos: [{ id: 'p2', nombre: 'Pozole', descripcion: null, tipo: 'configurable', precioDesde: 95 }],
+      platillos: [{ id: 'p2', nombre: 'Pozole', descripcion: null, tipo: 'configurable', precioDesde: 95, ingredientes: [], grupos: [], variantes: [] }],
     },
   ],
 };

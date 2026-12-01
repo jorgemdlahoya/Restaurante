@@ -160,6 +160,70 @@ public sealed class OpcionesModificadorIntegracionTests(PostgresFixture postgres
         Assert.False(await repo.ExisteNombreAsync(g, "queso", null, CancellationToken.None));
     }
 
+    [Fact(DisplayName = "013/RF-02: lista las opciones activas de varios grupos en orden")]
+    public async Task Lista_las_opciones_activas_de_varios_grupos_en_orden()
+    {
+        var cadena = await BaseMigradaAsync();
+        var r = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var otro = await PostgresFixture.SembrarRestauranteAsync(cadena, "beta");
+        var g1 = await GuardarGrupoAsync(cadena, r, "Extras");
+        var g2 = await GuardarGrupoAsync(cadena, r, "Salsas");
+        var g3 = await GuardarGrupoAsync(cadena, r, "Bebidas");
+        var gOtro = await GuardarGrupoAsync(cadena, otro, "Extras");
+
+        var queso = await GuardarOpcionAsync(cadena, r, g1, "Queso", 10m, 2);
+        var huevo = await GuardarOpcionAsync(cadena, r, g1, "Huevo", 5m, 1);
+        var tocino = await GuardarOpcionAsync(cadena, r, g1, "Tocino", 0m, 1);
+        var picante = await GuardarOpcionAsync(cadena, r, g2, "Picante");
+        var inactiva = await GuardarOpcionAsync(cadena, r, g2, "Inactiva", 0m, 2);
+        var eliminada = await GuardarOpcionAsync(cadena, r, g2, "Eliminada", 0m, 3);
+        await GuardarOpcionAsync(cadena, r, g3, "Fuera de la consulta");
+        await GuardarOpcionAsync(cadena, otro, gOtro, "Ajena");
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r))
+        {
+            var repo = new OpcionModificadorRepository(ctx);
+            (await repo.ObtenerPorIdAsync(inactiva.Id, CancellationToken.None))!.Desactivar();
+            (await repo.ObtenerPorIdAsync(eliminada.Id, CancellationToken.None))!.Eliminar(Ahora.AddDays(1));
+            await repo.GuardarCambiosAsync(CancellationToken.None);
+        }
+
+        await using var lectura = PostgresFixture.CrearContexto(cadena, r);
+        var lector = new OpcionModificadorRepository(lectura);
+
+        var lista = await lector.ListarActivasDeGruposAsync([g1, g2, gOtro], CancellationToken.None);
+
+        Assert.Equal(4, lista.Count);
+        Assert.Equal(["Huevo", "Tocino", "Queso"], lista.Where(o => o.GrupoId == g1).Select(o => o.Nombre));
+        Assert.Equal(["Picante"], lista.Where(o => o.GrupoId == g2).Select(o => o.Nombre));
+        // Agrupadas: los grupos no se intercalan.
+        Assert.Equal(2, lista.Select(o => o.GrupoId).Aggregate(new List<Guid>(), (l, g) =>
+        {
+            if (l.Count == 0 || l[^1] != g) l.Add(g);
+            return l;
+        }).Count);
+        Assert.DoesNotContain(lista, o => o.Id == inactiva.Id || o.Id == eliminada.Id);
+        Assert.Equal(5m, lista.First(o => o.Id == huevo.Id).PrecioExtra);
+        Assert.Equal(3, lista.Count(o => o.GrupoId == g1));
+        Assert.All(lista, o => Assert.Equal(r, o.RestauranteId));
+        Assert.Empty(lectura.ChangeTracker.Entries<OpcionModificador>());
+
+        Assert.Empty(await lector.ListarActivasDeGruposAsync([], CancellationToken.None));
+    }
+
+    [Fact(DisplayName = "013/RF-03: las opciones activas de grupos de otro restaurante no se ven")]
+    public async Task Opciones_activas_de_grupos_de_otro_restaurante_no_se_ven()
+    {
+        var cadena = await BaseMigradaAsync();
+        var a = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var b = await PostgresFixture.SembrarRestauranteAsync(cadena, "beta");
+        var g = await GuardarGrupoAsync(cadena, a, "Extras");
+        await GuardarOpcionAsync(cadena, a, g, "Queso");
+
+        await using var ctx = PostgresFixture.CrearContexto(cadena, b);
+        Assert.Empty(await new OpcionModificadorRepository(ctx).ListarActivasDeGruposAsync([g], CancellationToken.None));
+    }
+
     [Fact(DisplayName = "011/RF-10: eliminar un grupo marca sus opciones en la base")]
     public async Task Eliminar_un_grupo_marca_sus_opciones_en_la_base()
     {

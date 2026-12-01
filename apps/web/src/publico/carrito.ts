@@ -1,13 +1,23 @@
-import type { MenuPublico } from './apiMenu';
+import type { MenuPublico, PlatilloPublico } from './apiMenu';
+import { precioUnitarioCentavos, seleccionValida, textoConfiguracion } from './seleccion';
 
-/** varianteId → cantidad (entera, de 1 a 99). */
-export type Carrito = Record<string, number>;
+/** Una línea guardada: variante + opciones elegidas (ordenadas) + cantidad (1–99). */
+export type LineaCarrito = { varianteId: string; opcionIds: string[]; cantidad: number };
 
-export type LineaPedido = { varianteId: string; nombre: string; precio: number; cantidad: number };
+/** Una línea cruzada con el menú vigente. Un platillo `simple` lleva `opcionIds` vacío. */
+export type LineaPedido = LineaCarrito & {
+  clave: string;
+  platilloId: string;
+  nombre: string;
+  configuracion: string;
+  precioUnitarioCentavos: number;
+};
 
 export const MAXIMO_POR_LINEA = 99;
 
-function clave(slug: string, sucursal: string) {
+type Configurable = Extract<PlatilloPublico, { tipo: 'configurable' }>;
+
+function claveAlmacen(slug: string, sucursal: string) {
   return `carrito:${slug}:${sucursal}`;
 }
 
@@ -15,63 +25,170 @@ function cantidadValida(valor: unknown): valor is number {
   return typeof valor === 'number' && Number.isInteger(valor) && valor >= 1 && valor <= MAXIMO_POR_LINEA;
 }
 
-/** Lee el carrito de la sucursal; JSON roto o cantidades inválidas se ignoran y un storage que falla da `{}`. */
-export function leerCarrito(slug: string, sucursal: string): Carrito {
+const ordenadas = (opcionIds: string[]) => [...opcionIds].sort();
+
+/** Identifica una configuración: la misma variante con las mismas opciones es la misma línea. */
+export function claveLinea(varianteId: string, opcionIds: string[]): string {
+  return `${varianteId}|${ordenadas(opcionIds).join(',')}`;
+}
+
+function lineaDeDato(dato: unknown): LineaCarrito | null {
+  if (dato === null || typeof dato !== 'object') return null;
+  const { varianteId, opcionIds, cantidad } = dato as Record<string, unknown>;
+  if (typeof varianteId !== 'string' || varianteId === '' || !cantidadValida(cantidad)) return null;
+  if (!Array.isArray(opcionIds) || !opcionIds.every((id) => typeof id === 'string')) return null;
+  return { varianteId, opcionIds: ordenadas(opcionIds as string[]), cantidad };
+}
+
+function lineasDeDato(dato: unknown): LineaCarrito[] {
+  if (dato === null || typeof dato !== 'object' || Array.isArray(dato)) return [];
+  const registro = dato as Record<string, unknown>;
+  // Formato v2; si no, el de la 012 `{ varianteId: cantidad }` (líneas sin opciones).
+  const crudas: unknown[] =
+    registro.v === 2
+      ? Array.isArray(registro.lineas)
+        ? registro.lineas
+        : []
+      : Object.entries(registro).map(([varianteId, cantidad]) => ({ varianteId, opcionIds: [], cantidad }));
+  const vistas = new Set<string>();
+  const lineas: LineaCarrito[] = [];
+  for (const cruda of crudas) {
+    const linea = lineaDeDato(cruda);
+    if (!linea) continue;
+    const clave = claveLinea(linea.varianteId, linea.opcionIds);
+    if (vistas.has(clave)) continue;
+    vistas.add(clave);
+    lineas.push(linea);
+  }
+  return lineas;
+}
+
+/** Lee el carrito de la sucursal; JSON roto o líneas inválidas se ignoran y un storage que falla da `[]`. */
+export function leerCarrito(slug: string, sucursal: string): LineaCarrito[] {
   try {
-    const texto = sessionStorage.getItem(clave(slug, sucursal));
-    if (!texto) return {};
-    const dato: unknown = JSON.parse(texto);
-    if (dato === null || typeof dato !== 'object' || Array.isArray(dato)) return {};
-    const carrito: Carrito = {};
-    for (const [varianteId, cantidad] of Object.entries(dato)) {
-      if (cantidadValida(cantidad)) carrito[varianteId] = cantidad;
-    }
-    return carrito;
+    const texto = sessionStorage.getItem(claveAlmacen(slug, sucursal));
+    return texto ? lineasDeDato(JSON.parse(texto)) : [];
   } catch {
-    return {};
+    return [];
   }
 }
 
-export function guardarCarrito(slug: string, sucursal: string, carrito: Carrito): void {
+export function guardarCarrito(slug: string, sucursal: string, lineas: LineaCarrito[]): void {
   try {
-    if (Object.keys(carrito).length === 0) sessionStorage.removeItem(clave(slug, sucursal));
-    else sessionStorage.setItem(clave(slug, sucursal), JSON.stringify(carrito));
+    if (lineas.length === 0) {
+      sessionStorage.removeItem(claveAlmacen(slug, sucursal));
+    } else {
+      const guardadas = lineas.map((l) => ({
+        varianteId: l.varianteId,
+        opcionIds: ordenadas(l.opcionIds),
+        cantidad: l.cantidad,
+      }));
+      sessionStorage.setItem(claveAlmacen(slug, sucursal), JSON.stringify({ v: 2, lineas: guardadas }));
+    }
   } catch {
     // Sin storage disponible el carrito vive sólo en memoria.
   }
 }
 
-/** Devuelve un carrito nuevo con la cantidad recortada a 0–99; 0 quita la línea. */
-export function cambiarCantidad(carrito: Carrito, varianteId: string, cantidad: number): Carrito {
-  const entera = Number.isFinite(cantidad) ? Math.trunc(cantidad) : 0;
-  const acotada = Math.min(MAXIMO_POR_LINEA, Math.max(0, entera));
-  const { [varianteId]: _anterior, ...resto } = carrito;
-  return acotada === 0 ? resto : { ...resto, [varianteId]: acotada };
+/** Suma la línea a la de la misma configuración (tope 99) o añade otra; `recortada` avisa del tope. */
+export function agregarLinea(
+  lineas: LineaCarrito[],
+  linea: LineaCarrito,
+): { lineas: LineaCarrito[]; recortada: boolean } {
+  const opcionIds = ordenadas(linea.opcionIds);
+  const clave = claveLinea(linea.varianteId, opcionIds);
+  const actual = lineas.find((l) => claveLinea(l.varianteId, l.opcionIds) === clave);
+  const suma = (actual?.cantidad ?? 0) + linea.cantidad;
+  const cantidad = Math.min(MAXIMO_POR_LINEA, suma);
+  const nueva = { varianteId: linea.varianteId, opcionIds, cantidad };
+  return {
+    lineas: actual
+      ? lineas.map((l) => (l === actual ? nueva : l))
+      : [...lineas, nueva],
+    recortada: suma > MAXIMO_POR_LINEA,
+  };
 }
 
-/** Cruza el carrito con el menú vigente: sólo quedan platillos simples a la venta, en el orden del menú. */
+/** Devuelve las líneas con la cantidad de `clave` recortada a 0–99; 0 quita la línea. */
+export function cambiarCantidadLinea(lineas: LineaCarrito[], clave: string, cantidad: number): LineaCarrito[] {
+  const entera = Number.isFinite(cantidad) ? Math.trunc(cantidad) : 0;
+  const acotada = Math.min(MAXIMO_POR_LINEA, Math.max(0, entera));
+  return lineas.flatMap((l) => {
+    if (claveLinea(l.varianteId, l.opcionIds) !== clave) return [l];
+    return acotada === 0 ? [] : [{ ...l, cantidad: acotada }];
+  });
+}
+
+export function quitarLinea(lineas: LineaCarrito[], clave: string): LineaCarrito[] {
+  return lineas.filter((l) => claveLinea(l.varianteId, l.opcionIds) !== clave);
+}
+
+type Oferta = { platillo: PlatilloPublico; orden: number };
+
+/**
+ * Cruza las líneas con el menú vigente, en el orden del menú: quita las de variantes no ofrecidas,
+ * las de un simple con opciones y las de selecciones que ya no cumplen las reglas de sus grupos.
+ */
 export function conciliar(
-  carrito: Carrito,
+  lineas: LineaCarrito[],
   menu: MenuPublico,
-): { lineas: LineaPedido[]; quitadas: string[] } {
-  const lineas: LineaPedido[] = [];
-  const vigentes = new Set<string>();
+): { lineas: LineaPedido[]; quitadas: number } {
+  const ofertas = new Map<string, Oferta>();
+  let orden = 0;
   for (const categoria of menu.categorias) {
     for (const platillo of categoria.platillos) {
-      if (platillo.tipo !== 'simple') continue;
-      vigentes.add(platillo.varianteId);
-      const cantidad = carrito[platillo.varianteId];
-      if (cantidad) {
-        lineas.push({ varianteId: platillo.varianteId, nombre: platillo.nombre, precio: platillo.precio, cantidad });
-      }
+      const o = { platillo, orden: orden++ };
+      if (platillo.tipo === 'simple') ofertas.set(platillo.varianteId, o);
+      // Un menú sin `variantes` (respuestas anteriores a la 013) no ofrece nada que configurar.
+      else for (const v of platillo.variantes ?? []) ofertas.set(v.id, o);
     }
   }
-  const quitadas = Object.keys(carrito).filter((id) => !vigentes.has(id));
-  return { lineas, quitadas };
+
+  const vigentes: { pedido: LineaPedido; orden: number }[] = [];
+  for (const linea of lineas) {
+    const oferta = ofertas.get(linea.varianteId);
+    if (!oferta) continue;
+    const { platillo } = oferta;
+    const base = { ...linea, opcionIds: ordenadas(linea.opcionIds), clave: claveLinea(linea.varianteId, linea.opcionIds) };
+    if (platillo.tipo === 'simple') {
+      if (linea.opcionIds.length > 0) continue;
+      vigentes.push({
+        orden: oferta.orden,
+        pedido: {
+          ...base,
+          platilloId: platillo.id,
+          nombre: platillo.nombre,
+          configuracion: '',
+          precioUnitarioCentavos: Math.round(platillo.precio * 100),
+        },
+      });
+    } else {
+      const configurable: Configurable = platillo;
+      if (!seleccionValida(configurable, linea.varianteId, linea.opcionIds)) continue;
+      vigentes.push({
+        orden: oferta.orden,
+        pedido: {
+          ...base,
+          platilloId: platillo.id,
+          nombre: platillo.nombre,
+          configuracion: textoConfiguracion(configurable, linea.varianteId, linea.opcionIds),
+          precioUnitarioCentavos: precioUnitarioCentavos(configurable, linea.varianteId, linea.opcionIds),
+        },
+      });
+    }
+  }
+  // Orden estable: el del menú y, dentro de un platillo, el del carrito.
+  vigentes.sort((a, b) => a.orden - b.orden);
+  return { lineas: vigentes.map((v) => v.pedido), quitadas: lineas.length - vigentes.length };
+}
+
+/** Unidades de un platillo en el pedido, sumando todas sus configuraciones. */
+export function cantidadDePlatillo(lineas: LineaPedido[], platilloId: string): number {
+  return lineas.filter((l) => l.platilloId === platilloId).reduce((suma, l) => suma + l.cantidad, 0);
 }
 
 export function totalEnCentavos(lineas: LineaPedido[]): number {
-  return lineas.reduce((suma, l) => suma + Math.round(l.precio * 100) * l.cantidad, 0);
+  return lineas.reduce((suma, l) => suma + l.precioUnitarioCentavos * l.cantidad, 0);
 }
 
 export function contarArticulos(lineas: LineaPedido[]): number {

@@ -2,9 +2,30 @@ import type { Page } from '@playwright/test';
 
 // Ayudas de la suite simulada para el menú público de una sucursal (feature 012).
 
+export type OpcionSimulada = { id: string; nombre: string; precioExtra: number };
+export type GrupoSimuladoPublico = {
+  id: string;
+  nombre: string;
+  minimo: number;
+  maximo: number;
+  esObligatorio: boolean;
+  opciones: OpcionSimulada[];
+};
+export type VarianteSimuladaPublica = { id: string; nombre: string; precio: number; grupos: GrupoSimuladoPublico[] };
+
 export type PlatilloPublicoSimulado =
   | { id: string; nombre: string; descripcion: string | null; tipo: 'simple'; varianteId: string; precio: number }
-  | { id: string; nombre: string; descripcion: string | null; tipo: 'configurable'; precioDesde: number };
+  | {
+      id: string;
+      nombre: string;
+      descripcion: string | null;
+      tipo: 'configurable';
+      precioDesde: number;
+      // 013: detalle para el panel "Elegir".
+      ingredientes: string[];
+      grupos: GrupoSimuladoPublico[];
+      variantes: VarianteSimuladaPublica[];
+    };
 
 export type MenuPublicoSimulado = {
   categorias: { id: string; nombre: string; platillos: PlatilloPublicoSimulado[] }[];
@@ -55,8 +76,20 @@ export function platilloSimple(
   };
 }
 
-export function platilloConfigurable(
-  parcial: { id: string; nombre: string; precioDesde: number; descripcion?: string | null },
-): PlatilloPublicoSimulado {
-  return { descripcion: null, ...parcial, tipo: 'configurable' };
+export function platilloConfigurable(parcial: {
+  id: string;
+  nombre: string;
+  precioDesde: number;
+  descripcion?: string | null;
+  ingredientes?: string[];
+  grupos?: GrupoSimuladoPublico[];
+  variantes?: VarianteSimuladaPublica[];
+}): PlatilloPublicoSimulado {
+  return { descripcion: null, ingredientes: [], grupos: [], variantes: [], ...parcial, tipo: 'configurable' };
+}
+
+export function grupoPublico(
+  parcial: Omit<GrupoSimuladoPublico, 'esObligatorio'> & { esObligatorio?: boolean },
+): GrupoSimuladoPublico {
+  return { esObligatorio: parcial.minimo > 0, ...parcial };
 }

@@ -65,3 +65,50 @@
   font-weight: 700;
   color: var(--color-acento);
 }
+
+/* 013/RF-14, RF-15: configuración y controles por línea. */
+.nombre {
+  display: block;
+  font-weight: 700;
+  color: var(--color-oscuro);
+}
+
+.configuracion {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--color-texto);
+}
+
+.cantidad {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.botonCantidad {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-principal);
+  background: transparent;
+  color: var(--color-oscuro);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.botonCantidad:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.quitar {
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 0.25rem 0.5rem;
+  border: none;
+  background: transparent;
+  color: var(--color-acento);
+  text-decoration: underline;
+  cursor: pointer;
+}

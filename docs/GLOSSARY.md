@@ -747,7 +747,11 @@ público (012/RF-02, RF-03) a partir de sus variantes ofrecidas (`VariantesOfrec
 Respuesta de `GET /api/r/{slug}/s/{sucursal}/menu` (`MenuPublicoController`, `[EndpointAnonimo]`, sin token; 012/RF-01 a RF-05):
 `MenuPublicoDto(Categorias)` con `MenuPublicoCategoriaDto(Id, Nombre, Platillos)` y `MenuPublicoPlatilloDto(Id, Nombre, Descripcion, Tipo,
 VarianteId, Precio, PrecioDesde)`. `Tipo` es `simple` (con `VarianteId` y `Precio`) o `configurable` (con `PrecioDesde`). `ObtenerMenuPublicoHandler`
-hace cinco lecturas fijas (sucursal activa, menú a la venta, platillos agotados, variantes agotadas y vínculos de grupos activos), ordena por
-`Orden`, `NombreNormalizado` (ordinal) e `Id`, omite lo agotado en la sucursal y las categorías vacías, y sólo cuenta un grupo visible si está
-vinculado al platillo o a una de sus variantes ofrecidas. No expone grupos, opciones, `agotado` ni `activo`. Restaurante o sucursal inexistentes o
+hace seis lecturas fijas (sucursal activa, menú a la venta, platillos agotados, variantes agotadas, vínculos de grupos activos y opciones activas de
+los grupos visibles), ordena por `Orden`, `NombreNormalizado` (ordinal) e `Id`, omite lo agotado en la sucursal y las categorías vacías, y sólo
+cuenta un grupo visible si está vinculado al platillo o a una de sus variantes ofrecidas. Desde la 013 (RF-01 a RF-03) los platillos
+`configurable` añaden `Ingredientes` (`string[]`), `Grupos` (`MenuPublicoGrupoDto(Id, Nombre, Minimo, Maximo, EsObligatorio, Opciones)` con
+`MenuPublicoOpcionDto(Id, Nombre, PrecioExtra)`, por nombre ordinal e id; opciones por `Orden`, nombre ordinal e id, sólo activas) y `Variantes`
+(`MenuPublicoVarianteDto(Id, Nombre, Precio, Grupos)`, las ofrecidas); un grupo vinculado al platillo no se repite en sus variantes. En los
+`simple` esos tres campos son `null`. No expone `orden`, `sku`, `agotado`, `activa` ni `activo`. Restaurante o sucursal inexistentes o
 inactivos dan 404 (`Restaurante no disponible` / `Sucursal no disponible`).

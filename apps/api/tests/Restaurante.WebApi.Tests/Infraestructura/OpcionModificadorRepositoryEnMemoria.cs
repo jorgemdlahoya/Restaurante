@@ -26,6 +26,11 @@ public sealed class OpcionModificadorRepositoryEnMemoria(AlmacenOpciones almacen
         Task.FromResult<IReadOnlyList<OpcionModificador>>(Visibles.Where(o => o.GrupoId == grupoId)
             .OrderBy(o => o.Orden).ThenBy(o => o.Nombre, StringComparer.Ordinal).ThenBy(o => o.Id).ToList());
 
+    public Task<IReadOnlyList<OpcionModificador>> ListarActivasDeGruposAsync(IReadOnlyCollection<Guid> grupoIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<OpcionModificador>>(Visibles.Where(o => o.Activa && grupoIds.Contains(o.GrupoId))
+            .OrderBy(o => o.GrupoId).ThenBy(o => o.Orden).ThenBy(o => o.NombreNormalizado, StringComparer.Ordinal)
+            .ThenBy(o => o.Id).ToList());
+
     public Task<IReadOnlyList<OpcionModificador>> ListarParaModificarAsync(Guid grupoId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<OpcionModificador>>(Visibles.Where(o => o.GrupoId == grupoId).ToList());
 

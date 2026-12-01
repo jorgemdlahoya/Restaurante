@@ -4,25 +4,32 @@ import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-
 import { ErrorApi } from '../api/cliente';
 import type { Identidad } from '../restaurante/api';
 import { claveDirectorio, obtenerDirectorio, type SucursalDirectorio } from './api';
-import { claveMenu, obtenerMenu, type MenuPublico } from './apiMenu';
+import { claveMenu, obtenerMenu, type MenuPublico, type PlatilloPublico } from './apiMenu';
 import { BarraTotal } from './BarraTotal';
 import {
-  cambiarCantidad,
+  agregarLinea,
+  cambiarCantidadLinea,
+  cantidadDePlatillo,
+  claveLinea,
   conciliar,
   contarArticulos,
   guardarCarrito,
   leerCarrito,
   totalEnCentavos,
-  type Carrito,
+  type LineaCarrito,
 } from './carrito';
 import { ControlCantidad } from './ControlCantidad';
 import { EncabezadoPublico } from './EncabezadoPublico';
 import { MenuSucursal } from './MenuSucursal';
+import { PanelElegir } from './PanelElegir';
 import estilos from './SucursalPublicaPagina.module.css';
 import { enlaceWhatsApp, formatearWhatsApp } from './whatsApp';
 
 export const ERROR_MENU = 'No se pudo cargar el menú. Inténtalo de nuevo.';
 export const AVISO_QUITADOS = 'Algunos platillos ya no están disponibles y se quitaron de tu pedido.';
+export const AVISO_TOPE = 'Llegaste al máximo de 99 de este platillo.';
+
+type Configurable = Extract<PlatilloPublico, { tipo: 'configurable' }>;
 
 /** Página pública de una sucursal activa (008) con su menú y el cotizador (012/RF-06 a RF-15). */
 export function SucursalPublicaPagina() {
@@ -91,22 +98,38 @@ type PropsCotizador = {
 
 function MenuConCotizador({ slug, sucursal, menu, cargando, error }: PropsCotizador) {
   const navegar = useNavigate();
-  const [carrito, setCarrito] = useState<Carrito>(() => leerCarrito(slug, sucursal.slug));
+  const [carrito, setCarrito] = useState<LineaCarrito[]>(() => leerCarrito(slug, sucursal.slug));
   const [hayQuitados, setHayQuitados] = useState(false);
+  const [eligiendo, setEligiendo] = useState<Configurable | null>(null);
+  const [aviso99, setAviso99] = useState(false);
 
-  // 012/RF-15: lo que ya no está a la venta como simple se quita (y se guarda así) con un aviso.
+  // 013/RF-10: misma configuración suma (tope 99, con aviso); otra configuración es otra línea.
+  function agregar(linea: LineaCarrito) {
+    const { lineas: nuevas, recortada } = agregarLinea(carrito, linea);
+    setCarrito(nuevas);
+    guardarCarrito(slug, sucursal.slug, nuevas);
+    setAviso99(recortada);
+    setEligiendo(null);
+  }
+
+  // 012/RF-15 y 013/RF-13: lo que ya no está a la venta o no cumple las reglas se quita (y se guarda así) con un aviso.
   useEffect(() => {
     if (!menu) return;
     const { lineas, quitadas } = conciliar(carrito, menu);
-    if (quitadas.length === 0) return;
-    const vigente = Object.fromEntries(lineas.map((l) => [l.varianteId, l.cantidad]));
+    if (quitadas === 0) return;
+    const vigente = lineas.map(({ varianteId, opcionIds, cantidad }) => ({ varianteId, opcionIds, cantidad }));
     guardarCarrito(slug, sucursal.slug, vigente);
     setCarrito(vigente);
     setHayQuitados(true);
   }, [carrito, menu, slug, sucursal.slug]);
 
+  // Los platillos simples son una línea sin opciones: si aún no existe se agrega.
   function cambiar(varianteId: string, cantidad: number) {
-    const nuevo = cambiarCantidad(carrito, varianteId, cantidad);
+    const clave = claveLinea(varianteId, []);
+    const existe = carrito.some((l) => claveLinea(l.varianteId, l.opcionIds) === clave);
+    const nuevo = existe
+      ? cambiarCantidadLinea(carrito, clave, cantidad)
+      : agregarLinea(carrito, { varianteId, opcionIds: [], cantidad }).lineas;
     setCarrito(nuevo);
     guardarCarrito(slug, sucursal.slug, nuevo);
   }
@@ -135,13 +158,34 @@ function MenuConCotizador({ slug, sucursal, menu, cargando, error }: PropsCotiza
             {ERROR_MENU}
           </p>
         )}
+        {aviso99 && (
+          <p role="status" className={estilos.aviso}>
+            {AVISO_TOPE}
+          </p>
+        )}
         {menu && (
           <MenuSucursal
             menu={menu}
+            accionConfigurable={(p) => {
+              const enPedido = cantidadDePlatillo(lineas, p.id);
+              return (
+                <div className={estilos.accion}>
+                  {enPedido > 0 && <span className={estilos.enPedido}>{enPedido} en tu pedido</span>}
+                  <button
+                    type="button"
+                    className={estilos.elegir}
+                    aria-label={`Elegir ${p.nombre}`}
+                    onClick={() => setEligiendo(p)}
+                  >
+                    Elegir
+                  </button>
+                </div>
+              );
+            }}
             controles={(p) => (
               <ControlCantidad
                 nombre={p.nombre}
-                cantidad={carrito[p.varianteId] ?? 0}
+                cantidad={cantidadDePlatillo(lineas, p.id)}
                 deshabilitado={cerrada}
                 onCambiar={(cantidad) => cambiar(p.varianteId, cantidad)}
               />
@@ -155,6 +199,15 @@ function MenuConCotizador({ slug, sucursal, menu, cargando, error }: PropsCotiza
         </p>
         <Link to={`/r/${slug}`}>Ver todas las sucursales</Link>
       </main>
+      {eligiendo && (
+        <PanelElegir
+          platillo={eligiendo}
+          abierta={!cerrada}
+          estadoSucursal={sucursal.estado}
+          onAgregar={agregar}
+          onCerrar={() => setEligiendo(null)}
+        />
+      )}
       {menu && (
         <BarraTotal
           totalCentavos={totalEnCentavos(lineas)}

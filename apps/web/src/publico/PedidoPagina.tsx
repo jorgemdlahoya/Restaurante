@@ -1,27 +1,36 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useOutletContext, useParams } from 'react-router';
 import { ErrorApi } from '../api/cliente';
 import { formatearPrecio } from '../menu/precio';
 import type { Identidad } from '../restaurante/api';
 import { claveDirectorio, obtenerDirectorio } from './api';
 import { claveMenu, obtenerMenu } from './apiMenu';
-import { conciliar, leerCarrito, totalEnCentavos } from './carrito';
+import {
+  cambiarCantidadLinea,
+  conciliar,
+  guardarCarrito,
+  leerCarrito,
+  MAXIMO_POR_LINEA,
+  quitarLinea,
+  totalEnCentavos,
+  type LineaCarrito,
+} from './carrito';
 import { EncabezadoPublico } from './EncabezadoPublico';
 import estilos from './PedidoPagina.module.css';
+import { AVISO_QUITADOS } from './SucursalPublicaPagina';
 import { enlaceWhatsApp, formatearWhatsApp } from './whatsApp';
 
 export const AVISO_PEDIDO_PRONTO = 'Muy pronto podrás enviar tu pedido desde aquí. Mientras tanto, pídelo por WhatsApp';
 export const PEDIDO_VACIO = 'Tu pedido está vacío';
-
-const centavos = (precio: number) => Math.round(precio * 100);
 
 /** `/r/{slug}/s/{sucursal}/pedido`: resumen del pedido antes de enviarlo (012/RF-16 a RF-18). */
 export function PedidoPagina() {
   const identidad = useOutletContext<Identidad>();
   const { sucursal: slugSucursal = '' } = useParams();
   const slug = identidad.slug;
-  const [carrito] = useState(() => leerCarrito(slug, slugSucursal));
+  const [carrito, setCarrito] = useState<LineaCarrito[]>(() => leerCarrito(slug, slugSucursal));
+  const [hayQuitados, setHayQuitados] = useState(false);
 
   // Mismas claves que el menú: al venir de "Continuar" ya están en caché.
   const directorio = useQuery({
@@ -37,6 +46,17 @@ export function PedidoPagina() {
     retry: (fallos, error) => !(error instanceof ErrorApi && error.estado < 500) && fallos < 1,
   });
 
+  // 013/RF-13: como en el menú, las líneas que ya no son válidas se quitan (y se guarda así) con un aviso.
+  useEffect(() => {
+    if (!menu.data) return;
+    const { lineas: vigentes, quitadas } = conciliar(carrito, menu.data);
+    if (quitadas === 0) return;
+    const limpias = vigentes.map(({ varianteId, opcionIds, cantidad }) => ({ varianteId, opcionIds, cantidad }));
+    guardarCarrito(slug, slugSucursal, limpias);
+    setCarrito(limpias);
+    setHayQuitados(true);
+  }, [carrito, menu.data, slug, slugSucursal]);
+
   const menuNoDisponible = menu.error instanceof ErrorApi && menu.error.estado === 404;
   if ((directorio.data && !sucursal) || menuNoDisponible) {
     return <Navigate replace to={`/r/${encodeURIComponent(slug)}`} state={{ sucursalNoDisponible: true }} />;
@@ -44,6 +64,12 @@ export function PedidoPagina() {
 
   const enlaceMenu = `/r/${encodeURIComponent(slug)}/s/${encodeURIComponent(slugSucursal)}`;
   const lineas = menu.data ? conciliar(carrito, menu.data).lineas : [];
+  const cerrada = sucursal ? !sucursal.abierta : false;
+
+  function actualizar(nuevas: LineaCarrito[]) {
+    setCarrito(nuevas);
+    guardarCarrito(slug, slugSucursal, nuevas);
+  }
 
   return (
     <div className={estilos.pagina}>
@@ -51,6 +77,16 @@ export function PedidoPagina() {
       <main className={estilos.contenido}>
         <h1 className={estilos.titulo}>Tu pedido</h1>
         {sucursal && <p className={estilos.sucursal}>{sucursal.nombre}</p>}
+        {cerrada && sucursal && (
+          <p role="status" className={estilos.aviso}>
+            {sucursal.estado}
+          </p>
+        )}
+        {hayQuitados && (
+          <p role="status" className={estilos.aviso}>
+            {AVISO_QUITADOS}
+          </p>
+        )}
         {(directorio.isPending || menu.isPending) && !directorio.isError && <p>Cargando…</p>}
         {(directorio.isError || menu.isError) && (
           <p role="alert" className={estilos.aviso}>
@@ -79,11 +115,44 @@ export function PedidoPagina() {
                 </thead>
                 <tbody>
                   {lineas.map((l) => (
-                    <tr key={l.varianteId}>
-                      <td>{l.nombre}</td>
-                      <td>{l.cantidad}</td>
-                      <td>{formatearPrecio(l.precio)}</td>
-                      <td>{formatearPrecio((centavos(l.precio) * l.cantidad) / 100)}</td>
+                    <tr key={l.clave}>
+                      <td>
+                        <span className={estilos.nombre}>{l.nombre}</span>
+                        {l.configuracion && <span className={estilos.configuracion}>{l.configuracion}</span>}
+                      </td>
+                      <td>
+                        <div className={estilos.cantidad}>
+                          <button
+                            type="button"
+                            className={estilos.botonCantidad}
+                            aria-label={`Quitar uno de ${l.nombre}`}
+                            disabled={cerrada || l.cantidad <= 1}
+                            onClick={() => actualizar(cambiarCantidadLinea(carrito, l.clave, l.cantidad - 1))}
+                          >
+                            −
+                          </button>
+                          <span>{l.cantidad}</span>
+                          <button
+                            type="button"
+                            className={estilos.botonCantidad}
+                            aria-label={`Agregar uno de ${l.nombre}`}
+                            disabled={cerrada || l.cantidad >= MAXIMO_POR_LINEA}
+                            onClick={() => actualizar(cambiarCantidadLinea(carrito, l.clave, l.cantidad + 1))}
+                          >
+                            +
+                          </button>
+                          <button
+                            type="button"
+                            className={estilos.quitar}
+                            aria-label={`Quitar ${l.nombre} del pedido`}
+                            onClick={() => actualizar(quitarLinea(carrito, l.clave))}
+                          >
+                            Quitar
+                          </button>
+                        </div>
+                      </td>
+                      <td>{formatearPrecio(l.precioUnitarioCentavos / 100)}</td>
+                      <td>{formatearPrecio((l.precioUnitarioCentavos * l.cantidad) / 100)}</td>
                     </tr>
                   ))}
                 </tbody>

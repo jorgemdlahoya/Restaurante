@@ -11,6 +11,12 @@ public interface IOpcionModificadorRepository
     /// <summary>Por orden, nombre e id; sin seguimiento.</summary>
     Task<IReadOnlyList<OpcionModificador>> ListarPorGrupoAsync(Guid grupoId, CancellationToken ct);
 
+    /// <summary>
+    /// Sólo las activas de los grupos dados, por grupo, orden, nombre e id; sin seguimiento. Con la lista vacía no
+    /// consulta.
+    /// </summary>
+    Task<IReadOnlyList<OpcionModificador>> ListarActivasDeGruposAsync(IReadOnlyCollection<Guid> grupoIds, CancellationToken ct);
+
     /// <summary>Con seguimiento, para modificarlas en el mismo guardado.</summary>
     Task<IReadOnlyList<OpcionModificador>> ListarParaModificarAsync(Guid grupoId, CancellationToken ct);
 

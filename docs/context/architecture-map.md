@@ -454,6 +454,17 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   pedido", tabla Platillo/Cantidad/Precio/Subtotal con las líneas conciliadas con el menú, total, "Seguir pidiendo",
   aviso "Muy pronto podrás enviar tu pedido desde aquí. Mientras tanto, pídelo por WhatsApp" con el WhatsApp de la
   sucursal, "Tu pedido está vacío" con "Ver el menú" y la misma redirección al directorio que la página de la sucursal.
+  Feature 013 (web): `seleccion.ts` (reglas puras de grupos que aplican, faltantes, validez, precio en centavos y texto
+  de configuración) y `carrito.ts` por líneas (`{ v: 2, lineas }`, convierte el formato de la 012). Los configurables
+  muestran "Elegir" (`aria-label` "Elegir {platillo}") y "{N} en tu pedido"; `PanelElegir` es un `role="dialog"`
+  modal (pantalla completa a ≤ 600 px, foco atrapado y devuelto, Escape y "Cerrar") con descripción, "Incluye: …",
+  variantes (la más barata preseleccionada), grupos como `fieldset` con "Obligatorio/Opcional · regla" y "Elige N
+  más", botones de opción si el grupo es de 1 a 1 y casillas (deshabilitadas al máximo) en otro caso, cantidad 1–99,
+  precio y "Agregar al pedido" (deshabilitado si la selección no es válida o la sucursal está cerrada). Sumar más de
+  99 de la misma configuración se recorta con el aviso "Llegaste al máximo de 99 de este platillo.". `PedidoPagina`
+  edita las líneas: nombre con la configuración debajo ("Grande · Salsa: Roja · Extras: Queso"), botones "Quitar uno de
+  {platillo}" / "Agregar uno de {platillo}" (1–99, deshabilitados con la sucursal cerrada, que muestra su estado) y
+  "Quitar {platillo} del pedido"; concilia al cargar y avisa de las líneas quitadas como el menú.
 - `src/disponibilidad/` (feature 010): `DisponibilidadPagina` (`/r/{slug}/disponibilidad`, los cuatro roles de
   restaurante; título "Agotados"; selector "Sucursal" con las activas para el general y las de `mi-sesion` para el resto,
   que arranca en la sucursal activa de la sesión; con una sola, "Sucursal: {nombre}"; oculta el selector del
@@ -486,7 +497,12 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `GET /api/r/{slug}/s/{sucursal}/menu` (`MenuPublicoController`, `[EndpointAnonimo]`, sin token) devuelve `MenuPublicoDto`
   (`Application/Features/MenuPublico/`). Restaurante y sucursal los fijan los middlewares (404 `Restaurante no disponible` /
   `Sucursal no disponible`, nunca 401/403); el handler, además, rechaza una sucursal inactiva con `SucursalNoDisponibleException`.
-- `ObtenerMenuPublicoHandler` hace cinco lecturas fijas, sin importar el tamaño del menú (RNF-04): la sucursal del contexto,
-  `IDisponibilidadRepository.CargarMenuALaVentaAsync`, `ListarPlatillosAgotadosAsync`, `ListarVariantesAgotadasAsync` y
-  `IGrupoModificadoresRepository.ListarVinculosDeGruposActivosAsync`. Combina `VariantesOfrecidas` (010), `GruposVisibles` y
-  `TipoPlatilloPublico`; un grupo sólo cuenta si está vinculado al platillo o a una variante ofrecida (no a una agotada).
+- `ObtenerMenuPublicoHandler` hace seis lecturas fijas, sin importar el tamaño del menú (012/RNF-04, 013/RNF-04): la sucursal del
+  contexto, `IDisponibilidadRepository.CargarMenuALaVentaAsync`, `ListarPlatillosAgotadosAsync`, `ListarVariantesAgotadasAsync`,
+  `IGrupoModificadoresRepository.ListarVinculosDeGruposActivosAsync` e `IOpcionModificadorRepository.ListarActivasDeGruposAsync` (con los
+  ids de los grupos visibles). Combina `VariantesOfrecidas` (010), `GruposVisibles` y `TipoPlatilloPublico`; un grupo sólo cuenta si está
+  vinculado al platillo o a una variante ofrecida (no a una agotada).
+- Feature 013 (RF-01..RF-03): los platillos `configurable` de `MenuPublicoDto` añaden `Ingredientes`, `Grupos` y `Variantes`
+  (`MenuPublicoGrupoDto`, `MenuPublicoOpcionDto`, `MenuPublicoVarianteDto`; nulos en los `simple`). El handler reordena en memoria grupos
+  (nombre ordinal, id) y opciones (orden, nombre ordinal, id) para no depender de la colación de Postgres, y no repite en una variante un
+  grupo ya vinculado al platillo.

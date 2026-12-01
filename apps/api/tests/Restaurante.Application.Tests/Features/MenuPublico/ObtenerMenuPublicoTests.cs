@@ -51,10 +51,11 @@ public class ObtenerMenuPublicoTests
         return categoria;
     }
 
-    private Platillo Platillo(Categoria categoria, string nombre, int orden, string? descripcion = null)
+    private Platillo Platillo(
+        Categoria categoria, string nombre, int orden, string? descripcion = null, IReadOnlyList<string>? ingredientes = null)
     {
         var platillo = Domain.Menu.Platillo.Crear(
-            RestauranteId, categoria.Id, new DatosPlatillo(nombre, null, descripcion, orden, []), Ahora);
+            RestauranteId, categoria.Id, new DatosPlatillo(nombre, null, descripcion, orden, ingredientes ?? []), Ahora);
         _platillos.Platillos.Add(platillo);
         return platillo;
     }
@@ -84,10 +85,24 @@ public class ObtenerMenuPublicoTests
         return grupo;
     }
 
+    private GrupoModificadores GrupoNombrado(string nombre, int minimo, int maximo, params (string Nombre, decimal Extra, int Orden)[] opciones)
+    {
+        var grupo = GrupoModificadores.Crear(RestauranteId, new DatosGrupoModificadores(nombre, minimo, maximo), Ahora);
+        _grupos.Agregar(grupo);
+        foreach (var (nombreOpcion, extra, orden) in opciones)
+        {
+            _opciones.Agregar(OpcionModificador.Crear(
+                RestauranteId, grupo.Id, new DatosOpcionModificador(nombreOpcion, extra, orden), Ahora));
+        }
+
+        return grupo;
+    }
+
     private Task<MenuPublicoDto> MenuAsync(bool norte = false) =>
         new ObtenerMenuPublicoHandler(
                 norte ? _disponibilidadNorte : _disponibilidadCentro,
                 _grupos,
+                _opciones,
                 _sucursales,
                 new ContextoSucursalFalso((norte ? _sucursalNorte : _sucursalCentro).Id))
             .Handle(new ObtenerMenuPublicoQuery(), CancellationToken.None);
@@ -234,5 +249,92 @@ public class ObtenerMenuPublicoTests
 
         Assert.All(platillos, p => Assert.Equal("simple", p.Tipo));
         Assert.Equal(buena.Id, platillos[2].VarianteId);
+    }
+
+    [Fact(DisplayName = "013/RF-01: un configurable trae ingredientes, variantes ofrecidas y grupos")]
+    public async Task Un_configurable_trae_ingredientes_variantes_y_grupos()
+    {
+        var categoria = Categoria("Antojitos", 1);
+        var tacos = Platillo(categoria, "Tacos", 1, ingredientes: ["Tortilla", "Carne"]);
+        var chica = Variante(tacos, "Chica", 50m);
+        var grande = Variante(tacos, "Grande", 80m);
+        var salsa = GrupoNombrado("Salsa", 0, 2, ("Verde", 0m, 1), ("Roja", 2.5m, 2));
+        var extras = GrupoNombrado("Extras", 1, 1, ("Queso", 10m, 1));
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, salsa.Id, tacos.Id, Ahora));
+        _grupos.AgregarVinculo(GrupoVariante.Crear(RestauranteId, extras.Id, grande.Id, Ahora));
+        var simple = Platillo(categoria, "Pan", 2);
+        var unica = Variante(simple, "Regular", 5m);
+
+        var platillos = (await MenuAsync()).Categorias[0].Platillos;
+
+        var dto = platillos[0];
+        Assert.Equal("configurable", dto.Tipo);
+        Assert.Equal(["tortilla", "carne"], dto.Ingredientes!.Select(i => i.ToLowerInvariant()));
+        var grupoSalsa = Assert.Single(dto.Grupos!);
+        Assert.Equal(salsa.Id, grupoSalsa.Id);
+        Assert.Equal(("Salsa", 0, 2, false), (grupoSalsa.Nombre, grupoSalsa.Minimo, grupoSalsa.Maximo, grupoSalsa.EsObligatorio));
+        Assert.Equal(["Verde", "Roja"], grupoSalsa.Opciones.Select(o => o.Nombre));
+        Assert.Equal([0m, 2.5m], grupoSalsa.Opciones.Select(o => o.PrecioExtra));
+        Assert.Equal([chica.Id, grande.Id], dto.Variantes!.Select(v => v.Id));
+        Assert.Equal(["Chica", "Grande"], dto.Variantes!.Select(v => v.Nombre));
+        Assert.Equal([50m, 80m], dto.Variantes!.Select(v => v.Precio));
+        Assert.Empty(dto.Variantes![0].Grupos);
+        var grupoExtras = Assert.Single(dto.Variantes![1].Grupos);
+        Assert.Equal((extras.Id, "Extras", 1, 1, true), (grupoExtras.Id, grupoExtras.Nombre, grupoExtras.Minimo, grupoExtras.Maximo, grupoExtras.EsObligatorio));
+        Assert.Equal("Queso", Assert.Single(grupoExtras.Opciones).Nombre);
+        var pan = platillos[1];
+        Assert.Equal(new MenuPublicoPlatilloDto(simple.Id, "Pan", null, "simple", unica.Id, 5m, null), pan);
+        Assert.Null(pan.Ingredientes);
+        Assert.Null(pan.Grupos);
+        Assert.Null(pan.Variantes);
+    }
+
+    [Fact(DisplayName = "013/RF-02: grupos por nombre y opciones por orden y nombre")]
+    public async Task Grupos_por_nombre_y_opciones_por_orden_y_nombre()
+    {
+        var categoria = Categoria("Antojitos", 1);
+        var tacos = Platillo(categoria, "Tacos", 1);
+        Variante(tacos, "Chica", 50m);
+        Variante(tacos, "Grande", 80m);
+        var zeta = GrupoNombrado("Zeta", 0, 3, ("B", 0m, 2), ("a", 0m, 2), ("Z", 0m, 1));
+        var alfa = GrupoNombrado("Alfa", 0, 1, ("Uno", 0m, 1));
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, zeta.Id, tacos.Id, Ahora));
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, alfa.Id, tacos.Id, Ahora));
+
+        var dto = (await MenuAsync()).Categorias[0].Platillos[0];
+
+        Assert.Equal(["Alfa", "Zeta"], dto.Grupos!.Select(g => g.Nombre));
+        Assert.Equal(["Z", "a", "B"], dto.Grupos![1].Opciones.Select(o => o.Nombre));
+    }
+
+    [Fact(DisplayName = "013/RF-03: grupos de variantes agotadas, grupos incompletos y opciones inactivas no salen")]
+    public async Task Lo_no_visible_no_sale()
+    {
+        var categoria = Categoria("Antojitos", 1);
+        var tacos = Platillo(categoria, "Tacos", 1);
+        var chica = Variante(tacos, "Chica", 50m);
+        var grande = Variante(tacos, "Grande", 80m);
+        var agotada = Variante(tacos, "Agotada", 90m);
+        var visible = GrupoNombrado("Visible", 0, 2, ("Activa", 0m, 1));
+        var inactivaOpcion = OpcionModificador.Crear(RestauranteId, visible.Id, new DatosOpcionModificador("Inactiva", 0m, 2), Ahora);
+        inactivaOpcion.Desactivar();
+        _opciones.Agregar(inactivaOpcion);
+        var incompleto = GrupoNombrado("Incompleto", 2, 3, ("Sola", 0m, 1));
+        var inactivo = GrupoNombrado("Inactivo", 0, 1, ("X", 0m, 1));
+        inactivo.Desactivar();
+        var deAgotada = GrupoNombrado("De agotada", 0, 1, ("Y", 0m, 1));
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, visible.Id, tacos.Id, Ahora));
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, incompleto.Id, tacos.Id, Ahora));
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, inactivo.Id, tacos.Id, Ahora));
+        _grupos.AgregarVinculo(GrupoVariante.Crear(RestauranteId, deAgotada.Id, agotada.Id, Ahora));
+        _disponibilidadCentro.Agregar(VarianteAgotada.Crear(RestauranteId, _sucursalCentro.Id, agotada.Id, Guid.NewGuid(), Ahora));
+
+        var dto = (await MenuAsync()).Categorias[0].Platillos[0];
+
+        Assert.Equal([chica.Id, grande.Id], dto.Variantes!.Select(v => v.Id));
+        Assert.All(dto.Variantes!, v => Assert.Empty(v.Grupos));
+        var grupo = Assert.Single(dto.Grupos!);
+        Assert.Equal("Visible", grupo.Nombre);
+        Assert.Equal(["Activa"], grupo.Opciones.Select(o => o.Nombre));
     }
 }
