@@ -23,7 +23,7 @@ const menu: MenuPublico = {
       nombre: 'Antojitos',
       platillos: [
         { id: 'p1', nombre: 'Tacos', descripcion: null, tipo: 'simple', varianteId: 'v1', precio: 50 },
-        { id: 'p2', nombre: 'Pozole', descripcion: 'Rojo', tipo: 'configurable', precioDesde: 80 },
+        { id: 'p2', nombre: 'Pozole', descripcion: 'Rojo', tipo: 'configurable', precioDesde: 80, ingredientes: [], grupos: [], variantes: [] },
       ],
     },
     {
