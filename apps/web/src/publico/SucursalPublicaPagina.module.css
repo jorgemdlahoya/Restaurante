@@ -27,3 +27,27 @@
 .whatsApp {
   margin: 1.5rem 0 0.5rem;
 }
+
+/* 013/RF-04: acción de un platillo configurable. */
+.accion {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.enPedido {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-oscuro);
+}
+
+.elegir {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.375rem 0.875rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: var(--color-principal);
+  color: var(--color-fondo);
+  cursor: pointer;
+}

@@ -10,10 +10,12 @@ type Props = {
   menu: MenuPublico;
   /** Hueco para el control de cantidad de un platillo simple (T-06). */
   controles?: (platillo: Extract<PlatilloPublico, { tipo: 'simple' }>) => ReactNode;
+  /** Acción de un platillo configurable ("Elegir", 013/RF-04); sin ella se muestra el aviso de la 012. */
+  accionConfigurable?: (platillo: Extract<PlatilloPublico, { tipo: 'configurable' }>) => ReactNode;
 };
 
 /** Menú público de una sucursal: una sección por categoría y una tarjeta por platillo (012/RF-06, RF-07, RF-08). */
-export function MenuSucursal({ menu, controles }: Props) {
+export function MenuSucursal({ menu, controles, accionConfigurable }: Props) {
   if (menu.categorias.length === 0) {
     return <p className={estilos.vacio}>{AVISO_MENU_VACIO}</p>;
   }
@@ -24,7 +26,12 @@ export function MenuSucursal({ menu, controles }: Props) {
           <h2 className={estilos.nombreCategoria}>{categoria.nombre}</h2>
           <div className={estilos.platillos}>
             {categoria.platillos.map((platillo) => (
-              <TarjetaPlatillo key={platillo.id} platillo={platillo} controles={controles} />
+              <TarjetaPlatillo
+                key={platillo.id}
+                platillo={platillo}
+                controles={controles}
+                accionConfigurable={accionConfigurable}
+              />
             ))}
           </div>
         </section>
@@ -33,7 +40,15 @@ export function MenuSucursal({ menu, controles }: Props) {
   );
 }
 
-function TarjetaPlatillo({ platillo, controles }: { platillo: PlatilloPublico; controles: Props['controles'] }) {
+function TarjetaPlatillo({
+  platillo,
+  controles,
+  accionConfigurable,
+}: {
+  platillo: PlatilloPublico;
+  controles: Props['controles'];
+  accionConfigurable: Props['accionConfigurable'];
+}) {
   const idTitulo = useId();
   return (
     <article className={estilos.tarjeta} aria-labelledby={idTitulo}>
@@ -49,7 +64,7 @@ function TarjetaPlatillo({ platillo, controles }: { platillo: PlatilloPublico; c
       ) : (
         <div className={estilos.pie}>
           <p className={estilos.precio}>Desde {formatearPrecio(platillo.precioDesde)}</p>
-          <p className={estilos.pronto}>{AVISO_PRONTO_ELEGIR}</p>
+          {accionConfigurable ? accionConfigurable(platillo) : <p className={estilos.pronto}>{AVISO_PRONTO_ELEGIR}</p>}
         </div>
       )}
     </article>

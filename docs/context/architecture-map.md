@@ -454,6 +454,14 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   pedido", tabla Platillo/Cantidad/Precio/Subtotal con las líneas conciliadas con el menú, total, "Seguir pidiendo",
   aviso "Muy pronto podrás enviar tu pedido desde aquí. Mientras tanto, pídelo por WhatsApp" con el WhatsApp de la
   sucursal, "Tu pedido está vacío" con "Ver el menú" y la misma redirección al directorio que la página de la sucursal.
+  Feature 013 (web): `seleccion.ts` (reglas puras de grupos que aplican, faltantes, validez, precio en centavos y texto
+  de configuración) y `carrito.ts` por líneas (`{ v: 2, lineas }`, convierte el formato de la 012). Los configurables
+  muestran "Elegir" (`aria-label` "Elegir {platillo}") y "{N} en tu pedido"; `PanelElegir` es un `role="dialog"`
+  modal (pantalla completa a ≤ 600 px, foco atrapado y devuelto, Escape y "Cerrar") con descripción, "Incluye: …",
+  variantes (la más barata preseleccionada), grupos como `fieldset` con "Obligatorio/Opcional · regla" y "Elige N
+  más", botones de opción si el grupo es de 1 a 1 y casillas (deshabilitadas al máximo) en otro caso, cantidad 1–99,
+  precio y "Agregar al pedido" (deshabilitado si la selección no es válida o la sucursal está cerrada). Sumar más de
+  99 de la misma configuración se recorta con el aviso "Llegaste al máximo de 99 de este platillo.".
 - `src/disponibilidad/` (feature 010): `DisponibilidadPagina` (`/r/{slug}/disponibilidad`, los cuatro roles de
   restaurante; título "Agotados"; selector "Sucursal" con las activas para el general y las de `mi-sesion` para el resto,
   que arranca en la sucursal activa de la sesión; con una sola, "Sucursal: {nombre}"; oculta el selector del
