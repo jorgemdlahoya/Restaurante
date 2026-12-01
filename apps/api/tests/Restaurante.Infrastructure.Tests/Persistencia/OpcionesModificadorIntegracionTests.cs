@@ -211,6 +211,19 @@ public sealed class OpcionesModificadorIntegracionTests(PostgresFixture postgres
         Assert.Empty(await lector.ListarActivasDeGruposAsync([], CancellationToken.None));
     }
 
+    [Fact(DisplayName = "013/RF-03: las opciones activas de grupos de otro restaurante no se ven")]
+    public async Task Opciones_activas_de_grupos_de_otro_restaurante_no_se_ven()
+    {
+        var cadena = await BaseMigradaAsync();
+        var a = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var b = await PostgresFixture.SembrarRestauranteAsync(cadena, "beta");
+        var g = await GuardarGrupoAsync(cadena, a, "Extras");
+        await GuardarOpcionAsync(cadena, a, g, "Queso");
+
+        await using var ctx = PostgresFixture.CrearContexto(cadena, b);
+        Assert.Empty(await new OpcionModificadorRepository(ctx).ListarActivasDeGruposAsync([g], CancellationToken.None));
+    }
+
     [Fact(DisplayName = "011/RF-10: eliminar un grupo marca sus opciones en la base")]
     public async Task Eliminar_un_grupo_marca_sus_opciones_en_la_base()
     {
