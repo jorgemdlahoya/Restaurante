@@ -92,10 +92,17 @@ test('012/RF-12: el cliente arma un pedido desde el menú público', async ({ pa
 
   await filaCentro.getByRole('link', { name: 'Ver horario' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/sucursales/centro$`));
+  // El modelo no admite 24 h (apertura y cierre no pueden ser iguales). Riesgo: un horario 00:00–23:59 deja un
+  // minuto cerrado al día. Se usa un horario que cruza medianoche cuyo único minuto cerrado cae 12 h lejos de la
+  // hora actual en la zona de la sucursal (por defecto America/Mexico_City), así que nunca coincide con la prueba.
+  const horaLocal = Number(
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Mexico_City', hour: '2-digit', hourCycle: 'h23' }).format(new Date()),
+  );
+  const horaCerrada = String((horaLocal + 12) % 24).padStart(2, '0');
   for (const dia of DIAS) {
     await page.getByLabel(`Cerrado el ${dia}`).setChecked(false);
-    await page.getByLabel(`Apertura del ${dia}`).fill('00:00');
-    await page.getByLabel(`Cierre del ${dia}`).fill('23:59');
+    await page.getByLabel(`Apertura del ${dia}`).fill(`${horaCerrada}:01`);
+    await page.getByLabel(`Cierre del ${dia}`).fill(`${horaCerrada}:00`);
   }
   const guardado = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/horario'));
   await page.getByRole('button', { name: 'Guardar horario' }).click();

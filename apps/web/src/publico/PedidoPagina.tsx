@@ -39,7 +39,7 @@ export function PedidoPagina() {
 
   const menuNoDisponible = menu.error instanceof ErrorApi && menu.error.estado === 404;
   if ((directorio.data && !sucursal) || menuNoDisponible) {
-    return <Navigate replace to={`/r/${slug}`} state={{ sucursalNoDisponible: true }} />;
+    return <Navigate replace to={`/r/${encodeURIComponent(slug)}`} state={{ sucursalNoDisponible: true }} />;
   }
 
   const enlaceMenu = `/r/${encodeURIComponent(slug)}/s/${encodeURIComponent(slugSucursal)}`;

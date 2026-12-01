@@ -93,6 +93,88 @@ public sealed class MenuPublicoIntegracionTests(PostgresFixture postgres)
         return (contador.Total, menu);
     }
 
+    [Fact(DisplayName = "012/RNF-01: el menú público de A no incluye datos del restaurante B")]
+    public async Task El_menu_de_A_no_incluye_datos_de_B()
+    {
+        var cadena = await postgres.CrearBaseAsync();
+        await using (var migracion = PostgresFixture.CrearContexto(cadena))
+        {
+            await new AplicadorMigraciones(migracion).AplicarAsync(true, CancellationToken.None);
+        }
+
+        var restauranteA = await PostgresFixture.SembrarRestauranteAsync(cadena, "alfa");
+        var sucursalA = await PostgresFixture.SembrarSucursalAsync(cadena, restauranteA);
+        var restauranteB = await PostgresFixture.SembrarRestauranteAsync(cadena, "beta");
+        var sucursalB = await PostgresFixture.SembrarSucursalAsync(cadena, restauranteB, "+525500008888");
+
+        await using (var siembra = PostgresFixture.CrearContexto(cadena, restauranteA, sucursalA))
+        {
+            // A: Tacos (una variante) y Pozole (una variante viva y otra eliminada vinculada a un grupo completo).
+            var categoriaA = Categoria.Crear(restauranteA, new DatosCategoria("Antojitos A", null, 1), Ahora);
+            siembra.Categorias.Add(categoriaA);
+            var tacos = Platillo.Crear(restauranteA, categoriaA.Id, new DatosPlatillo("Tacos", null, null, 1, []), Ahora);
+            var pozole = Platillo.Crear(restauranteA, categoriaA.Id, new DatosPlatillo("Pozole", null, null, 2, []), Ahora);
+            siembra.Platillos.AddRange(tacos, pozole);
+            var variantePozole = Variante.Crear(restauranteA, pozole.Id, new DatosVariante("Chico", 95m, null), Ahora);
+            var varianteEliminada = Variante.Crear(restauranteA, pozole.Id, new DatosVariante("Grande", 120m, null), Ahora);
+            varianteEliminada.Eliminar(Ahora);
+            siembra.Variantes.Add(Variante.Crear(restauranteA, tacos.Id, new DatosVariante("Regular", 10m, null), Ahora));
+            siembra.Variantes.AddRange(variantePozole, varianteEliminada);
+
+            var grupoVivo = GrupoModificadores.Crear(restauranteA, new DatosGrupoModificadores("Salsas", 0, 2), Ahora);
+            siembra.GruposModificadores.Add(grupoVivo);
+            siembra.OpcionesModificador.Add(
+                OpcionModificador.Crear(restauranteA, grupoVivo.Id, new DatosOpcionModificador("Verde", 0m, 1), Ahora));
+            siembra.GruposVariante.Add(GrupoVariante.Crear(restauranteA, grupoVivo.Id, varianteEliminada.Id, Ahora));
+
+            var grupoEliminado = GrupoModificadores.Crear(restauranteA, new DatosGrupoModificadores("Extras", 0, 2), Ahora);
+            grupoEliminado.Eliminar(Ahora);
+            siembra.GruposModificadores.Add(grupoEliminado);
+            siembra.OpcionesModificador.Add(
+                OpcionModificador.Crear(restauranteA, grupoEliminado.Id, new DatosOpcionModificador("Queso", 5m, 1), Ahora));
+            siembra.GruposPlatillo.Add(GrupoPlatillo.Crear(restauranteA, grupoEliminado.Id, tacos.Id, Ahora));
+            await siembra.SaveChangesAsync();
+        }
+
+        await using (var siembra = PostgresFixture.CrearContexto(cadena, restauranteB, sucursalB))
+        {
+            // B: categoría, platillo, variante, grupo completo vinculado y una marca de agotado.
+            var categoriaB = Categoria.Crear(restauranteB, new DatosCategoria("Antojitos B", null, 1), Ahora);
+            siembra.Categorias.Add(categoriaB);
+            var platilloB = Platillo.Crear(restauranteB, categoriaB.Id, new DatosPlatillo("Enchiladas B", null, null, 1, []), Ahora);
+            siembra.Platillos.Add(platilloB);
+            var varianteB = Variante.Crear(restauranteB, platilloB.Id, new DatosVariante("Regular", 77m, null), Ahora);
+            siembra.Variantes.Add(varianteB);
+            var grupoB = GrupoModificadores.Crear(restauranteB, new DatosGrupoModificadores("Extras B", 0, 2), Ahora);
+            siembra.GruposModificadores.Add(grupoB);
+            siembra.OpcionesModificador.Add(
+                OpcionModificador.Crear(restauranteB, grupoB.Id, new DatosOpcionModificador("Crema", 3m, 1), Ahora));
+            siembra.GruposPlatillo.Add(GrupoPlatillo.Crear(restauranteB, grupoB.Id, platilloB.Id, Ahora));
+            siembra.GruposVariante.Add(GrupoVariante.Crear(restauranteB, grupoB.Id, varianteB.Id, Ahora));
+            var usuarioB = Usuario.Crear(restauranteB, "cocina-b", "h", Rol.Cocinero, [sucursalB], Ahora);
+            siembra.Usuarios.Add(usuarioB);
+            siembra.VariantesAgotadas.Add(VarianteAgotada.Crear(restauranteB, sucursalB, varianteB.Id, usuarioB.Id, Ahora));
+            await siembra.SaveChangesAsync();
+        }
+
+        await using var ctx = PostgresFixture.CrearContexto(cadena, restauranteA, sucursalA);
+        var handler = new ObtenerMenuPublicoHandler(
+            new DisponibilidadRepository(ctx, new ContextoRestauranteFijo(restauranteA)),
+            new GrupoModificadoresRepository(ctx),
+            new SucursalRepository(ctx),
+            new ContextoSucursalFijo(sucursalA));
+
+        var menu = await handler.Handle(new ObtenerMenuPublicoQuery(), CancellationToken.None);
+
+        var categoria = Assert.Single(menu.Categorias);
+        Assert.Equal("Antojitos A", categoria.Nombre);
+        Assert.Equal(["Tacos", "Pozole"], categoria.Platillos.Select(p => p.Nombre).ToArray());
+        // El grupo eliminado y la variante eliminada con grupo no vuelven configurable a ningún platillo de A.
+        Assert.All(categoria.Platillos, p => Assert.Equal("simple", p.Tipo));
+        Assert.Equal(10m, categoria.Platillos[0].Precio);
+        Assert.Equal(95m, categoria.Platillos[1].Precio);
+    }
+
     [Fact(DisplayName = "012/RNF-04: el menú público se arma con un número fijo de consultas")]
     public async Task El_menu_se_arma_con_un_numero_fijo_de_consultas()
     {

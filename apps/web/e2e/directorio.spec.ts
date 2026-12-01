@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { simularIdentidad, simularLoginRestaurante } from './apiSimulada';
 import { simularDirectorio, sucursalDirectorio } from './apiSimuladaDirectorio';
+import { simularMenu } from './apiSimuladaMenu';
 import { simularSucursales, sucursal } from './apiSimuladaSucursales';
 import { simularMiSesion } from './apiSimuladaUsuarios';
 
@@ -100,6 +101,7 @@ test('008/RF-05: con sesión del personal la portada se ve y no envía token', a
 test('008/RF-10: la página de una sucursal activa muestra su nombre y su WhatsApp', async ({ page }) => {
   await simularIdentidad(page, LA_ESQUINA);
   await simularDirectorio(page, 'la-esquina', [CENTRO, NORTE]);
+  await simularMenu(page, 'la-esquina', 'centro', { categorias: [] });
   await page.goto('/r/la-esquina/s/centro');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Centro' })).toBeVisible();

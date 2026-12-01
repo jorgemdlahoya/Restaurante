@@ -47,7 +47,7 @@ export function SucursalPublicaPagina() {
 
   const menuNoDisponible = menu.error instanceof ErrorApi && menu.error.estado === 404;
   if ((consulta.data && !sucursal) || menuNoDisponible) {
-    return <Navigate replace to={`/r/${slug}`} state={{ sucursalNoDisponible: true }} />;
+    return <Navigate replace to={`/r/${encodeURIComponent(slug)}`} state={{ sucursalNoDisponible: true }} />;
   }
 
   return (
@@ -97,15 +97,13 @@ function MenuConCotizador({ slug, sucursal, menu, cargando, error }: PropsCotiza
   // 012/RF-15: lo que ya no está a la venta como simple se quita (y se guarda así) con un aviso.
   useEffect(() => {
     if (!menu) return;
-    setCarrito((actual) => {
-      const { lineas, quitadas } = conciliar(actual, menu);
-      if (quitadas.length === 0) return actual;
-      const vigente = Object.fromEntries(lineas.map((l) => [l.varianteId, l.cantidad]));
-      guardarCarrito(slug, sucursal.slug, vigente);
-      setHayQuitados(true);
-      return vigente;
-    });
-  }, [menu, slug, sucursal.slug]);
+    const { lineas, quitadas } = conciliar(carrito, menu);
+    if (quitadas.length === 0) return;
+    const vigente = Object.fromEntries(lineas.map((l) => [l.varianteId, l.cantidad]));
+    guardarCarrito(slug, sucursal.slug, vigente);
+    setCarrito(vigente);
+    setHayQuitados(true);
+  }, [carrito, menu, slug, sucursal.slug]);
 
   function cambiar(varianteId: string, cantidad: number) {
     const nuevo = cambiarCantidad(carrito, varianteId, cantidad);
