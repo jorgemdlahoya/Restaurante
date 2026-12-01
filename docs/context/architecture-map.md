@@ -486,7 +486,12 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `GET /api/r/{slug}/s/{sucursal}/menu` (`MenuPublicoController`, `[EndpointAnonimo]`, sin token) devuelve `MenuPublicoDto`
   (`Application/Features/MenuPublico/`). Restaurante y sucursal los fijan los middlewares (404 `Restaurante no disponible` /
   `Sucursal no disponible`, nunca 401/403); el handler, además, rechaza una sucursal inactiva con `SucursalNoDisponibleException`.
-- `ObtenerMenuPublicoHandler` hace cinco lecturas fijas, sin importar el tamaño del menú (RNF-04): la sucursal del contexto,
-  `IDisponibilidadRepository.CargarMenuALaVentaAsync`, `ListarPlatillosAgotadosAsync`, `ListarVariantesAgotadasAsync` y
-  `IGrupoModificadoresRepository.ListarVinculosDeGruposActivosAsync`. Combina `VariantesOfrecidas` (010), `GruposVisibles` y
-  `TipoPlatilloPublico`; un grupo sólo cuenta si está vinculado al platillo o a una variante ofrecida (no a una agotada).
+- `ObtenerMenuPublicoHandler` hace seis lecturas fijas, sin importar el tamaño del menú (012/RNF-04, 013/RNF-04): la sucursal del
+  contexto, `IDisponibilidadRepository.CargarMenuALaVentaAsync`, `ListarPlatillosAgotadosAsync`, `ListarVariantesAgotadasAsync`,
+  `IGrupoModificadoresRepository.ListarVinculosDeGruposActivosAsync` e `IOpcionModificadorRepository.ListarActivasDeGruposAsync` (con los
+  ids de los grupos visibles). Combina `VariantesOfrecidas` (010), `GruposVisibles` y `TipoPlatilloPublico`; un grupo sólo cuenta si está
+  vinculado al platillo o a una variante ofrecida (no a una agotada).
+- Feature 013 (RF-01..RF-03): los platillos `configurable` de `MenuPublicoDto` añaden `Ingredientes`, `Grupos` y `Variantes`
+  (`MenuPublicoGrupoDto`, `MenuPublicoOpcionDto`, `MenuPublicoVarianteDto`; nulos en los `simple`). El handler reordena en memoria grupos
+  (nombre ordinal, id) y opciones (orden, nombre ordinal, id) para no depender de la colación de Postgres, y no repite en una variante un
+  grupo ya vinculado al platillo.

@@ -282,6 +282,8 @@ varias variantes o grupos visibles. Precio desde: el menor precio de las variant
 
 `GET /api/r/{slug}/s/{sucursal}/menu` (`MenuPublicoController`, anónimo, 012/RF-01..RF-05) devuelve `MenuPublicoDto(Categorias)`:
 categorías `{ id, nombre, platillos }` con platillos `{ id, nombre, descripcion, tipo, varianteId, precio, precioDesde }`. `tipo`
-`simple` lleva `varianteId` y `precio`; `configurable` lleva `precioDesde`. El handler hace cinco lecturas fijas, ordena por orden, nombre
-ordinal e id, omite lo agotado en la sucursal y las categorías vacías, y no expone grupos, opciones, `agotado` ni `activo`.
+`simple` lleva `varianteId` y `precio`; `configurable` lleva `precioDesde`. El handler hace seis lecturas fijas, ordena por orden, nombre
+ordinal e id y omite lo agotado en la sucursal y las categorías vacías. Desde la 013 (RF-01..RF-03) un `configurable` añade `ingredientes`,
+`grupos` `{ id, nombre, minimo, maximo, esObligatorio, opciones: [{ id, nombre, precioExtra }] }` y `variantes` `{ id, nombre, precio, grupos }`
+(las ofrecidas); en los `simple` van `null`. No expone `orden`, `sku`, `agotado`, `activa` ni `activo`.
 Restaurante o sucursal no disponibles: 404.
