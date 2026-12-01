@@ -253,3 +253,64 @@ test('013/RF-16: con la sucursal cerrada el panel no deja agregar', async ({ pag
   await grupo(page, 'Salsa').getByRole('radio', { name: /Verde/ }).check();
   await expect(panel(page).getByRole('button', { name: 'Agregar al pedido' })).toBeDisabled();
 });
+
+// T-06: líneas guardadas en el menú.
+
+const AVISO_QUITADOS = 'Algunos platillos ya no están disponibles y se quitaron de tu pedido.';
+
+test('013/RF-11: al recargar se conservan las líneas y el formato de la 012 se convierte', async ({ page }) => {
+  await precargar(page, 'centro', { 'v-p-agua': 2 });
+  await abrir(page);
+  await expect(page.getByText('2 artículos')).toBeVisible();
+  await expect(page.getByText(AVISO_QUITADOS)).toHaveCount(0);
+
+  await agregarGrandeRojaQueso(page, 1);
+  await expect(page.getByText('3 artículos')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText('3 artículos')).toBeVisible();
+  await expect(tarjeta(page, 'Pozole')).toContainText('1 en tu pedido');
+  await expect(tarjeta(page, 'Agua de jamaica').getByText('2', { exact: true })).toBeVisible();
+  const guardado = await page.evaluate(() => JSON.parse(sessionStorage.getItem('carrito:la-esquina:centro') ?? 'null'));
+  expect(guardado.v).toBe(2);
+  expect(guardado.lineas).toHaveLength(2);
+});
+
+test('013/RF-12: la barra suma líneas con extras', async ({ page }) => {
+  await precargar(page, 'centro', {
+    v: 2,
+    lineas: [
+      { varianteId: 'v-grande', opcionIds: ['o-aguacate', 'o-queso', 'o-roja'], cantidad: 2 },
+      { varianteId: 'v-chico', opcionIds: ['o-verde'], cantidad: 1 },
+      { varianteId: 'v-p-agua', opcionIds: [], cantidad: 3 },
+    ],
+  });
+  await abrir(page);
+
+  // (120 + 10 + 15) × 2 + 95 + 33.33 × 3 = 290 + 95 + 99.99
+  await expect(page.getByText('$484.99')).toBeVisible();
+  await expect(page.getByText('6 artículos')).toBeVisible();
+  await expect(tarjeta(page, 'Pozole')).toContainText('3 en tu pedido');
+});
+
+test('013/RF-13: una línea con una opción que ya no está se quita con el aviso', async ({ page }) => {
+  // o-crema ya no está; v-mediano ya no se ofrece; la de Chico sin salsa no cumple el obligatorio.
+  await precargar(page, 'centro', {
+    v: 2,
+    lineas: [
+      { varianteId: 'v-grande', opcionIds: ['o-crema-vieja', 'o-roja'], cantidad: 1 },
+      { varianteId: 'v-mediano', opcionIds: ['o-verde'], cantidad: 1 },
+      { varianteId: 'v-chico', opcionIds: [], cantidad: 1 },
+      { varianteId: 'v-chico', opcionIds: ['o-verde'], cantidad: 2 },
+    ],
+  });
+  await abrir(page);
+
+  await expect(page.getByText(AVISO_QUITADOS)).toBeVisible();
+  await expect(page.getByText('2 artículos')).toBeVisible();
+  await expect(page.getByText('$190.00')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText(AVISO_QUITADOS)).toHaveCount(0);
+  await expect(page.getByText('2 artículos')).toBeVisible();
+});
