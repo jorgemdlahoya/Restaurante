@@ -7,13 +7,16 @@ import { claveDirectorio, obtenerDirectorio, type SucursalDirectorio } from './a
 import { claveMenu, obtenerMenu, type MenuPublico } from './apiMenu';
 import { BarraTotal } from './BarraTotal';
 import {
-  cambiarCantidad,
+  agregarLinea,
+  cambiarCantidadLinea,
+  cantidadDePlatillo,
+  claveLinea,
   conciliar,
   contarArticulos,
   guardarCarrito,
   leerCarrito,
   totalEnCentavos,
-  type Carrito,
+  type LineaCarrito,
 } from './carrito';
 import { ControlCantidad } from './ControlCantidad';
 import { EncabezadoPublico } from './EncabezadoPublico';
@@ -91,22 +94,27 @@ type PropsCotizador = {
 
 function MenuConCotizador({ slug, sucursal, menu, cargando, error }: PropsCotizador) {
   const navegar = useNavigate();
-  const [carrito, setCarrito] = useState<Carrito>(() => leerCarrito(slug, sucursal.slug));
+  const [carrito, setCarrito] = useState<LineaCarrito[]>(() => leerCarrito(slug, sucursal.slug));
   const [hayQuitados, setHayQuitados] = useState(false);
 
-  // 012/RF-15: lo que ya no está a la venta como simple se quita (y se guarda así) con un aviso.
+  // 012/RF-15 y 013/RF-13: lo que ya no está a la venta o no cumple las reglas se quita (y se guarda así) con un aviso.
   useEffect(() => {
     if (!menu) return;
     const { lineas, quitadas } = conciliar(carrito, menu);
-    if (quitadas.length === 0) return;
-    const vigente = Object.fromEntries(lineas.map((l) => [l.varianteId, l.cantidad]));
+    if (quitadas === 0) return;
+    const vigente = lineas.map(({ varianteId, opcionIds, cantidad }) => ({ varianteId, opcionIds, cantidad }));
     guardarCarrito(slug, sucursal.slug, vigente);
     setCarrito(vigente);
     setHayQuitados(true);
   }, [carrito, menu, slug, sucursal.slug]);
 
+  // Los platillos simples son una línea sin opciones: si aún no existe se agrega.
   function cambiar(varianteId: string, cantidad: number) {
-    const nuevo = cambiarCantidad(carrito, varianteId, cantidad);
+    const clave = claveLinea(varianteId, []);
+    const existe = carrito.some((l) => claveLinea(l.varianteId, l.opcionIds) === clave);
+    const nuevo = existe
+      ? cambiarCantidadLinea(carrito, clave, cantidad)
+      : agregarLinea(carrito, { varianteId, opcionIds: [], cantidad }).lineas;
     setCarrito(nuevo);
     guardarCarrito(slug, sucursal.slug, nuevo);
   }
@@ -141,7 +149,7 @@ function MenuConCotizador({ slug, sucursal, menu, cargando, error }: PropsCotiza
             controles={(p) => (
               <ControlCantidad
                 nombre={p.nombre}
-                cantidad={carrito[p.varianteId] ?? 0}
+                cantidad={cantidadDePlatillo(lineas, p.id)}
                 deshabilitado={cerrada}
                 onCambiar={(cantidad) => cambiar(p.varianteId, cantidad)}
               />

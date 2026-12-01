@@ -14,8 +14,6 @@ import { enlaceWhatsApp, formatearWhatsApp } from './whatsApp';
 export const AVISO_PEDIDO_PRONTO = 'Muy pronto podrás enviar tu pedido desde aquí. Mientras tanto, pídelo por WhatsApp';
 export const PEDIDO_VACIO = 'Tu pedido está vacío';
 
-const centavos = (precio: number) => Math.round(precio * 100);
-
 /** `/r/{slug}/s/{sucursal}/pedido`: resumen del pedido antes de enviarlo (012/RF-16 a RF-18). */
 export function PedidoPagina() {
   const identidad = useOutletContext<Identidad>();
@@ -79,11 +77,11 @@ export function PedidoPagina() {
                 </thead>
                 <tbody>
                   {lineas.map((l) => (
-                    <tr key={l.varianteId}>
+                    <tr key={l.clave}>
                       <td>{l.nombre}</td>
                       <td>{l.cantidad}</td>
-                      <td>{formatearPrecio(l.precio)}</td>
-                      <td>{formatearPrecio((centavos(l.precio) * l.cantidad) / 100)}</td>
+                      <td>{formatearPrecio(l.precioUnitarioCentavos / 100)}</td>
+                      <td>{formatearPrecio((l.precioUnitarioCentavos * l.cantidad) / 100)}</td>
                     </tr>
                   ))}
                 </tbody>
