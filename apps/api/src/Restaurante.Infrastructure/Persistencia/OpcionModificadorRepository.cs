@@ -22,6 +22,17 @@ public sealed class OpcionModificadorRepository(RestauranteDbContext contexto) :
             .OrderBy(o => o.Orden).ThenBy(o => o.Nombre).ThenBy(o => o.Id)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<OpcionModificador>> ListarActivasDeGruposAsync(
+        IReadOnlyCollection<Guid> grupoIds, CancellationToken ct)
+    {
+        if (grupoIds.Count == 0) return [];
+        var ids = grupoIds.ToArray();
+        return await contexto.OpcionesModificador.AsNoTracking()
+            .Where(o => o.Activa && ids.Contains(o.GrupoId))
+            .OrderBy(o => o.GrupoId).ThenBy(o => o.Orden).ThenBy(o => o.NombreNormalizado).ThenBy(o => o.Id)
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<OpcionModificador>> ListarParaModificarAsync(Guid grupoId, CancellationToken ct) =>
         await contexto.OpcionesModificador
             .Where(o => o.GrupoId == grupoId)
