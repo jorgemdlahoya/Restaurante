@@ -212,6 +212,11 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
     abre el panel; el cliente elige `Grande`, `Roja` y `Queso`, sube la cantidad a 2, ve `$260.00` y pulsa
     `Agregar al pedido`; la barra muestra `2 artículos` y `$260.00` y `Continuar` abre `Tu pedido` con la línea
     `Grande · Salsa: Roja · Extras: Queso`.
+  - `avisoPrivacidad.spec.ts` (014/RF-08): la plataforma crea un restaurante nuevo (sin archivo propio); en un
+    contexto de navegador nuevo, sin sesión, `/r/<slug>` → enlace `Aviso de privacidad` abre
+    `/r/<slug>/aviso-de-privacidad` con el título `Aviso de Privacidad`, `Última actualización: 10 de noviembre de 2026`
+    y la sección `Datos personales que recabamos`, tomados de `apps/api/avisos/_predeterminado.json`. Requiere
+    que la API tenga montada la carpeta de avisos (`AVISOS_PRIVACIDAD_DIR`).
 
 ## Dependencias de desarrollo con avisos
 
