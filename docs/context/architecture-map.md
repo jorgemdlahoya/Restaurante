@@ -476,6 +476,11 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   edita las líneas: nombre con la configuración debajo ("Grande · Salsa: Roja · Extras: Queso"), botones "Quitar uno de
   {platillo}" / "Agregar uno de {platillo}" (1–99, deshabilitados con la sucursal cerrada, que muestra su estado) y
   "Quitar {platillo} del pedido"; concilia al cargar y avisa de las líneas quitadas como el menú.
+  Feature 014 (web): `apiAviso.ts` (`claveAviso`, `obtenerAviso` sin token, `fechaLarga` en UTC: `2026-11-10` →
+  "10 de noviembre de 2026") y `AvisoPrivacidadPagina` (`/r/{slug}/aviso-de-privacidad`, pública: título, "Última
+  actualización: …", bloque "Responsable de los datos" con razón social, nombre comercial y teléfono si los hay,
+  domicilio y correo; una sección `h2` por cada una; 404 → "Aviso de privacidad no disponible", otro error → "No se
+  pudo cargar el aviso de privacidad. Inténtalo de nuevo.").
 - `src/disponibilidad/` (feature 010): `DisponibilidadPagina` (`/r/{slug}/disponibilidad`, los cuatro roles de
   restaurante; título "Agotados"; selector "Sucursal" con las activas para el general y las de `mi-sesion` para el resto,
   que arranca en la sucursal activa de la sesión; con una sola, "Sucursal: {nombre}"; oculta el selector del

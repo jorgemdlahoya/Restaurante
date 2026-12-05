@@ -1,0 +1,63 @@
+.pagina {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-fondo);
+}
+
+.contenido {
+  flex: 1;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+  box-sizing: border-box;
+  color: var(--color-texto);
+  line-height: 1.5;
+}
+
+.documento {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.titulo {
+  margin: 0;
+  color: var(--color-oscuro);
+}
+
+.fecha {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.responsable {
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--color-oscuro) 15%, transparent);
+  border-radius: 0.5rem;
+}
+
+.responsable p {
+  margin: 0.125rem 0;
+}
+
+.razonSocial {
+  font-weight: 700;
+  color: var(--color-oscuro);
+}
+
+.seccion p {
+  margin: 0.25rem 0 0;
+}
+
+.subtitulo {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--color-oscuro);
+}
+
+.aviso {
+  font-weight: 700;
+  color: var(--color-acento);
+}
