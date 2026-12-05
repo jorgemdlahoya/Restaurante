@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { simularIdentidad } from './apiSimulada';
 import { aviso, simularAviso, type AvisoSimulado } from './apiSimuladaAviso';
+import { simularDirectorio, sucursalDirectorio } from './apiSimuladaDirectorio';
+import { simularMenu } from './apiSimuladaMenu';
 
 // Feature 014: aviso de privacidad por restaurante.
 
@@ -50,4 +52,27 @@ test('014/RF-09: aviso no disponible y error de carga', async ({ page }) => {
 test('014/RF-09: un error del servidor muestra el aviso de error', async ({ page }) => {
   await abrir(page, { estado: 500 });
   await expect(page.getByText('No se pudo cargar el aviso de privacidad. Inténtalo de nuevo.')).toBeVisible();
+});
+
+// T-05: enlace al aviso en las páginas públicas.
+
+test('014/RF-10: el directorio, la sucursal y Tu pedido enlazan al aviso', async ({ page }) => {
+  await simularIdentidad(page, LA_ESQUINA);
+  await simularDirectorio(page, 'la-esquina', [sucursalDirectorio({ nombre: 'Centro', slug: 'centro' })]);
+  await simularMenu(page, 'la-esquina', 'centro', { categorias: [] });
+  await simularAviso(page, 'la-esquina', aviso());
+
+  for (const ruta of ['/r/la-esquina', '/r/la-esquina/s/centro', '/r/la-esquina/s/centro/pedido']) {
+    await page.goto(ruta);
+    const enlace = page.getByRole('link', { name: 'Aviso de privacidad', exact: true });
+    await expect(enlace).toBeVisible();
+    await expect(enlace).toHaveAttribute('href', '/r/la-esquina/aviso-de-privacidad');
+  }
+
+  await page.getByRole('link', { name: 'Aviso de privacidad', exact: true }).click();
+  await expect(page).toHaveURL(/\/r\/la-esquina\/aviso-de-privacidad$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Aviso de Privacidad' })).toBeVisible();
+
+  await page.goto('/r/la-esquina');
+  await expect(page.getByRole('link', { name: 'Acceso del personal' })).toBeVisible();
 });
