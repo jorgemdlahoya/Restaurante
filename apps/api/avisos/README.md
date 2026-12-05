@@ -13,6 +13,11 @@ y no impide el arranque.
   staging y la suite completa de pruebas: en producción se quita** (datos ficticios; un restaurante
   sin archivo propio muestra entonces "Aviso de privacidad no disponible").
 
+**Producción:** `docker-compose.yml` monta por defecto esta carpeta del repositorio, que incluye
+`_predeterminado.json`. En producción define `AVISOS_PRIVACIDAD_HOST_DIR` (por ejemplo en `.env`)
+apuntando a una carpeta propia del servidor, sin `_predeterminado.json`, con un `{slug}.json` por
+restaurante. Así un `git pull` no restaura el aviso ficticio.
+
 ## Formato
 
 ```json

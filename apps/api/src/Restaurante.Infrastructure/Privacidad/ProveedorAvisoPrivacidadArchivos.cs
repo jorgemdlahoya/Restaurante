@@ -29,11 +29,16 @@ public sealed class ProveedorAvisoPrivacidadArchivos : IProveedorAvisoPrivacidad
     }
 
     // Instantánea inmutable: se publica de una vez para que la lectura sin bloqueo nunca vea un estado a medias.
-    private sealed record Estado(DateTime FechaModificacionUtc, AvisoPrivacidad? UltimoValido);
+    private readonly record struct ClaveArchivo(DateTime FechaModificacionUtc, long Longitud);
+
+    private sealed record Estado(ClaveArchivo Clave, AvisoPrivacidad? UltimoValido);
 
     private sealed class EntradaCache
     {
         public SemaphoreSlim Bloqueo { get; } = new(1, 1);
+
+        // Última clave de la que ya se emitió una alerta de E/S: evita repetirla en cada reintento.
+        public ClaveArchivo? ClaveAlertada;
 
         public volatile Estado? Estado;
     }
@@ -72,14 +77,14 @@ public sealed class ProveedorAvisoPrivacidadArchivos : IProveedorAvisoPrivacidad
     private async Task<AvisoPrivacidad?> ObtenerDeArchivoAsync(string ruta, CancellationToken ct)
     {
         var entrada = _cache.GetOrAdd(ruta, _ => new EntradaCache());
-        var fecha = FechaModificacion(ruta);
-        if (fecha is null)
+        var clave = ObtenerClave(ruta);
+        if (clave is null)
         {
             return entrada.Estado?.UltimoValido;
         }
 
         var estado = entrada.Estado;
-        if (estado is not null && estado.FechaModificacionUtc == fecha)
+        if (estado is not null && estado.Clave == clave)
         {
             return estado.UltimoValido;
         }
@@ -88,20 +93,26 @@ public sealed class ProveedorAvisoPrivacidadArchivos : IProveedorAvisoPrivacidad
         await entrada.Bloqueo.WaitAsync(ct);
         try
         {
-            fecha = FechaModificacion(ruta);
+            clave = ObtenerClave(ruta);
             estado = entrada.Estado;
-            if (fecha is null)
+            if (clave is null)
             {
                 return estado?.UltimoValido;
             }
 
-            if (estado is not null && estado.FechaModificacionUtc == fecha)
+            if (estado is not null && estado.Clave == clave)
             {
                 return estado.UltimoValido;
             }
 
-            var valido = await LeerValidoAsync(ruta, estado?.UltimoValido, ct) ?? estado?.UltimoValido;
-            entrada.Estado = new Estado(fecha.Value, valido);
+            var (valido, transitorio) = await LeerValidoAsync(ruta, estado?.UltimoValido, entrada, clave.Value, ct);
+            valido ??= estado?.UltimoValido;
+            if (!transitorio)
+            {
+                entrada.Estado = new Estado(clave.Value, valido);
+            }
+
+            // Tras un error de E/S no se guarda la clave: la siguiente consulta reintenta la lectura.
             return valido;
         }
         finally
@@ -110,11 +121,18 @@ public sealed class ProveedorAvisoPrivacidadArchivos : IProveedorAvisoPrivacidad
         }
     }
 
-    private static DateTime? FechaModificacion(string ruta)
+    // Fecha de modificación y longitud: un cambio en cualquiera de las dos obliga a releer.
+    private static ClaveArchivo? ObtenerClave(string ruta)
     {
         try
         {
-            return File.Exists(ruta) ? File.GetLastWriteTimeUtc(ruta) : null;
+            if (!File.Exists(ruta))
+            {
+                return null;
+            }
+
+            var info = new FileInfo(ruta);
+            return new ClaveArchivo(info.LastWriteTimeUtc, info.Length);
         }
         catch (IOException)
         {
@@ -126,10 +144,13 @@ public sealed class ProveedorAvisoPrivacidadArchivos : IProveedorAvisoPrivacidad
         }
     }
 
-    // Devuelve el aviso si el archivo es legible y válido; si no, registra la alerta y devuelve null.
-    private async Task<AvisoPrivacidad?> LeerValidoAsync(string ruta, AvisoPrivacidad? anterior, CancellationToken ct)
+    // Devuelve el aviso si el archivo es legible y válido; si no, registra la alerta y devuelve null. "Transitorio"
+    // indica un error de E/S: el llamador no guarda la clave para reintentar en la siguiente consulta.
+    private async Task<(AvisoPrivacidad? Aviso, bool Transitorio)> LeerValidoAsync(
+        string ruta, AvisoPrivacidad? anterior, EntradaCache entrada, ClaveArchivo clave, CancellationToken ct)
     {
         IReadOnlyList<string> errores;
+        var transitorio = false;
         try
         {
             var texto = await File.ReadAllTextAsync(ruta, ct);
@@ -137,20 +158,27 @@ public sealed class ProveedorAvisoPrivacidadArchivos : IProveedorAvisoPrivacidad
             errores = ValidadorAvisoPrivacidad.Errores(aviso);
             if (errores.Count == 0)
             {
-                return aviso;
+                return (aviso, false);
             }
         }
         catch (JsonException ex)
         {
             errores = [$"JSON inválido: {ex.Message}"];
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             errores = [$"archivo ilegible: {ex.Message}"];
+            transitorio = true;
         }
-        catch (UnauthorizedAccessException ex)
+
+        if (transitorio)
         {
-            errores = [$"archivo ilegible: {ex.Message}"];
+            if (entrada.ClaveAlertada == clave)
+            {
+                return (null, true);
+            }
+
+            entrada.ClaveAlertada = clave;
         }
 
         var detalle = string.Join("; ", errores);
@@ -167,6 +195,6 @@ public sealed class ProveedorAvisoPrivacidadArchivos : IProveedorAvisoPrivacidad
                 ruta, detalle);
         }
 
-        return null;
+        return (null, transitorio);
     }
 }

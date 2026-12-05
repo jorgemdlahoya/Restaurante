@@ -92,6 +92,9 @@ sólo lectura y define `AVISOS_PRIVACIDAD_DIR=/app/avisos`; fuera de compose la 
 - `{slug}.json`: aviso del restaurante con ese slug; si existe, gana.
 - `_predeterminado.json`: respaldo para restaurantes sin archivo propio, con datos ficticios.
   **Sólo para QA/staging** y la suite completa; en producción se quita del servidor.
+- **Producción:** Compose monta por defecto `./apps/api/avisos`, que trae `_predeterminado.json`. Define
+  `AVISOS_PRIVACIDAD_HOST_DIR` (ver `.env.example`) con una carpeta propia del servidor, sin
+  `_predeterminado.json`, para no publicar el aviso ficticio.
 - **Recarga sin reiniciar:** la API compara la fecha de modificación en cada consulta; basta con
   reemplazar el archivo.
 - **Alerta en el log:** si el archivo nuevo es inválido se sigue sirviendo la última versión válida

@@ -53,8 +53,8 @@ export function Aviso({ aviso }: { aviso: AvisoPrivacidad }) {
         {r.telefonoContacto && <p>{r.telefonoContacto}</p>}
       </section>
 
-      {aviso.secciones.map((s) => (
-        <section key={s.titulo} className={estilos.seccion}>
+      {aviso.secciones.map((s, n) => (
+        <section key={`${n}-${s.titulo}`}className={estilos.seccion}>
           <h2 className={estilos.subtitulo}>{s.titulo}</h2>
           {s.parrafos.map((p, i) => (
             <p key={i}>{p}</p>

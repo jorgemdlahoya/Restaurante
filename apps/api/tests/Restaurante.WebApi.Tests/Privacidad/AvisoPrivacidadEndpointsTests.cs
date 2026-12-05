@@ -62,6 +62,38 @@ public sealed class AvisoPrivacidadEndpointsTests : IDisposable
         Assert.Equal("Hola, bienvenido", raiz.GetProperty("textoBienvenidaWhatsApp").GetString());
     }
 
+    [Fact(DisplayName = "014/RF-05: el slug con mayúsculas sirve el aviso propio y no el predeterminado")]
+    public async Task Normaliza_el_slug_a_minusculas()
+    {
+        File.WriteAllText(Path.Combine(_fabrica.CarpetaAvisos, "la-esquina.json"), AvisoCompleto);
+        File.WriteAllText(
+            Path.Combine(_fabrica.CarpetaAvisos, "_predeterminado.json"),
+            AvisoCompleto.Replace("La Esquina SA de CV", "Predeterminado SA"));
+
+        var respuesta = await _fabrica.CreateClient().GetAsync("/api/r/La-Esquina/aviso-privacidad");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        using var json = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+        Assert.Equal(
+            "La Esquina SA de CV",
+            json.RootElement.GetProperty("responsable").GetProperty("razonSocial").GetString());
+    }
+
+    [Fact(DisplayName = "014/RF-05: los párrafos nulos o en blanco no se devuelven")]
+    public async Task Filtra_parrafos_en_blanco()
+    {
+        File.WriteAllText(
+            Path.Combine(_fabrica.CarpetaAvisos, "la-esquina.json"),
+            AvisoCompleto.Replace("[\"Uno\", \"Dos\"]", "[\"Uno\", null, \"  \", \"\", \"Dos\"]"));
+
+        var respuesta = await _fabrica.CreateClient().GetAsync("/api/r/la-esquina/aviso-privacidad");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        using var json = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+        var seccion = Assert.Single(json.RootElement.GetProperty("secciones").EnumerateArray());
+        Assert.Equal(["Uno", "Dos"], seccion.GetProperty("parrafos").EnumerateArray().Select(p => p.GetString()));
+    }
+
     [Theory(DisplayName = "014/RF-06: restaurante inexistente o inactivo y aviso no disponible dan 404")]
     [InlineData("no-existe", "title", "Restaurante no disponible")]
     [InlineData("cerrado", "title", "Restaurante no disponible")]

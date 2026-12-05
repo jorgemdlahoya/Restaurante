@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Restaurante.Domain.Privacidad;
 using Restaurante.Infrastructure.Privacidad;
 
 namespace Restaurante.Infrastructure.Tests.Privacidad;
@@ -153,6 +154,57 @@ public sealed class ProveedorAvisoPrivacidadArchivosTests : IDisposable
         Assert.Equal("1.0", (await proveedor.ObtenerAsync("mi-resto", CancellationToken.None))?.Version);
     }
 
+    [Fact(DisplayName = "014/RF-04: tras un error de lectura transitorio se reintenta en la siguiente consulta")]
+    public async Task Tras_un_error_de_lectura_transitorio_se_reintenta()
+    {
+        Escribir("mi-resto.json", Json("1.0"));
+        var proveedor = Crear();
+        Assert.Equal("1.0", (await proveedor.ObtenerAsync("mi-resto", CancellationToken.None))?.Version);
+
+        Escribir("mi-resto.json", Json("2.0"));
+        var ruta = Path.Combine(_carpeta, "mi-resto.json");
+        AvisoPrivacidad? durante;
+        using (new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            durante = await Leer(proveedor);
+        }
+
+        Assert.Equal("1.0", durante?.Version);
+        Assert.Equal("2.0", (await Leer(proveedor))?.Version);
+    }
+
+    [Fact(DisplayName = "014/RF-04: sin versión previa un error de lectura transitorio se reintenta")]
+    public async Task Sin_version_previa_un_error_de_lectura_transitorio_se_reintenta()
+    {
+        Escribir("mi-resto.json", Json("1.0"));
+        var ruta = Path.Combine(_carpeta, "mi-resto.json");
+        var proveedor = Crear();
+        using (new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Null(await Leer(proveedor));
+        }
+
+        Assert.Equal("1.0", (await Leer(proveedor))?.Version);
+    }
+
+    [Fact(DisplayName = "014/RF-03: un cambio de longitud con la misma fecha se relee")]
+    public async Task Un_cambio_de_longitud_con_la_misma_fecha_se_relee()
+    {
+        Escribir("mi-resto.json", Json("1.0"));
+        var ruta = Path.Combine(_carpeta, "mi-resto.json");
+        var proveedor = Crear();
+        Assert.Equal("1.0", (await Leer(proveedor))?.Version);
+
+        var fecha = File.GetLastWriteTimeUtc(ruta);
+        File.WriteAllText(ruta, Json("2.0.1"));
+        File.SetLastWriteTimeUtc(ruta, fecha);
+
+        Assert.Equal("2.0.1", (await Leer(proveedor))?.Version);
+    }
+
+    private static Task<AvisoPrivacidad?> Leer(ProveedorAvisoPrivacidadArchivos proveedor) =>
+        proveedor.ObtenerAsync("mi-resto", CancellationToken.None);
+
     [Fact(DisplayName = "014/RNF-02: sin cambios no relee el archivo")]
     public async Task Sin_cambios_no_relee_el_archivo()
     {
@@ -161,9 +213,9 @@ public sealed class ProveedorAvisoPrivacidadArchivosTests : IDisposable
         var proveedor = Crear();
         Assert.Equal("1.0", (await proveedor.ObtenerAsync("mi-resto", CancellationToken.None))?.Version);
 
-        // Se destruye el contenido conservando la fecha de modificación: si se releyera, quedaría la alerta.
+        // Se destruye el contenido conservando fecha y longitud: si se releyera, quedaría la alerta.
         var fecha = File.GetLastWriteTimeUtc(ruta);
-        File.WriteAllText(ruta, "{ roto");
+        File.WriteAllText(ruta, "{ roto" + new string(' ', (int)new FileInfo(ruta).Length - 6));
         File.SetLastWriteTimeUtc(ruta, fecha);
 
         Assert.Equal("1.0", (await proveedor.ObtenerAsync("mi-resto", CancellationToken.None))?.Version);

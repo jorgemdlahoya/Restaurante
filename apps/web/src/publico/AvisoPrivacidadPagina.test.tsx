@@ -39,4 +39,21 @@ describe('Aviso', () => {
     expect(responsable.querySelectorAll('p')).toHaveLength(3);
     expect(screen.getByRole('heading', { level: 2, name: 'Datos que recabamos' })).toBeInTheDocument();
   });
+
+  it('014/RF-08: responsable con opcionales', () => {
+    const conOpcionales: AvisoPrivacidad = {
+      ...AVISO,
+      responsable: { ...AVISO.responsable, nombreComercial: 'La Esquina', telefonoContacto: '+52 55 0000 0000' },
+      secciones: [
+        { titulo: 'Igual', parrafos: ['Uno'] },
+        { titulo: 'Igual', parrafos: ['Dos'] },
+      ],
+    };
+    render(<Aviso aviso={conOpcionales} />);
+    const responsable = screen.getByRole('region', { name: 'Responsable de los datos' });
+    expect(responsable).toHaveTextContent('La Esquina');
+    expect(responsable).toHaveTextContent('+52 55 0000 0000');
+    expect(responsable.querySelectorAll('p')).toHaveLength(5);
+    expect(screen.getAllByRole('heading', { level: 2, name: 'Igual' })).toHaveLength(2);
+  });
 });

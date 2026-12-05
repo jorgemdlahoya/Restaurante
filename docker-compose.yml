@@ -33,7 +33,8 @@ services:
       APPLY_MIGRATIONS: "true"
       AVISOS_PRIVACIDAD_DIR: /app/avisos
     volumes:
-      - ./apps/api/avisos:/app/avisos:ro
+      # En producción apunta AVISOS_PRIVACIDAD_HOST_DIR a una carpeta propia, sin _predeterminado.json.
+      - ${AVISOS_PRIVACIDAD_HOST_DIR:-./apps/api/avisos}:/app/avisos:ro
 
   web:
     build: ./apps/web

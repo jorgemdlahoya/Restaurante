@@ -9,7 +9,8 @@ public sealed class ObtenerAvisoPrivacidadHandler(IProveedorAvisoPrivacidad prov
 {
     public async Task<AvisoPrivacidadDto> Handle(ObtenerAvisoPrivacidadQuery request, CancellationToken cancellationToken)
     {
-        var aviso = await proveedor.ObtenerAsync(request.Slug, cancellationToken)
+        // Mismo criterio que MiddlewareContextoRestaurante: el slug no distingue mayúsculas.
+        var aviso = await proveedor.ObtenerAsync(request.Slug.Trim().ToLowerInvariant(), cancellationToken)
             ?? throw new NoEncontradoException(MensajesPrivacidad.NoDisponible);
 
         // El proveedor sólo entrega avisos que pasaron ValidadorAvisoPrivacidad: los obligatorios no son nulos.
@@ -24,7 +25,7 @@ public sealed class ObtenerAvisoPrivacidadHandler(IProveedorAvisoPrivacidad prov
                 responsable.Domicilio!,
                 responsable.CorreoContacto!,
                 NulaSiVacia(responsable.TelefonoContacto)),
-            [.. aviso.Secciones!.Select(s => new SeccionAvisoDto(s!.Titulo!, [.. s.Parrafos!.Select(p => p!)]))],
+            [.. aviso.Secciones!.Select(s => new SeccionAvisoDto(s!.Titulo!, [.. s.Parrafos!.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!)]))],
             aviso.TextoConsentimiento!,
             aviso.TextoBienvenidaWhatsApp!);
     }
