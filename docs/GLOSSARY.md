@@ -755,3 +755,17 @@ cuenta un grupo visible si está vinculado al platillo o a una de sus variantes 
 (`MenuPublicoVarianteDto(Id, Nombre, Precio, Grupos)`, las ofrecidas); un grupo vinculado al platillo no se repite en sus variantes. En los
 `simple` esos tres campos son `null`. No expone `orden`, `sku`, `agotado`, `activa` ni `activo`. Restaurante o sucursal inexistentes o
 inactivos dan 404 (`Restaurante no disponible` / `Sucursal no disponible`).
+
+## Aviso de privacidad (AvisoPrivacidad, ResponsableAviso, SeccionAviso, ValidadorAvisoPrivacidad)
+
+Aviso de privacidad de un restaurante, leído de un archivo JSON con el formato de P-44 (014/RF-02): `version`, `fechaActualizacion`
+(`AAAA-MM-DD`), `titulo`, `responsable` (`razonSocial`, `domicilio` y `correoContacto` obligatorios; `nombreComercial` y `telefonoContacto`
+opcionales), `secciones` (al menos una, con título y al menos un párrafo con texto), `textoConsentimiento` y `textoBienvenidaWhatsApp`.
+Los registros del dominio (`Restaurante.Domain.Privacidad`) tienen campos anulables porque el archivo puede venir incompleto;
+`ValidadorAvisoPrivacidad.Errores(aviso)` es la única fuente de las reglas y devuelve mensajes `"campo: motivo"` (vacío si es válido; un
+aviso `null` da `aviso: es obligatorio`). Los obligatorios deben tener texto no vacío tras `Trim`.
+
+## Versión del aviso (AvisoPrivacidad.Version)
+
+Texto libre (p. ej. `1.0`) que identifica la edición vigente del aviso de privacidad de un restaurante. La 015 la registrará junto con el
+consentimiento del pedido. Es obligatoria y va junto a `fechaActualizacion`, que indica cuándo se actualizó el aviso.

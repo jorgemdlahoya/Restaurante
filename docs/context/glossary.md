@@ -287,3 +287,14 @@ ordinal e id y omite lo agotado en la sucursal y las categorías vacías. Desde 
 `grupos` `{ id, nombre, minimo, maximo, esObligatorio, opciones: [{ id, nombre, precioExtra }] }` y `variantes` `{ id, nombre, precio, grupos }`
 (las ofrecidas); en los `simple` van `null`. No expone `orden`, `sku`, `agotado`, `activa` ni `activo`.
 Restaurante o sucursal no disponibles: 404.
+
+## Aviso de privacidad (AvisoPrivacidad, ResponsableAviso, SeccionAviso, ValidadorAvisoPrivacidad)
+Dominio (`Restaurante.Domain.Privacidad`), 014/RF-02. `AvisoPrivacidad(Version, FechaActualizacion, Titulo, Responsable, Secciones,
+TextoConsentimiento, TextoBienvenidaWhatsApp)` con `ResponsableAviso(RazonSocial, NombreComercial, Domicilio, CorreoContacto,
+TelefonoContacto)` y `SeccionAviso(Titulo, Parrafos)`; todos los campos son anulables (el archivo JSON puede venir incompleto).
+`ValidadorAvisoPrivacidad.Errores(aviso)` es pura y devuelve `"campo: motivo"` (p. ej. `responsable.razonSocial: es obligatorio`,
+`secciones[0].parrafos: ...`): obligatorios con texto no vacío tras `Trim`, `fechaActualizacion` `AAAA-MM-DD` válida, al menos una sección
+con título y un párrafo no vacío; `nombreComercial` y `telefonoContacto` opcionales; `null` → `aviso: es obligatorio`.
+
+## Versión del aviso (AvisoPrivacidad.Version)
+Texto libre obligatorio que identifica la edición vigente del aviso de un restaurante; la 015 la guardará con el consentimiento del pedido.
