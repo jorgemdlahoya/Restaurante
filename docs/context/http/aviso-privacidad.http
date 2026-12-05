@@ -1,0 +1,16 @@
+@baseUrl = http://localhost:5000
+@slug = la-esquina
+# Autocontenido: el aviso de privacidad es público, no requiere token ni login.
+
+### Aviso de privacidad vigente del restaurante (014/RF-05, RF-06). Sin token.
+# 200 { "version": "1.0", "fechaActualizacion": "2026-11-10", "titulo": "Aviso de privacidad",
+#       "responsable": { "razonSocial": "...", "nombreComercial": null, "domicilio": "...",
+#                        "correoContacto": "...", "telefonoContacto": null },
+#       "secciones": [ { "titulo": "...", "parrafos": ["..."] } ],
+#       "textoConsentimiento": "...", "textoBienvenidaWhatsApp": "..." }
+# nombreComercial y telefonoContacto vacíos o en blanco en el archivo salen null.
+# Se lee de {AVISOS_PRIVACIDAD_DIR}/{slug}.json, o _predeterminado.json si el restaurante no tiene archivo.
+# 404 "Restaurante no disponible" si el restaurante no existe o está inactivo.
+# 404 "Aviso de privacidad no disponible" si no hay un aviso publicable.
+# @name avisoPrivacidad
+GET {{baseUrl}}/api/r/{{slug}}/aviso-privacidad

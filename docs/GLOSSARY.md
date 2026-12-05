@@ -769,3 +769,11 @@ aviso `null` da `aviso: es obligatorio`). Los obligatorios deben tener texto no 
 
 Texto libre (p. ej. `1.0`) que identifica la edición vigente del aviso de privacidad de un restaurante. La 015 la registrará junto con el
 consentimiento del pedido. Es obligatoria y va junto a `fechaActualizacion`, que indica cuándo se actualizó el aviso.
+
+## AvisoPrivacidadDto / ObtenerAvisoPrivacidadQuery
+
+Aviso de privacidad vigente de un restaurante, tal como lo publica la API (014/RF-05). `GET /api/r/{slug}/aviso-privacidad` (sin token)
+devuelve `{ version, fechaActualizacion, titulo, responsable { razonSocial, nombreComercial, domicilio, correoContacto, telefonoContacto },
+secciones [{ titulo, parrafos }], textoConsentimiento, textoBienvenidaWhatsApp }`; `nombreComercial` y `telefonoContacto` vacíos o en blanco
+salen `null`. Restaurante inexistente o inactivo da 404 `Restaurante no disponible`; sin aviso publicable, 404
+`Aviso de privacidad no disponible` (`MensajesPrivacidad.NoDisponible`, 014/RF-06).

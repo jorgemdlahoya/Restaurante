@@ -59,7 +59,29 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
             _entorno[clave] = valor;
         }
 
+        // Carpeta propia de avisos de privacidad (014): cada prueba escribe aquí sus {slug}.json.
+        CarpetaAvisos = Directory.CreateTempSubdirectory("avisos-privacidad-").FullName;
+        _entorno["AVISOS_PRIVACIDAD_DIR"] = CarpetaAvisos;
+
         _entornoHospedaje = entornoHospedaje;
+    }
+
+    /// <summary>Carpeta temporal de avisos de privacidad de esta fábrica (se borra al desecharla).</summary>
+    public string CarpetaAvisos { get; }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            try
+            {
+                Directory.Delete(CarpetaAvisos, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
     }
 
     /// <summary>Resultado que devuelve el health check de base de datos de prueba.</summary>

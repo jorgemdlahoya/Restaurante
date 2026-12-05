@@ -363,6 +363,17 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 - `ObtenerDetalleEstadoHandler` y `ObtenerEstadoAtencionHandler` (003) comparten la carga de horario, cierres y zona en
   `CargadorEstadoAtencion`; el primero devuelve `EstadoAtencionDetalle` y el segundo conserva su mensaje de 003.
 
+## Aviso de privacidad (feature 014)
+
+- `GET /api/r/{slug}/aviso-privacidad` (`AvisoPrivacidadController`, `[EndpointAnonimo]`, sin token): devuelve el
+  aviso vigente como `AvisoPrivacidadDto` (`Application/Features/Privacidad/`); `nombreComercial` y `telefonoContacto`
+  vacíos o en blanco salen `null`. Restaurante inexistente o inactivo: 404 `Restaurante no disponible`
+  (`MiddlewareContextoRestaurante`); sin aviso publicable: 404 `Aviso de privacidad no disponible`
+  (`MensajesPrivacidad.NoDisponible`, `NoEncontradoException` que mapea `FiltroExcepciones`).
+- `ObtenerAvisoPrivacidadHandler` pide el aviso a `IProveedorAvisoPrivacidad` (Application), que implementa
+  `ProveedorAvisoPrivacidadArchivos` (Infrastructure, singleton) leyendo `{AVISOS_PRIVACIDAD_DIR}/{slug}.json` o
+  `_predeterminado.json`. En pruebas, `FabricaApi.CarpetaAvisos` es una carpeta temporal por fábrica.
+
 ## Frontend (`apps/web`)
 
 React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, limpieza en

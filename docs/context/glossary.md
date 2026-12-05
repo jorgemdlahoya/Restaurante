@@ -298,3 +298,9 @@ con título y un párrafo no vacío; `nombreComercial` y `telefonoContacto` opci
 
 ## Versión del aviso (AvisoPrivacidad.Version)
 Texto libre obligatorio que identifica la edición vigente del aviso de un restaurante; la 015 la guardará con el consentimiento del pedido.
+
+## AvisoPrivacidadDto / ObtenerAvisoPrivacidadQuery
+014/RF-05, RF-06. `GET /api/r/{slug}/aviso-privacidad` anónimo: `{ version, fechaActualizacion, titulo, responsable { razonSocial,
+nombreComercial, domicilio, correoContacto, telefonoContacto }, secciones [{ titulo, parrafos }], textoConsentimiento,
+textoBienvenidaWhatsApp }`; los opcionales del responsable vacíos o en blanco → `null`. 404 `Restaurante no disponible` (middleware) o
+`Aviso de privacidad no disponible` (`MensajesPrivacidad.NoDisponible`, `NoEncontradoException`).
