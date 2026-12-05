@@ -1,0 +1,28 @@
+{
+  "version": "1.0",
+  "fechaActualizacion": "2026-11-10",
+  "titulo": "Aviso de Privacidad",
+  "responsable": {
+    "razonSocial": "Restaurante de Ejemplo S.A. de C.V.",
+    "nombreComercial": "Restaurante de Ejemplo",
+    "domicilio": "Calle Ejemplo 123, Colonia Centro, 00000 Ciudad de México, México",
+    "correoContacto": "privacidad@ejemplo.test",
+    "telefonoContacto": "+52 55 0000 0000"
+  },
+  "secciones": [
+    {
+      "titulo": "Datos personales que recabamos",
+      "parrafos": [
+        "Nombre y número de WhatsApp."
+      ]
+    },
+    {
+      "titulo": "Finalidades del tratamiento",
+      "parrafos": [
+        "Usamos tus datos únicamente para confirmar tu pedido y avisarte cuando esté listo."
+      ]
+    }
+  ],
+  "textoConsentimiento": "Acepto el Aviso de Privacidad y autorizo recibir por WhatsApp mensajes relacionados con mi pedido (código de confirmación y aviso de orden lista).",
+  "textoBienvenidaWhatsApp": "Consulta nuestro Aviso de Privacidad en {url}"
+}

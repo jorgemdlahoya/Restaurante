@@ -7,8 +7,10 @@ public sealed class ResultadoConfiguracion
         string cadenaConexion,
         string claveJwt,
         IReadOnlyList<string> origenesCors,
-        bool aplicarMigraciones)
+        bool aplicarMigraciones,
+        string carpetaAvisosPrivacidad)
     {
+        CarpetaAvisosPrivacidad = carpetaAvisosPrivacidad;
         Errores = errores;
         CadenaConexion = cadenaConexion;
         ClaveJwt = claveJwt;
@@ -28,13 +30,17 @@ public sealed class ResultadoConfiguracion
 
     public bool AplicarMigraciones { get; }
 
+    /// <summary>Carpeta de los avisos de privacidad (AVISOS_PRIVACIDAD_DIR, opcional).</summary>
+    public string CarpetaAvisosPrivacidad { get; }
+
     public static ResultadoConfiguracion Invalida(IReadOnlyList<string> errores) =>
-        new(errores, string.Empty, string.Empty, [], false);
+        new(errores, string.Empty, string.Empty, [], false, string.Empty);
 
     public static ResultadoConfiguracion Valida(
         string cadenaConexion,
         string claveJwt,
         IReadOnlyList<string> origenesCors,
-        bool aplicarMigraciones) =>
-        new([], cadenaConexion, claveJwt, origenesCors, aplicarMigraciones);
+        bool aplicarMigraciones,
+        string carpetaAvisosPrivacidad) =>
+        new([], cadenaConexion, claveJwt, origenesCors, aplicarMigraciones, carpetaAvisosPrivacidad);
 }

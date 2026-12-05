@@ -82,6 +82,22 @@ export ADMIN_PASSWORD="<contrasena-del-administrador>"   # mínimo 8 caracteres
 Sin `DB_CONNECTION_STRING` (o con otra variable obligatoria ausente) la API se niega a arrancar y
 lo indica en el log.
 
+## Avisos de privacidad por restaurante
+
+El aviso de privacidad de cada restaurante vive en archivos JSON de `apps/api/avisos/` (guía
+completa y formato en `apps/api/avisos/README.md`). Compose monta esa carpeta en `/app/avisos` como
+sólo lectura y define `AVISOS_PRIVACIDAD_DIR=/app/avisos`; fuera de compose la variable es opcional
+(por defecto, la carpeta `avisos` junto a la aplicación) y nunca impide el arranque.
+
+- `{slug}.json`: aviso del restaurante con ese slug; si existe, gana.
+- `_predeterminado.json`: respaldo para restaurantes sin archivo propio, con datos ficticios.
+  **Sólo para QA/staging** y la suite completa; en producción se quita del servidor.
+- **Recarga sin reiniciar:** la API compara la fecha de modificación en cada consulta; basta con
+  reemplazar el archivo.
+- **Alerta en el log:** si el archivo nuevo es inválido se sigue sirviendo la última versión válida
+  y se escribe un `Warning` con la ruta y los errores (`Error` si nunca hubo una versión válida).
+  Revisa el log tras editar un aviso.
+
 ## Recuperar el acceso de administrador
 
 El sistema impide dejar el último administrador activo (RF-17) y el administrador inicial
