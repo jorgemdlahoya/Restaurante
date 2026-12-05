@@ -480,7 +480,9 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   "10 de noviembre de 2026") y `AvisoPrivacidadPagina` (`/r/{slug}/aviso-de-privacidad`, pública: título, "Última
   actualización: …", bloque "Responsable de los datos" con razón social, nombre comercial y teléfono si los hay,
   domicilio y correo; una sección `h2` por cada una; 404 → "Aviso de privacidad no disponible", otro error → "No se
-  pudo cargar el aviso de privacidad. Inténtalo de nuevo.").
+  pudo cargar el aviso de privacidad. Inténtalo de nuevo."). `PiePublico` (pie con el enlace "Aviso de privacidad" y
+  los enlaces propios de cada página, como "Acceso del personal" en el directorio) en `DirectorioPagina`,
+  `SucursalPublicaPagina` (dentro del contenido, encima de la barra del total) y `PedidoPagina`.
 - `src/disponibilidad/` (feature 010): `DisponibilidadPagina` (`/r/{slug}/disponibilidad`, los cuatro roles de
   restaurante; título "Agotados"; selector "Sucursal" con las activas para el general y las de `mi-sesion` para el resto,
   que arranca en la sucursal activa de la sesión; con una sola, "Sucursal: {nombre}"; oculta el selector del

@@ -22,6 +22,7 @@ import { ControlCantidad } from './ControlCantidad';
 import { EncabezadoPublico } from './EncabezadoPublico';
 import { MenuSucursal } from './MenuSucursal';
 import { PanelElegir } from './PanelElegir';
+import { PiePublico } from './PiePublico';
 import estilos from './SucursalPublicaPagina.module.css';
 import { enlaceWhatsApp, formatearWhatsApp } from './whatsApp';
 
@@ -198,6 +199,7 @@ function MenuConCotizador({ slug, sucursal, menu, cargando, error }: PropsCotiza
           </a>
         </p>
         <Link to={`/r/${slug}`}>Ver todas las sucursales</Link>
+        <PiePublico slug={slug} />
       </main>
       {eligiendo && (
         <PanelElegir
