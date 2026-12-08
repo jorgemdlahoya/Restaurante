@@ -315,3 +315,9 @@ y guion`) y `Normalizar` recorta o lanza. `TelefonoMexico.Normalizar` (RF-03): q
 nombres y precios en `LineaPedido`/`OpcionLineaPedido`, `Total` = Σ subtotales, `Estado` = `PendienteConfirmacion` (`EstadoPedido`: + `Confirmada`,
 `EnPreparacion`, `ListaParaEntrega`, `Entregada`, `Expirada`, `Cancelada`); `CanalPedido` = `Web`/`WhatsAppBot`. `Consentimiento` (RF-09): pedido,
 teléfono E.164, versión del aviso, canal, fecha. `MargenCierre.Acepta(abiertaAhora, abiertaHaceMargen)` (RF-11): `Margen` = 30 min; abierta ahora o hace 30 min.
+`NombreCliente` normaliza a Unicode FormC antes de validar (un nombre NFD con marcas combinantes se acepta).
+Registro (`Application/Features/Pedidos/RegistrarPedidoWeb/`, 015/RF-01..RF-12): `RegistrarPedidoWebCommand(Slug, Nombre, Telefono, Consentimiento,
+ClaveIdempotencia, TotalVisto, Lineas)` → `RegistroPedidoResultado(PedidoRegistradoDto{Id,Numero,Estado,Total}, Creado)`; `ValidadorRegistrarPedidoWeb`
+(forma, RF-02/RF-08, líneas repetidas); `RegistrarPedidoWebHandler` (orden: sucursal 404 → idempotencia → margen de cierre 409 → aviso 409 →
+`ValidadorPedido` 409 → transacción número+pedido+consentimiento; `PedidoDuplicadoException` → pedido existente); `ConstructorMenuOfrecido` (lecturas fijas del
+menú público → `MenuOfrecido`); `PedidoCambiadoException(Cambios, Total)` → 409 `El pedido cambió` con `cambios` y `total`; `MensajesPedido`. `totalVisto` se ignora.

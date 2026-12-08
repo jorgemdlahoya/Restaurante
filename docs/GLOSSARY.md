@@ -795,3 +795,13 @@ subtotales. Estado: `EstadoPedido` (`PendienteConfirmacion` al nacer, luego `Con
 aceptó el Aviso de Privacidad en un pedido, con teléfono E.164, versión del aviso, sucursal, canal y fecha. Margen de cierre
 (`MargenCierre`, 015/RF-11): 30 minutos tras el cierre en que aún se acepta un pedido; `Acepta(abiertaAhora, abiertaHaceMargen)` es verdadero si
 la sucursal está abierta ahora o lo estaba hace 30 minutos.
+
+Registro del pedido web (015/RF-01..RF-12): `POST /api/r/{slug}/s/{sucursal}/pedidos` (sin token) con `RegistrarPedidoWebCommand` →
+`RegistroPedidoResultado(PedidoRegistradoDto, Creado)`; `PedidoRegistradoDto { id, numero, estado, total }` (201 si se creó, 200 si la clave de
+idempotencia ya existía). `ValidadorRegistrarPedidoWeb` valida la forma (nombre, teléfono, consentimiento, clave, líneas, cantidad 1–99, líneas
+repetidas con las mismas opciones sin importar el orden); `RegistrarPedidoWebHandler` comprueba, en orden: sucursal activa (404), idempotencia,
+margen de cierre (409), aviso vigente (409 `Aviso de privacidad no disponible`), `ValidadorPedido` (409) y registra número, pedido y
+consentimiento en una transacción reejecutable. `PedidoCambiadoException` (`El pedido cambió`) lleva los `CambioPedido` (`quitada` o `precio`) y el
+`total` de las líneas válidas; `FiltroExcepciones` la responde como 409 con las extensiones `cambios` y `total`. `ConstructorMenuOfrecido` arma el
+`MenuOfrecido` con las mismas lecturas fijas del menú público: lo que ese menú no ofrece (agotados, otro restaurante) se pide como `quitada`.
+`totalVisto` (el total que vio el navegador) se ignora.

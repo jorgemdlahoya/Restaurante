@@ -37,4 +37,13 @@ public class NombreClienteTests
     {
         Assert.Equal("Ana María", NombreCliente.Normalizar("  Ana María "));
     }
+
+    [Fact(DisplayName = "015/RF-02: un nombre con marcas combinantes (NFD) es válido y se normaliza a FormC")]
+    public void Nfd_Se_Acepta_Y_Se_Compone()
+    {
+        var nfd = "José Ñúñez";
+
+        Assert.Empty(NombreCliente.Errores(nfd));
+        Assert.Equal("José Ñúñez", NombreCliente.Normalizar(nfd));
+    }
 }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
 
 namespace Restaurante.WebApi.Filtros;
 
@@ -23,6 +24,7 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
             NoEncontradoException e => Problema(StatusCodes.Status404NotFound, "No encontrado", e.Message),
             ProhibidoException e => Problema(StatusCodes.Status403Forbidden, "Acceso denegado", e.Message),
             SinSucursalesActivasException e => Problema(StatusCodes.Status403Forbidden, "Sin sucursales activas", e.Message),
+            PedidoCambiadoException e => Conflicto(e),
             ConflictoCamposException e => Conflicto(e),
             CategoriaConPlatillosException e => Conflicto(e),
             UnicaVarianteException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
@@ -46,6 +48,33 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
             Detail = excepcion.Message,
         };
         detalles.Extensions["errors"] = RespuestasProblema.ConClavesCamelCase(excepcion.Errores);
+        return Resultado(detalles);
+    }
+
+    /// <summary>409 «El pedido cambió»: <c>cambios</c> (sin los campos de precio que no aplican) y el <c>total</c> vigente.</summary>
+    private static ObjectResult Conflicto(PedidoCambiadoException excepcion)
+    {
+        var detalles = new ProblemDetails
+        {
+            Status = StatusCodes.Status409Conflict,
+            Title = excepcion.Message,
+        };
+        detalles.Extensions["cambios"] = excepcion.Cambios.Select(c =>
+        {
+            var cambio = new Dictionary<string, object> { ["indice"] = c.Indice, ["tipo"] = c.Tipo };
+            if (c.PrecioAnterior is { } anterior)
+            {
+                cambio["precioAnterior"] = anterior;
+            }
+
+            if (c.PrecioNuevo is { } nuevo)
+            {
+                cambio["precioNuevo"] = nuevo;
+            }
+
+            return cambio;
+        }).ToList();
+        detalles.Extensions["total"] = excepcion.Total;
         return Resultado(detalles);
     }
 

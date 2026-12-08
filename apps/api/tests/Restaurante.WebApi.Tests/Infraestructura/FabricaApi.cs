@@ -106,6 +106,9 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
 
     public AlmacenDisponibilidad Disponibilidad { get; } = new();
 
+    /// <summary>Pedidos y consentimientos (015) compartidos por todas las peticiones.</summary>
+    public AlmacenPedidos Pedidos { get; } = new();
+
     public RestauranteRepositoryEnMemoria Restaurantes { get; } = new();
 
     /// <summary>Siembra un restaurante (activo o no) en el repositorio en memoria y lo devuelve.</summary>
@@ -337,6 +340,10 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
                     Cierres, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
             servicios.RemoveAll<IRestauranteRepository>();
             servicios.AddSingleton<IRestauranteRepository>(Restaurantes);
+            servicios.RemoveAll<IPedidoRepository>();
+            servicios.AddScoped<IPedidoRepository>(_ => new PedidoRepositoryEnMemoria(Pedidos));
+            servicios.RemoveAll<IConsentimientoRepository>();
+            servicios.AddScoped<IConsentimientoRepository>(_ => new ConsentimientoRepositoryEnMemoria(Pedidos));
 
             // Sustituye el health check real de EF Core (que necesita PostgreSQL) por uno controlable.
             servicios.Configure<HealthCheckServiceOptions>(o =>

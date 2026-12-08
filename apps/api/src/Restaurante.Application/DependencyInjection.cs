@@ -5,6 +5,7 @@ using Restaurante.Application.Comun.Behaviors;
 using Restaurante.Application.Features.Categorias;
 using Restaurante.Application.Features.GruposModificadores;
 using Restaurante.Application.Features.OpcionesModificador;
+using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
 using Restaurante.Application.Features.Platillos;
 using Restaurante.Application.Features.Usuarios;
 using Restaurante.Application.Features.Variantes;
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<ComprobadorUnicidadVariante>();
         services.AddScoped<ComprobadorUnicidadGrupo>();
         services.AddScoped<ComprobadorUnicidadOpcion>();
+        services.AddScoped<ConstructorMenuOfrecido>();
 
         return services;
     }

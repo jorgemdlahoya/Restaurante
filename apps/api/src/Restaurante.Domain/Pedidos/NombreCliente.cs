@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Restaurante.Domain.Pedidos;
@@ -15,7 +16,7 @@ public static partial class NombreCliente
     public static IReadOnlyList<string> Errores(string? nombre)
     {
         var errores = new List<string>();
-        var texto = nombre?.Trim() ?? string.Empty;
+        var texto = Canonico(nombre);
 
         if (texto.Length < LongitudMinima)
         {
@@ -42,6 +43,10 @@ public static partial class NombreCliente
             throw new ArgumentException(string.Join("; ", errores), nameof(nombre));
         }
 
-        return nombre.Trim();
+        return Canonico(nombre);
     }
+
+    /// <summary>Sin espacios en los extremos y en Unicode FormC: un nombre con marcas combinantes (NFD) es el mismo que el compuesto.</summary>
+    private static string Canonico(string? nombre) =>
+        (nombre ?? string.Empty).Normalize(NormalizationForm.FormC).Trim();
 }

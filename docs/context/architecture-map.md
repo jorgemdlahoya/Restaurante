@@ -391,6 +391,27 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   `23505` sobre `ix_pedidos_sucursal_clave` a `PedidoDuplicadoException` (Application). `ConsentimientoRepository`
   sólo agrega: el guardado de pedido, líneas, opciones y consentimiento es uno solo.
 
+## Pedidos web: registro por la API (feature 015, T-05)
+
+- `POST /api/r/{slug}/s/{sucursal}/pedidos` (`PedidosPublicosController`, `[EndpointAnonimo]`, sin token): cuerpo
+  `PedidoPeticion` (`cantidad`, `precioUnitario` y `totalVisto` con `JsonNumberHandling.Strict`). 201 con
+  `PedidoRegistradoDto { id, numero, estado, total }` (sin `Location`: no hay GET público), 200 si la clave de
+  idempotencia ya registró el pedido, 400 (`ValidadorRegistrarPedidoWeb`), 404 (restaurante o sucursal no disponible,
+  incluida la inactiva) y 409.
+- `RegistrarPedidoWebHandler` (`Application/Features/Pedidos/RegistrarPedidoWeb/`): sucursal activa → idempotencia →
+  margen de cierre (`CalculadoraEstadoAtencion.CalcularDetalle` en `ahora` y en `ahora − 30 min`, cierres cargados desde
+  `ahora − 30 min`; el texto del 409 es el de `Calcular`) → aviso vigente (`IProveedorAvisoPrivacidad`, slug en minúsculas)
+  → `ValidadorPedido` con el `MenuOfrecido` de `ConstructorMenuOfrecido` → `IPedidoRepository.EnTransaccionAsync` (número,
+  pedido y consentimiento se crean dentro de cada intento) → `PedidoDuplicadoException` se captura fuera y devuelve el
+  pedido existente. El total del navegador no se usa.
+- `ConstructorMenuOfrecido` repite las lecturas fijas de `ObtenerMenuPublicoHandler` (menú a la venta, agotados,
+  `VariantesOfrecidas`, vínculos `GruposVisibles` y opciones activas de los grupos) sin consultas por línea; no se
+  extrajo código común para no tocar el menú público.
+- `FiltroExcepciones`: `PedidoCambiadoException` → 409 `El pedido cambió` con `cambios` (`indice`, `tipo`,
+  `precioAnterior`/`precioNuevo` sólo si aplican) y `total`; los demás 409 son `ConflictoException` (`Conflicto`).
+- Pruebas: `FabricaApi.Pedidos` (`AlmacenPedidos`) con `PedidoRepositoryEnMemoria` y `ConsentimientoRepositoryEnMemoria`;
+  el aviso sale de `FabricaApi.CarpetaAvisos`; el reloj de prueba se inyecta con `AjustarServicios`.
+
 ## Frontend (`apps/web`)
 
 React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, limpieza en
