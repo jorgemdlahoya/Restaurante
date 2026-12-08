@@ -245,9 +245,8 @@ test('012/RF-17: Tu pedido ofrece Seguir pidiendo y el WhatsApp de la sucursal',
   await agregar(page, 'Agua de jamaica').click();
   await continuar(page).click();
 
-  await expect(
-    page.getByText('Muy pronto podrás enviar tu pedido desde aquí. Mientras tanto, pídelo por WhatsApp'),
-  ).toBeVisible();
+  // 015/RF-13 sustituye el aviso "Muy pronto podrás enviar tu pedido desde aquí" por el formulario; el WhatsApp sigue.
+  await expect(page.getByText('Muy pronto podrás enviar tu pedido desde aquí')).toHaveCount(0);
   const whatsApp = page.getByRole('link', { name: '+52 55 1234 5678' });
   await expect(whatsApp).toHaveAttribute('href', 'https://wa.me/525512345678?text=Hola');
 
