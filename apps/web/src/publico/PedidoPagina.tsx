@@ -5,7 +5,9 @@ import { ErrorApi } from '../api/cliente';
 import { formatearPrecio } from '../menu/precio';
 import type { Identidad } from '../restaurante/api';
 import { claveDirectorio, obtenerDirectorio } from './api';
+import { claveAviso, obtenerAviso } from './apiAviso';
 import { claveMenu, obtenerMenu } from './apiMenu';
+import { TITULO_PEDIDO_CAMBIO, type PedidoRegistrado } from './apiPedidos';
 import {
   cambiarCantidadLinea,
   conciliar,
@@ -17,13 +19,17 @@ import {
   type LineaCarrito,
 } from './carrito';
 import { EncabezadoPublico } from './EncabezadoPublico';
+import { FormularioPedido } from './FormularioPedido';
 import estilos from './PedidoPagina.module.css';
 import { PiePublico } from './PiePublico';
 import { AVISO_QUITADOS } from './SucursalPublicaPagina';
 import { enlaceWhatsApp, formatearWhatsApp } from './whatsApp';
 
-export const AVISO_PEDIDO_PRONTO = 'Muy pronto podrás enviar tu pedido desde aquí. Mientras tanto, pídelo por WhatsApp';
 export const PEDIDO_VACIO = 'Tu pedido está vacío';
+export const AVISO_CONFIRMACION_WHATSAPP =
+  'Muy pronto te enviaremos un código por WhatsApp para confirmarlo. Mientras tanto, si tienes prisa, escríbenos';
+export const PEDIR_POR_WHATSAPP = '¿Prefieres pedir por WhatsApp? Escríbenos';
+export const AVISO_NO_DISPONIBLE = 'No se pudo cargar el Aviso de Privacidad. Inténtalo de nuevo.';
 
 /** `/r/{slug}/s/{sucursal}/pedido`: resumen del pedido antes de enviarlo (012/RF-16 a RF-18). */
 export function PedidoPagina() {
@@ -32,6 +38,8 @@ export function PedidoPagina() {
   const slug = identidad.slug;
   const [carrito, setCarrito] = useState<LineaCarrito[]>(() => leerCarrito(slug, slugSucursal));
   const [hayQuitados, setHayQuitados] = useState(false);
+  const [registrado, setRegistrado] = useState<PedidoRegistrado | null>(null);
+  const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
 
   // Mismas claves que el menú: al venir de "Continuar" ya están en caché.
   const directorio = useQuery({
@@ -46,6 +54,8 @@ export function PedidoPagina() {
     enabled: sucursal !== undefined,
     retry: (fallos, error) => !(error instanceof ErrorApi && error.estado < 500) && fallos < 1,
   });
+
+  const aviso = useQuery({ queryKey: claveAviso(slug), queryFn: () => obtenerAviso(slug) });
 
   // 013/RF-13: como en el menú, las líneas que ya no son válidas se quitan (y se guarda así) con un aviso.
   useEffect(() => {
@@ -72,6 +82,13 @@ export function PedidoPagina() {
     guardarCarrito(slug, slugSucursal, nuevas);
   }
 
+  // 015/RF-16: el pedido guardado de la sucursal se vacía y se muestra el número.
+  function alRegistrar(pedido: PedidoRegistrado) {
+    actualizar([]);
+    setErrorEnvio(null);
+    setRegistrado(pedido);
+  }
+
   return (
     <div className={estilos.pagina}>
       <EncabezadoPublico identidad={identidad} />
@@ -95,14 +112,32 @@ export function PedidoPagina() {
           </p>
         )}
 
-        {menu.data && lineas.length === 0 && (
+        {registrado && sucursal && (
+          <section className={estilos.registrado} aria-live="polite">
+            <h2 className={estilos.numero}>Pedido #{registrado.numero} registrado</h2>
+            <p className={estilos.total}>
+              Total <strong>{formatearPrecio(registrado.total)}</strong>
+            </p>
+            <p>
+              {AVISO_CONFIRMACION_WHATSAPP}:{' '}
+              <a href={enlaceWhatsApp(sucursal.whatsApp)} target="_blank" rel="noopener noreferrer">
+                {formatearWhatsApp(sucursal.whatsApp)}
+              </a>
+            </p>
+            <Link className={estilos.seguir} to={enlaceMenu}>
+              Ver el menú
+            </Link>
+          </section>
+        )}
+
+        {!registrado && menu.data && lineas.length === 0 && (
           <>
             <p>{PEDIDO_VACIO}</p>
             <Link to={enlaceMenu}>Ver el menú</Link>
           </>
         )}
 
-        {menu.data && lineas.length > 0 && (
+        {!registrado && menu.data && lineas.length > 0 && (
           <>
             <div className={estilos.tablaContenedor}>
               <table className={estilos.tabla}>
@@ -165,12 +200,33 @@ export function PedidoPagina() {
             <Link className={estilos.seguir} to={enlaceMenu}>
               Seguir pidiendo
             </Link>
+            {errorEnvio && (
+              <p role="alert" className={estilos.aviso}>
+                {errorEnvio}
+              </p>
+            )}
+            {aviso.data && (
+              <FormularioPedido
+                slug={slug}
+                sucursal={slugSucursal}
+                lineas={lineas}
+                textoConsentimiento={aviso.data.textoConsentimiento}
+                onRegistrado={alRegistrar}
+                onCambios={() => setErrorEnvio(TITULO_PEDIDO_CAMBIO)}
+                onError={setErrorEnvio}
+              />
+            )}
+            {aviso.isError && (
+              <p role="alert" className={estilos.aviso}>
+                {AVISO_NO_DISPONIBLE}
+              </p>
+            )}
           </>
         )}
 
-        {sucursal && menu.data && (
-          <p className={estilos.aviso}>
-            {AVISO_PEDIDO_PRONTO}:{' '}
+        {!registrado && sucursal && menu.data && (
+          <p className={estilos.whatsApp}>
+            {PEDIR_POR_WHATSAPP}:{' '}
             <a href={enlaceWhatsApp(sucursal.whatsApp)} target="_blank" rel="noopener noreferrer">
               {formatearWhatsApp(sucursal.whatsApp)}
             </a>

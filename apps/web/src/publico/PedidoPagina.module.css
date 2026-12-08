@@ -102,6 +102,20 @@
   cursor: not-allowed;
 }
 
+/* 015/RF-16: pedido registrado. */
+.registrado {
+  margin: 1rem 0;
+}
+
+.numero {
+  margin: 0 0 0.5rem;
+  color: var(--color-oscuro);
+}
+
+.whatsApp {
+  color: var(--color-texto);
+}
+
 .quitar {
   font: inherit;
   font-size: 0.875rem;
