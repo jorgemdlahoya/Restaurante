@@ -28,7 +28,8 @@ if (!configuracion.EsValida)
 var builder = WebApplication.CreateBuilder(args);
 builder.Services
     .AddApplicationServices()
-    .AddInfrastructureServices(configuracion.CadenaConexion, configuracion.ClaveJwt)
+    .AddInfrastructureServices(
+        configuracion.CadenaConexion, configuracion.ClaveJwt, configuracion.CarpetaAvisosPrivacidad)
     .AddWebApiServices(configuracion.ClaveJwt, configuracion.OrigenesCors);
 
 if (builder.Environment.IsDevelopment())

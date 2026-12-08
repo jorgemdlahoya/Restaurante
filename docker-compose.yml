@@ -31,6 +31,10 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       APPLY_MIGRATIONS: "true"
+      AVISOS_PRIVACIDAD_DIR: /app/avisos
+    volumes:
+      # En producción apunta AVISOS_PRIVACIDAD_HOST_DIR a una carpeta propia, sin _predeterminado.json.
+      - ${AVISOS_PRIVACIDAD_HOST_DIR:-./apps/api/avisos}:/app/avisos:ro
 
   web:
     build: ./apps/web

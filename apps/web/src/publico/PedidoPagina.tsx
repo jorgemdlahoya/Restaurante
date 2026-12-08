@@ -18,6 +18,7 @@ import {
 } from './carrito';
 import { EncabezadoPublico } from './EncabezadoPublico';
 import estilos from './PedidoPagina.module.css';
+import { PiePublico } from './PiePublico';
 import { AVISO_QUITADOS } from './SucursalPublicaPagina';
 import { enlaceWhatsApp, formatearWhatsApp } from './whatsApp';
 
@@ -176,6 +177,7 @@ export function PedidoPagina() {
           </p>
         )}
       </main>
+      <PiePublico slug={slug} />
     </div>
   );
 }

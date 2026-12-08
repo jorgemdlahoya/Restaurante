@@ -5,6 +5,7 @@ import type { Identidad } from '../restaurante/api';
 import { claveDirectorio, obtenerDirectorio } from './api';
 import estilos from './DirectorioPagina.module.css';
 import { EncabezadoPublico } from './EncabezadoPublico';
+import { PiePublico } from './PiePublico';
 import { TarjetaSucursal } from './TarjetaSucursal';
 
 export const MENSAJE_SIN_SUCURSALES_DIRECTORIO = 'Por ahora no hay sucursales disponibles.';
@@ -61,9 +62,9 @@ export function DirectorioPagina() {
           </ul>
         )}
       </main>
-      <footer className={estilos.pie}>
+      <PiePublico slug={slug}>
         <Link to={`/r/${slug}/login`}>Acceso del personal</Link>
-      </footer>
+      </PiePublico>
     </div>
   );
 }

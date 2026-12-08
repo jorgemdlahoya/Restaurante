@@ -9,6 +9,7 @@ import { PlatillosPagina } from './menu/PlatillosPagina';
 import { VariantesPagina } from './menu/VariantesPagina';
 import { LoginPlataforma } from './plataforma/LoginPlataforma';
 import { RestaurantesPagina } from './plataforma/RestaurantesPagina';
+import { AvisoPrivacidadPagina } from './publico/AvisoPrivacidadPagina';
 import { DirectorioPagina } from './publico/DirectorioPagina';
 import { PedidoPagina } from './publico/PedidoPagina';
 import { SucursalPublicaPagina } from './publico/SucursalPublicaPagina';
@@ -39,6 +40,7 @@ export const rutas: RouteObject[] = [
       { index: true, element: <DirectorioPagina /> },
       { path: 's/:sucursal', element: <SucursalPublicaPagina /> },
       { path: 's/:sucursal/pedido', element: <PedidoPagina /> },
+      { path: 'aviso-de-privacidad', element: <AvisoPrivacidadPagina /> },
       { path: 'login', element: <LoginRestaurante /> },
       { path: 'inicio', element: <InicioRestaurante /> },
       { path: 'elegir-sucursal', element: <ElegirSucursalPagina /> },

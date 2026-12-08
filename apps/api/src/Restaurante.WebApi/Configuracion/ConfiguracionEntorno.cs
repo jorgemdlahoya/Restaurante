@@ -6,6 +6,7 @@ public static class ConfiguracionEntorno
     public const string VariableClaveJwt = "JWT_SIGNING_KEY";
     public const string VariableOrigenesCors = "CORS_ALLOWED_ORIGINS";
     public const string VariableAplicarMigraciones = "APPLY_MIGRATIONS";
+    public const string VariableAvisosPrivacidad = "AVISOS_PRIVACIDAD_DIR";
     public const int LongitudMinimaClaveJwt = 32;
 
     public static ResultadoConfiguracion Cargar(IReadOnlyDictionary<string, string?> entorno)
@@ -38,7 +39,13 @@ public static class ConfiguracionEntorno
         entorno.TryGetValue(VariableAplicarMigraciones, out var migraciones);
         var aplicarMigraciones = string.Equals(migraciones?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
 
-        return ResultadoConfiguracion.Valida(cadenaConexion!, claveJwt!, listaOrigenes, aplicarMigraciones);
+        // Opcional (014): sin la variable se usa la carpeta `avisos` junto a la aplicación; nunca falla el arranque.
+        entorno.TryGetValue(VariableAvisosPrivacidad, out var carpetaAvisos);
+        var carpeta = string.IsNullOrWhiteSpace(carpetaAvisos)
+            ? Path.Combine(AppContext.BaseDirectory, "avisos")
+            : carpetaAvisos.Trim();
+
+        return ResultadoConfiguracion.Valida(cadenaConexion!, claveJwt!, listaOrigenes, aplicarMigraciones, carpeta);
     }
 
     // Art. 1.4: nunca AllowAnyOrigin. Cada entrada debe ser un origen http(s) absoluto

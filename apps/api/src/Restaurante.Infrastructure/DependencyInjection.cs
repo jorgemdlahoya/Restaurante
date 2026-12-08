@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Infrastructure.Arranque;
 using Restaurante.Infrastructure.Persistencia;
+using Restaurante.Infrastructure.Privacidad;
 using Restaurante.Infrastructure.Seguridad;
 
 namespace Restaurante.Infrastructure;
@@ -10,7 +11,7 @@ namespace Restaurante.Infrastructure;
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructureServices(
-        this IServiceCollection services, string cadenaConexion, string claveJwt)
+        this IServiceCollection services, string cadenaConexion, string claveJwt, string? carpetaAvisosPrivacidad = null)
     {
         // Reintenta fallos transitorios de PostgreSQL (p. ej. la base aún arrancando). La estrategia de
         // reintento no admite transacciones iniciadas por el usuario salvo dentro de
@@ -30,6 +31,9 @@ public static class DependencyInjection
         services.AddScoped<IDisponibilidadRepository, DisponibilidadRepository>();
         services.AddScoped<AplicadorMigraciones>();
         services.AddScoped<InicializadorAdministrador>();
+        services.AddSingleton(new OpcionesAvisosPrivacidad(
+            carpetaAvisosPrivacidad ?? Path.Combine(AppContext.BaseDirectory, "avisos")));
+        services.AddSingleton<IProveedorAvisoPrivacidad, ProveedorAvisoPrivacidadArchivos>();
         services.AddSingleton<IReloj, Reloj>();
         services.AddSingleton<IHasherContrasenas, HasherContrasenas>();
         services.AddSingleton<IEmisorTokens>(sp => new EmisorTokensJwt(claveJwt, sp.GetRequiredService<IReloj>()));

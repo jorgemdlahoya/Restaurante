@@ -28,6 +28,27 @@ public class ConfiguracionEntornoTests
         Assert.Contains(resultado.Errores, e => e.Contains(variable));
     }
 
+    [Fact(DisplayName = "014/RF-01: AVISOS_PRIVACIDAD_DIR es opcional y por defecto es 'avisos' junto a la aplicación")]
+    public void Carpeta_de_avisos_es_opcional()
+    {
+        var resultado = ConfiguracionEntorno.Cargar(EntornoValido());
+
+        Assert.True(resultado.EsValida);
+        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "avisos"), resultado.CarpetaAvisosPrivacidad);
+    }
+
+    [Fact(DisplayName = "014/RF-01: AVISOS_PRIVACIDAD_DIR define la carpeta de avisos")]
+    public void Carpeta_de_avisos_desde_el_entorno()
+    {
+        var entorno = EntornoValido();
+        entorno["AVISOS_PRIVACIDAD_DIR"] = "/app/avisos";
+
+        var resultado = ConfiguracionEntorno.Cargar(entorno);
+
+        Assert.True(resultado.EsValida);
+        Assert.Equal("/app/avisos", resultado.CarpetaAvisosPrivacidad);
+    }
+
     [Fact(DisplayName = "001/RF-22: clave JWT corta")]
     public void Clave_jwt_corta()
     {

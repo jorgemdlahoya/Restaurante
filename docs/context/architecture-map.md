@@ -363,6 +363,17 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 - `ObtenerDetalleEstadoHandler` y `ObtenerEstadoAtencionHandler` (003) comparten la carga de horario, cierres y zona en
   `CargadorEstadoAtencion`; el primero devuelve `EstadoAtencionDetalle` y el segundo conserva su mensaje de 003.
 
+## Aviso de privacidad (feature 014)
+
+- `GET /api/r/{slug}/aviso-privacidad` (`AvisoPrivacidadController`, `[EndpointAnonimo]`, sin token): devuelve el
+  aviso vigente como `AvisoPrivacidadDto` (`Application/Features/Privacidad/`); `nombreComercial` y `telefonoContacto`
+  vacíos o en blanco salen `null`. Restaurante inexistente o inactivo: 404 `Restaurante no disponible`
+  (`MiddlewareContextoRestaurante`); sin aviso publicable: 404 `Aviso de privacidad no disponible`
+  (`MensajesPrivacidad.NoDisponible`, `NoEncontradoException` que mapea `FiltroExcepciones`).
+- `ObtenerAvisoPrivacidadHandler` pide el aviso a `IProveedorAvisoPrivacidad` (Application), que implementa
+  `ProveedorAvisoPrivacidadArchivos` (Infrastructure, singleton) leyendo `{AVISOS_PRIVACIDAD_DIR}/{slug}.json` o
+  `_predeterminado.json`. En pruebas, `FabricaApi.CarpetaAvisos` es una carpeta temporal por fábrica.
+
 ## Frontend (`apps/web`)
 
 React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, limpieza en
@@ -465,6 +476,13 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   edita las líneas: nombre con la configuración debajo ("Grande · Salsa: Roja · Extras: Queso"), botones "Quitar uno de
   {platillo}" / "Agregar uno de {platillo}" (1–99, deshabilitados con la sucursal cerrada, que muestra su estado) y
   "Quitar {platillo} del pedido"; concilia al cargar y avisa de las líneas quitadas como el menú.
+  Feature 014 (web): `apiAviso.ts` (`claveAviso`, `obtenerAviso` sin token, `fechaLarga` en UTC: `2026-11-10` →
+  "10 de noviembre de 2026") y `AvisoPrivacidadPagina` (`/r/{slug}/aviso-de-privacidad`, pública: título, "Última
+  actualización: …", bloque "Responsable de los datos" con razón social, nombre comercial y teléfono si los hay,
+  domicilio y correo; una sección `h2` por cada una; 404 → "Aviso de privacidad no disponible", otro error → "No se
+  pudo cargar el aviso de privacidad. Inténtalo de nuevo."). `PiePublico` (pie con el enlace "Aviso de privacidad" y
+  los enlaces propios de cada página, como "Acceso del personal" en el directorio) en `DirectorioPagina`,
+  `SucursalPublicaPagina` (dentro del contenido, encima de la barra del total) y `PedidoPagina`.
 - `src/disponibilidad/` (feature 010): `DisponibilidadPagina` (`/r/{slug}/disponibilidad`, los cuatro roles de
   restaurante; título "Agotados"; selector "Sucursal" con las activas para el general y las de `mi-sesion` para el resto,
   que arranca en la sucursal activa de la sesión; con una sola, "Sucursal: {nombre}"; oculta el selector del
