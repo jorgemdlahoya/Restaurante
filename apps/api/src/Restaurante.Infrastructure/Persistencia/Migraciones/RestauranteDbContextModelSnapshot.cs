@@ -499,6 +499,131 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                     b.ToTable("variantes_agotadas", (string)null);
                 });
 
+            modelBuilder.Entity("Restaurante.Domain.Pedidos.Consentimiento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Canal")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("canal");
+
+                    b.Property<DateTimeOffset>("OtorgadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aceptado_en");
+
+                    b.Property<Guid>("PedidoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pedido_id");
+
+                    b.Property<Guid>("RestauranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("restaurante_id");
+
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<string>("Telefono")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("telefono");
+
+                    b.Property<string>("VersionAviso")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("version_aviso");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PedidoId")
+                        .HasDatabaseName("ix_consentimientos_pedido");
+
+                    b.HasIndex("RestauranteId");
+
+                    b.HasIndex("SucursalId");
+
+                    b.ToTable("consentimientos", (string)null);
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.Pedidos.Pedido", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Canal")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("canal");
+
+                    b.Property<Guid>("ClaveIdempotencia")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clave_idempotencia");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly>("FechaLocal")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_local");
+
+                    b.Property<string>("NombreCliente")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("nombre_cliente");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<Guid>("RestauranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("restaurante_id");
+
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<string>("TelefonoCliente")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("telefono_cliente");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("total");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RestauranteId");
+
+                    b.HasIndex("SucursalId", "ClaveIdempotencia")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pedidos_sucursal_clave");
+
+                    b.HasIndex("SucursalId", "FechaLocal", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pedidos_sucursal_fecha_numero");
+
+                    b.ToTable("pedidos", (string)null);
+                });
+
             modelBuilder.Entity("Restaurante.Domain.Restaurantes.LogoRestaurante", b =>
                 {
                     b.Property<Guid>("RestauranteId")
@@ -845,6 +970,26 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                     b.ToTable("usuarios_sucursales", (string)null);
                 });
 
+            modelBuilder.Entity("Restaurante.Infrastructure.Persistencia.SecuenciaPedido", b =>
+                {
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<DateOnly>("FechaLocal")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_local");
+
+                    b.Property<int>("UltimoNumero")
+                        .HasColumnType("integer")
+                        .HasColumnName("ultimo_numero");
+
+                    b.HasKey("SucursalId", "FechaLocal")
+                        .HasName("pk_secuencias_pedido");
+
+                    b.ToTable("secuencias_pedido", (string)null);
+                });
+
             modelBuilder.Entity("Restaurante.Domain.Menu.Categoria", b =>
                 {
                     b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
@@ -1004,6 +1149,141 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Restaurante.Domain.Pedidos.Consentimiento", b =>
+                {
+                    b.HasOne("Restaurante.Domain.Pedidos.Pedido", null)
+                        .WithMany()
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
+                        .WithMany()
+                        .HasForeignKey("RestauranteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Sucursales.Sucursal", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.Pedidos.Pedido", b =>
+                {
+                    b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
+                        .WithMany()
+                        .HasForeignKey("RestauranteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Sucursales.Sucursal", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsMany("Restaurante.Domain.Pedidos.LineaPedido", "Lineas", b1 =>
+                        {
+                            b1.Property<Guid>("id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<int>("Cantidad")
+                                .HasColumnType("integer")
+                                .HasColumnName("cantidad");
+
+                            b1.Property<string>("NombrePlatillo")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("nombre_platillo");
+
+                            b1.Property<string>("NombreVariante")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("nombre_variante");
+
+                            b1.Property<int>("Orden")
+                                .HasColumnType("integer")
+                                .HasColumnName("orden");
+
+                            b1.Property<Guid>("PlatilloId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("platillo_id");
+
+                            b1.Property<decimal>("PrecioUnitario")
+                                .HasColumnType("numeric(10,2)")
+                                .HasColumnName("precio_unitario");
+
+                            b1.Property<decimal>("Subtotal")
+                                .HasColumnType("numeric(10,2)")
+                                .HasColumnName("subtotal");
+
+                            b1.Property<Guid>("VarianteId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("variante_id");
+
+                            b1.Property<Guid>("pedido_id")
+                                .HasColumnType("uuid");
+
+                            b1.HasKey("id");
+
+                            b1.HasIndex("pedido_id");
+
+                            b1.ToTable("lineas_pedido", null, t =>
+                                {
+                                    t.HasCheckConstraint("ck_lineas_pedido_cantidad", "cantidad between 1 and 99");
+                                });
+
+                            b1.WithOwner()
+                                .HasForeignKey("pedido_id");
+
+                            b1.OwnsMany("Restaurante.Domain.Pedidos.OpcionLineaPedido", "Opciones", b2 =>
+                                {
+                                    b2.Property<Guid>("id")
+                                        .ValueGeneratedOnAdd()
+                                        .HasColumnType("uuid")
+                                        .HasColumnName("id");
+
+                                    b2.Property<string>("NombreGrupo")
+                                        .IsRequired()
+                                        .HasColumnType("text")
+                                        .HasColumnName("nombre_grupo");
+
+                                    b2.Property<string>("NombreOpcion")
+                                        .IsRequired()
+                                        .HasColumnType("text")
+                                        .HasColumnName("nombre_opcion");
+
+                                    b2.Property<Guid>("OpcionId")
+                                        .HasColumnType("uuid")
+                                        .HasColumnName("opcion_id");
+
+                                    b2.Property<decimal>("PrecioExtra")
+                                        .HasColumnType("numeric(10,2)")
+                                        .HasColumnName("precio_extra");
+
+                                    b2.Property<Guid>("linea_id")
+                                        .HasColumnType("uuid");
+
+                                    b2.HasKey("id");
+
+                                    b2.HasIndex("linea_id");
+
+                                    b2.ToTable("opciones_linea_pedido", (string)null);
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("linea_id");
+                                });
+
+                            b1.Navigation("Opciones");
+                        });
+
+                    b.Navigation("Lineas");
+                });
+
             modelBuilder.Entity("Restaurante.Domain.Restaurantes.LogoRestaurante", b =>
                 {
                     b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
@@ -1060,6 +1340,15 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .WithMany("_sucursales")
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Restaurante.Infrastructure.Persistencia.SecuenciaPedido", b =>
+                {
+                    b.HasOne("Restaurante.Domain.Sucursales.Sucursal", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

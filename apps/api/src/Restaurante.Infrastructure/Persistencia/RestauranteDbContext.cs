@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Domain.Menu;
+using Restaurante.Domain.Pedidos;
 using Restaurante.Domain.Restaurantes;
 using Restaurante.Domain.Sucursales;
 using Restaurante.Domain.Usuarios;
@@ -29,6 +30,8 @@ public sealed class RestauranteDbContext(
     public DbSet<OpcionModificador> OpcionesModificador => Set<OpcionModificador>();
     public DbSet<PlatilloAgotado> PlatillosAgotados => Set<PlatilloAgotado>();
     public DbSet<VarianteAgotada> VariantesAgotadas => Set<VarianteAgotada>();
+    public DbSet<Pedido> Pedidos => Set<Pedido>();
+    public DbSet<Consentimiento> Consentimientos => Set<Consentimiento>();
 
     /// <summary>
     /// Propiedad de instancia: EF la parametriza en cada consulta con el valor de este contexto,

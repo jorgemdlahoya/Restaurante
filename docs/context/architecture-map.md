@@ -374,6 +374,23 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   `ProveedorAvisoPrivacidadArchivos` (Infrastructure, singleton) leyendo `{AVISOS_PRIVACIDAD_DIR}/{slug}.json` o
   `_predeterminado.json`. En pruebas, `FabricaApi.CarpetaAvisos` es una carpeta temporal por fábrica.
 
+## Pedidos web: persistencia (feature 015, migración `PedidosWeb`)
+
+- Tablas: `pedidos` (`IEntidadDeSucursal`; `numeric(10,2)` en `total`; únicos `ix_pedidos_sucursal_clave` =
+  `sucursal_id`, `clave_idempotencia` y `ix_pedidos_sucursal_fecha_numero` = `sucursal_id`, `fecha_local`, `numero`),
+  `lineas_pedido` y `opciones_linea_pedido` (tipos propios `OwnsMany` de `Pedido`/`LineaPedido`, sin Id en el dominio:
+  clave sombra `id`; FK en cascada `pedido_id` / `linea_id`; `ck_lineas_pedido_cantidad` 1..99; sin FK a
+  platillos/variantes/opciones porque son copias), `consentimientos` (`IEntidadDeSucursal`, FK a `pedidos`) y
+  `secuencias_pedido` (PK `pk_secuencias_pedido` = `sucursal_id`, `fecha_local`; `ultimo_numero`).
+- Los filtros globales por convención (restaurante y sucursal) cubren `pedidos` y `consentimientos`; el endpoint
+  público usa la sucursal que fija `MiddlewareContextoSucursal` y el repositorio además acota por `sucursalId`.
+- `PedidoRepository` (`IPedidoRepository`): `ObtenerPorClaveAsync` (sin seguimiento, con líneas y opciones);
+  `SiguienteNumeroAsync` ejecuta `INSERT … ON CONFLICT DO NOTHING` y `UPDATE … RETURNING ultimo_numero` en la
+  transacción (el `UPDATE` bloquea la fila: los números 1..N no se repiten, por sucursal y día local);
+  `EnTransaccionAsync` usa `CreateExecutionStrategy()` (hay `EnableRetryOnFailure`); `GuardarCambiosAsync` traduce
+  `23505` sobre `ix_pedidos_sucursal_clave` a `PedidoDuplicadoException` (Application). `ConsentimientoRepository`
+  sólo agrega: el guardado de pedido, líneas, opciones y consentimiento es uno solo.
+
 ## Frontend (`apps/web`)
 
 React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, limpieza en

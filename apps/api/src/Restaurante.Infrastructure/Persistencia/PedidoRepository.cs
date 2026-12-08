@@ -1,0 +1,78 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
+using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Domain.Pedidos;
+
+namespace Restaurante.Infrastructure.Persistencia;
+
+/// <summary>
+/// Los filtros globales limitan pedidos al restaurante y la sucursal del contexto (el middleware público los fija);
+/// las consultas además acotan por la sucursal explícita. El número del día sale de <c>secuencias_pedido</c>.
+/// </summary>
+public sealed class PedidoRepository(RestauranteDbContext contexto) : IPedidoRepository
+{
+    public Task<Pedido?> ObtenerPorClaveAsync(Guid sucursalId, Guid clave, CancellationToken ct) =>
+        contexto.Pedidos.AsNoTracking()
+            .Include(p => p.Lineas).ThenInclude(l => l.Opciones)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(p => p.SucursalId == sucursalId && p.ClaveIdempotencia == clave, ct);
+
+    public async Task<int> SiguienteNumeroAsync(Guid sucursalId, DateOnly fechaLocal, CancellationToken ct)
+    {
+        // La fila se crea si falta y el UPDATE la bloquea hasta el fin de la transacción: los números no se repiten.
+        var conexion = (NpgsqlConnection)contexto.Database.GetDbConnection();
+        if (conexion.State != System.Data.ConnectionState.Open)
+        {
+            await conexion.OpenAsync(ct);
+        }
+
+        var transaccion = (NpgsqlTransaction?)contexto.Database.CurrentTransaction?.GetDbTransaction();
+        await using var cmd = new NpgsqlCommand(
+            """
+            INSERT INTO secuencias_pedido (sucursal_id, fecha_local, ultimo_numero)
+            VALUES (@s, @f, 0) ON CONFLICT DO NOTHING;
+            UPDATE secuencias_pedido SET ultimo_numero = ultimo_numero + 1
+            WHERE sucursal_id = @s AND fecha_local = @f RETURNING ultimo_numero;
+            """,
+            conexion, transaccion);
+        cmd.Parameters.AddWithValue("s", sucursalId);
+        cmd.Parameters.AddWithValue("f", fechaLocal);
+        return (int)(await cmd.ExecuteScalarAsync(ct))!;
+    }
+
+    public void Agregar(Pedido pedido) => contexto.Pedidos.Add(pedido);
+
+    public Task<T> EnTransaccionAsync<T>(Func<CancellationToken, Task<T>> trabajo, CancellationToken ct) =>
+        // Con EnableRetryOnFailure las transacciones del usuario deben ir dentro de la estrategia de ejecución.
+        contexto.Database.CreateExecutionStrategy().ExecuteAsync(async token =>
+        {
+            await using var transaccion = await contexto.Database.BeginTransactionAsync(token);
+            var resultado = await trabajo(token);
+            await transaccion.CommitAsync(token);
+            return resultado;
+        }, ct);
+
+    public async Task GuardarCambiosAsync(CancellationToken ct)
+    {
+        try
+        {
+            await contexto.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: PedidoConfiguration.IndiceClave
+        })
+        {
+            // Se sueltan las entidades pendientes para no dejar el contexto sucio.
+            foreach (var entrada in contexto.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
+            {
+                entrada.State = EntityState.Detached;
+            }
+
+            throw new PedidoDuplicadoException();
+        }
+    }
+}
