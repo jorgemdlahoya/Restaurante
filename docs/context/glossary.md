@@ -304,3 +304,10 @@ Texto libre obligatorio que identifica la edición vigente del aviso de un resta
 nombreComercial, domicilio, correoContacto, telefonoContacto }, secciones [{ titulo, parrafos }], textoConsentimiento,
 textoBienvenidaWhatsApp }`; los opcionales del responsable vacíos o en blanco → `null`. 404 `Restaurante no disponible` (middleware) o
 `Aviso de privacidad no disponible` (`MensajesPrivacidad.NoDisponible`, `NoEncontradoException`).
+
+## Pedido web / Cliente / Teléfono E.164
+015. Pedido web: pedido enviado desde el menú público de una sucursal; estado inicial `PendienteConfirmacion`. Cliente: nombre + teléfono.
+`NombreCliente` (RF-02, `Restaurante.Domain.Pedidos`): `Trim`, 3–80 caracteres, `^[\p{L}][\p{L}\s'’-]*$`; `Errores(string?)` devuelve los
+mensajes (`El nombre debe tener al menos 3 caracteres` / `no puede superar 80 caracteres` / `sólo puede tener letras, espacios, apóstrofo
+y guion`) y `Normalizar` recorta o lanza. `TelefonoMexico.Normalizar` (RF-03): quita espacios, guiones y paréntesis; 10 dígitos →
+`+52`+dígitos (E.164), si no `null` (`El teléfono debe tener 10 dígitos`).

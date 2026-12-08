@@ -777,3 +777,13 @@ devuelve `{ version, fechaActualizacion, titulo, responsable { razonSocial, nomb
 secciones [{ titulo, parrafos }], textoConsentimiento, textoBienvenidaWhatsApp }`; `nombreComercial` y `telefonoContacto` vacíos o en blanco
 salen `null`. Restaurante inexistente o inactivo da 404 `Restaurante no disponible`; sin aviso publicable, 404
 `Aviso de privacidad no disponible` (`MensajesPrivacidad.NoDisponible`, 014/RF-06).
+
+## Pedido web / Cliente / Teléfono E.164
+
+Pedido web: pedido que un cliente envía desde el menú público de una sucursal (015); nace en estado `PendienteConfirmacion`.
+Cliente: persona que hace el pedido, identificada por su nombre y su teléfono. `NombreCliente` (015/RF-02) recorta el nombre
+y exige de 3 a 80 caracteres, empezando con una letra y sólo con letras, espacios, apóstrofo (`'` o `’`) y guion; los mensajes son
+`El nombre debe tener al menos 3 caracteres`, `El nombre no puede superar 80 caracteres` y `El nombre sólo puede tener letras,
+espacios, apóstrofo y guion`. Teléfono E.164: formato internacional sin separadores. `TelefonoMexico.Normalizar` (015/RF-03) quita
+espacios, guiones y paréntesis y, si quedan exactamente 10 dígitos, devuelve `+52` y los dígitos (`+525512345678`); si no, `null`
+(mensaje `El teléfono debe tener 10 dígitos`).
