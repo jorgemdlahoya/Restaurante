@@ -225,4 +225,70 @@ public sealed class PedidosIntegracionTests(PostgresFixture postgres)
         await using var propio = PostgresFixture.CrearContexto(cadena, restauranteA, sucursalA);
         Assert.NotNull(await Repo(propio).ObtenerPorClaveAsync(sucursalA, pedido.ClaveIdempotencia, CancellationToken.None));
     }
+
+    [Fact(DisplayName = "015/RF-07: el duplicado dentro de la transacción sale sin envolver y deja el contexto limpio")]
+    public async Task Duplicado_dentro_de_la_transaccion_sale_sin_envolver_y_deja_contexto_limpio()
+    {
+        var cadena = await BaseMigradaAsync();
+        var restauranteId = await PostgresFixture.SembrarRestauranteAsync(cadena, "rf07t");
+        var sucursalId = await SembrarSucursalAsync(cadena, restauranteId, "centro");
+        var clave = Guid.NewGuid();
+
+        await using var ctx = PostgresFixture.CrearContexto(cadena, restauranteId, sucursalId);
+        var repo = Repo(ctx);
+        await repo.EnTransaccionAsync(async ct =>
+        {
+            repo.Agregar(NuevoPedido(restauranteId, sucursalId, await repo.SiguienteNumeroAsync(sucursalId, Hoy, ct), Hoy, clave));
+            await repo.GuardarCambiosAsync(ct);
+            return 0;
+        }, CancellationToken.None);
+
+        await Assert.ThrowsAsync<PedidoDuplicadoException>(() => repo.EnTransaccionAsync(async ct =>
+        {
+            repo.Agregar(NuevoPedido(restauranteId, sucursalId, await repo.SiguienteNumeroAsync(sucursalId, Hoy, ct), Hoy, clave));
+            await repo.GuardarCambiosAsync(ct);
+            return 0;
+        }, CancellationToken.None));
+
+        Assert.DoesNotContain(ctx.ChangeTracker.Entries(), e => e.State == EntityState.Added);
+        var original = await repo.ObtenerPorClaveAsync(sucursalId, clave, CancellationToken.None);
+        Assert.NotNull(original);
+        Assert.Equal(1, original.Numero);
+        Assert.Equal(1, await ctx.Pedidos.CountAsync());
+    }
+
+    [Fact(DisplayName = "015/RF-07: un reintento por fallo transitorio no duplica el pedido")]
+    public async Task Reintento_por_fallo_transitorio_no_duplica_el_pedido()
+    {
+        var cadena = await BaseMigradaAsync();
+        var restauranteId = await PostgresFixture.SembrarRestauranteAsync(cadena, "rf07r");
+        var sucursalId = await SembrarSucursalAsync(cadena, restauranteId, "centro");
+        var clave = Guid.NewGuid();
+
+        // Contexto con la misma estrategia de reintento que la DI de producción.
+        var opciones = new DbContextOptionsBuilder<RestauranteDbContext>()
+            .UseNpgsql(cadena, n => n.EnableRetryOnFailure(3, TimeSpan.FromMilliseconds(50), null)).Options;
+        await using var ctx = new RestauranteDbContext(
+            opciones, new ContextoRestauranteFijo(restauranteId), new ContextoSucursalFijo(sucursalId));
+        var repo = Repo(ctx);
+        var intentos = 0;
+
+        await repo.EnTransaccionAsync(async ct =>
+        {
+            intentos++;
+            var numero = await repo.SiguienteNumeroAsync(sucursalId, Hoy, ct);
+            repo.Agregar(NuevoPedido(restauranteId, sucursalId, numero, Hoy, clave));
+            if (intentos == 1)
+            {
+                throw new NpgsqlException("fallo transitorio simulado", new TimeoutException());
+            }
+
+            await repo.GuardarCambiosAsync(ct);
+            return numero;
+        }, CancellationToken.None);
+
+        Assert.Equal(2, intentos);
+        await using var lectura = PostgresFixture.CrearContexto(cadena, restauranteId, sucursalId);
+        Assert.Equal(1, await lectura.Pedidos.CountAsync());
+    }
 }

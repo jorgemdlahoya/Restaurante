@@ -48,6 +48,8 @@ public sealed class PedidoRepository(RestauranteDbContext contexto) : IPedidoRep
         // Con EnableRetryOnFailure las transacciones del usuario deben ir dentro de la estrategia de ejecución.
         contexto.Database.CreateExecutionStrategy().ExecuteAsync(async token =>
         {
+            // Un reintento reejecuta el trabajo: se sueltan las entidades pendientes del intento anterior.
+            DesengancharPendientes();
             await using var transaccion = await contexto.Database.BeginTransactionAsync(token);
             var resultado = await trabajo(token);
             await transaccion.CommitAsync(token);
@@ -67,12 +69,17 @@ public sealed class PedidoRepository(RestauranteDbContext contexto) : IPedidoRep
         })
         {
             // Se sueltan las entidades pendientes para no dejar el contexto sucio.
-            foreach (var entrada in contexto.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
-            {
-                entrada.State = EntityState.Detached;
-            }
-
+            DesengancharPendientes();
             throw new PedidoDuplicadoException();
+        }
+    }
+
+    private void DesengancharPendientes()
+    {
+        foreach (var entrada in contexto.ChangeTracker.Entries()
+                     .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList())
+        {
+            entrada.State = EntityState.Detached;
         }
     }
 }
