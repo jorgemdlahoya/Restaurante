@@ -44,11 +44,13 @@ public static class ValidadorPedido
             return null;
         }
 
-        var porGrupo = variante.Grupos.ToDictionary(g => g.Id, _ => 0);
+        // Un grupo puede venir vinculado al platillo y a la variante: cuenta una vez (la primera aparición).
+        var grupos = variante.Grupos.GroupBy(g => g.Id).Select(g => g.First()).ToList();
+        var porGrupo = grupos.ToDictionary(g => g.Id, _ => 0);
         var elegidas = new List<OpcionOfrecida>();
         foreach (var opcionId in linea.OpcionIds)
         {
-            var grupo = variante.Grupos.FirstOrDefault(g => g.Opciones.Any(o => o.Id == opcionId));
+            var grupo = grupos.FirstOrDefault(g => g.Opciones.Any(o => o.Id == opcionId));
             if (grupo is null)
             {
                 return null;
@@ -58,7 +60,7 @@ public static class ValidadorPedido
             elegidas.Add(grupo.Opciones.First(o => o.Id == opcionId));
         }
 
-        var cumple = variante.Grupos.All(g => porGrupo[g.Id] >= g.Minimo && porGrupo[g.Id] <= g.Maximo);
+        var cumple = grupos.All(g => porGrupo[g.Id] >= g.Minimo && porGrupo[g.Id] <= g.Maximo);
         return cumple ? elegidas : null;
     }
 }

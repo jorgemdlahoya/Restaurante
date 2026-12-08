@@ -67,6 +67,21 @@ public class ValidadorPedidoTests
         Assert.Equal(90m + 105m * 3, r.Total);
     }
 
+    [Fact(DisplayName = "015/RF-04: un grupo repetido en la variante cuenta una sola vez")]
+    public void Validar_GrupoRepetidoEnLaVarianteCuentaUnaVez()
+    {
+        var menu = Menu();
+        var original = menu.Variantes[PizzaChica];
+        var duplicada = original with { Grupos = new[] { original.Grupos[0], original.Grupos[0] } };
+        var conDuplicado = new MenuOfrecido(new Dictionary<Guid, VarianteOfrecida> { [PizzaChica] = duplicada });
+
+        var r = ValidadorPedido.Validar(conDuplicado, new[] { Linea(PizzaChica, new[] { OpQueso }, 1, 100m) });
+
+        Assert.Empty(r.Cambios);
+        Assert.Single(r.Lineas);
+        Assert.Equal(100m, r.Total);
+    }
+
     public static TheoryData<string, LineaSolicitada, string, decimal?, decimal?> Casos => new()
     {
         { "variante ausente", Linea(Guid.NewGuid(), Array.Empty<Guid>(), 1, 90m), "quitada", null, null },
