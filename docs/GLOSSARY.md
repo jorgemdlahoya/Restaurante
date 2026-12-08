@@ -787,3 +787,11 @@ y exige de 3 a 80 caracteres, empezando con una letra y sólo con letras, espaci
 espacios, apóstrofo y guion`. Teléfono E.164: formato internacional sin separadores. `TelefonoMexico.Normalizar` (015/RF-03) quita
 espacios, guiones y paréntesis y, si quedan exactamente 10 dígitos, devuelve `+52` y los dígitos (`+525512345678`); si no, `null`
 (mensaje `El teléfono debe tener 10 dígitos`).
+
+Pedido (`Pedido`, 015/RF-05): entidad de sucursal con número del día, canal, cliente, líneas y total; `Pedido.Crear` exige al menos una línea y
+nombre y teléfono ya normalizados, copia nombres y precios de cada línea (`LineaPedido`, `OpcionLineaPedido`) y el total es la suma de los
+subtotales. Estado: `EstadoPedido` (`PendienteConfirmacion` al nacer, luego `Confirmada`, `EnPreparacion`, `ListaParaEntrega`, `Entregada`,
+`Expirada`, `Cancelada`). Canal: `CanalPedido` (`Web` o `WhatsAppBot`). Consentimiento (`Consentimiento`, 015/RF-09): constancia de que el cliente
+aceptó el Aviso de Privacidad en un pedido, con teléfono E.164, versión del aviso, sucursal, canal y fecha. Margen de cierre
+(`MargenCierre`, 015/RF-11): 30 minutos tras el cierre en que aún se acepta un pedido; `Acepta(abiertaAhora, abiertaHaceMargen)` es verdadero si
+la sucursal está abierta ahora o lo estaba hace 30 minutos.

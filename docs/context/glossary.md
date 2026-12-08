@@ -311,3 +311,7 @@ textoBienvenidaWhatsApp }`; los opcionales del responsable vacíos o en blanco �
 mensajes (`El nombre debe tener al menos 3 caracteres` / `no puede superar 80 caracteres` / `sólo puede tener letras, espacios, apóstrofo
 y guion`) y `Normalizar` recorta o lanza. `TelefonoMexico.Normalizar` (RF-03): quita espacios, guiones y paréntesis; 10 dígitos →
 `+52`+dígitos (E.164), si no `null` (`El teléfono debe tener 10 dígitos`).
+`Pedido` (RF-05, `Restaurante.Domain.Pedidos`, `IEntidadDeSucursal`): `Crear` exige ≥1 línea y nombre/teléfono normalizados (`ArgumentException`), copia
+nombres y precios en `LineaPedido`/`OpcionLineaPedido`, `Total` = Σ subtotales, `Estado` = `PendienteConfirmacion` (`EstadoPedido`: + `Confirmada`,
+`EnPreparacion`, `ListaParaEntrega`, `Entregada`, `Expirada`, `Cancelada`); `CanalPedido` = `Web`/`WhatsAppBot`. `Consentimiento` (RF-09): pedido,
+teléfono E.164, versión del aviso, canal, fecha. `MargenCierre.Acepta(abiertaAhora, abiertaHaceMargen)` (RF-11): `Margen` = 30 min; abierta ahora o hace 30 min.
