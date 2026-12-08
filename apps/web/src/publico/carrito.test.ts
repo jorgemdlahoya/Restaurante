@@ -3,6 +3,7 @@ import type { GrupoPublico, MenuPublico } from './apiMenu';
 import {
   MAXIMO_POR_LINEA,
   agregarLinea,
+  aplicarCambios,
   cambiarCantidadLinea,
   cantidadDePlatillo,
   claveLinea,
@@ -263,5 +264,24 @@ describe('carrito', () => {
     );
     expect(lineas.map((l) => l.clave)).toEqual(['v-ch|o-verde']);
     expect(quitadas).toBe(7);
+  });
+
+  it('015/RF-15: aplicarCambios quita las líneas quitadas', () => {
+    const carrito = [
+      { varianteId: 'v1', opcionIds: [], cantidad: 1 },
+      { varianteId: 'v-ch', opcionIds: ['o-verde'], cantidad: 2 },
+      { varianteId: 'v-ch', opcionIds: ['o-roja'], cantidad: 3 },
+    ];
+    const { lineas: enviadas } = conciliar(carrito, menu);
+    expect(enviadas).toHaveLength(3);
+
+    const resultado = aplicarCambios(carrito, enviadas, [
+      { indice: 1, tipo: 'quitada' },
+      { indice: 2, tipo: 'precio', precioAnterior: 80, precioNuevo: 85 }, // un cambio de precio no quita nada
+      { indice: 9, tipo: 'quitada' }, // índice fuera de rango: se ignora
+    ]);
+
+    expect(resultado).toEqual([carrito[0], carrito[2]]);
+    expect(aplicarCambios(carrito, enviadas, [])).toEqual(carrito);
   });
 });

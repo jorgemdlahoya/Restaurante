@@ -1,4 +1,5 @@
 import type { MenuPublico, PlatilloPublico } from './apiMenu';
+import type { CambioPedido } from './apiPedidos';
 import { precioUnitarioCentavos, seleccionValida, textoConfiguracion } from './seleccion';
 
 /** Una línea guardada: variante + opciones elegidas (ordenadas) + cantidad (1–99). */
@@ -180,6 +181,17 @@ export function conciliar(
   // Orden estable: el del menú y, dentro de un platillo, el del carrito.
   vigentes.sort((a, b) => a.orden - b.orden);
   return { lineas: vigentes.map((v) => v.pedido), quitadas: lineas.length - vigentes.length };
+}
+
+/**
+ * Quita del carrito las líneas que el servidor marcó `quitada` (015/RF-15). `cambios[].indice` es la posición
+ * en `enviadas`, las líneas tal como se mandaron; los cambios de precio no tocan el carrito.
+ */
+export function aplicarCambios(lineas: LineaCarrito[], enviadas: LineaPedido[], cambios: CambioPedido[]): LineaCarrito[] {
+  const quitadas = new Set(
+    cambios.filter((c) => c.tipo === 'quitada' && enviadas[c.indice]).map((c) => enviadas[c.indice].clave),
+  );
+  return lineas.filter((l) => !quitadas.has(claveLinea(l.varianteId, l.opcionIds)));
 }
 
 /** Unidades de un platillo en el pedido, sumando todas sus configuraciones. */
