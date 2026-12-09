@@ -799,7 +799,7 @@ aceptó el Aviso de Privacidad en un pedido, con teléfono E.164, versión del a
 la sucursal está abierta ahora o lo estaba hace 30 minutos.
 
 Registro del pedido web (015/RF-01..RF-12): `POST /api/r/{slug}/s/{sucursal}/pedidos` (sin token) con `RegistrarPedidoWebCommand` →
-`RegistroPedidoResultado(PedidoRegistradoDto, Creado)`; `PedidoRegistradoDto { id, numero, estado, total }` (201 si se creó, 200 si la clave de
+`RegistroPedidoResultado(PedidoRegistradoDto, Creado)`; `PedidoRegistradoDto { id, numero, estado, total, codigoEnviado, codigoPrueba? }` (016) (201 si se creó, 200 si la clave de
 idempotencia ya existía). `ValidadorRegistrarPedidoWeb` valida la forma (nombre, teléfono, consentimiento, clave, líneas, cantidad 1–99, líneas
 repetidas con las mismas opciones sin importar el orden); `RegistrarPedidoWebHandler` comprueba, en orden: sucursal activa (404), idempotencia,
 margen de cierre (409), aviso vigente (409 `Aviso de privacidad no disponible`), `ValidadorPedido` (409) y registra número, pedido y
@@ -807,3 +807,19 @@ consentimiento en una transacción reejecutable. `PedidoCambiadoException` (`El 
 `total` de las líneas válidas; `FiltroExcepciones` la responde como 409 con las extensiones `cambios` y `total`. `ConstructorMenuOfrecido` arma el
 `MenuOfrecido` con las mismas lecturas fijas del menú público: lo que ese menú no ofrece (agotados, otro restaurante) se pide como `quitada`.
 `totalVisto` (el total que vio el navegador) se ignora.
+
+Código de confirmación (016/RF-01): código de 4 dígitos (`CodigoVerificacion.Generar`, criptográfico, `0000`–`9999`) que el cliente escribe
+para confirmar su pedido web; sólo se guarda su hash con sal en la `VerificacionPedido` del pedido, que vence a los 10 minutos (sin pasar de
+15 desde el registro). Se envía por WhatsApp desde el número de la sucursal (`Sucursal.WhatsApp`) con el texto exacto de `MensajeCodigo.Texto`:
+`Tu código para confirmar el pedido #{numero} en {Restaurante.Nombre} es {codigo}. Vence en 10 minutos.`. `IEnviadorWhatsApp`
+(`EnviarAsync(numeroSucursal, telefonoCliente, texto) → bool`, puede lanzar) es la abstracción del envío; `EnviadorWhatsAppRegistro`
+(Infrastructure) es el enviador provisional hasta HT-WA: escribe el mensaje en el log y devuelve `true`. `ServicioCodigoPedido`
+(`Application/Features/Pedidos/Verificacion/`): `EnviarAsync(pedido, codigo, verificacion)` envía, convierte una excepción en `false`, registra
+el fallo en el log sin el código, anota un `EnvioCodigo` y `VerificacionPedido.RegistrarEnvio(exito)` en un guardado aparte (un
+`ConflictoConcurrenciaException` ahí se registra y se ignora); `ComprobarLimiteAsync(telefono, ahora)` aplica el límite por teléfono.
+Límite por teléfono (016/RF-11): `ServicioCodigoPedido.LimiteEnvios` = 5 envíos con éxito por teléfono y restaurante en `Ventana` = 60 min; al
+llegar, `DemasiadasSolicitudesException` con `MensajesVerificacion.DemasiadosCodigos` (`Demasiados códigos para este número. Inténtalo más tarde`)
+→ 429 `Demasiadas solicitudes`. `codigoEnviado`: si el (último) envío del código se hizo (`!UltimoEnvioFallido` en la respuesta repetida).
+Modo de pruebas (016/RF-04): `OpcionesVerificacion(ModoPruebas)`, encendido sólo con la variable `WHATSAPP_MODO_PRUEBAS=true`; con él, las
+respuestas que generan un código llevan `codigoPrueba` con el código en claro (nunca la respuesta repetida); apagado, el campo se omite del JSON
+(`PedidoRegistradoRespuesta` en WebApi, `JsonIgnore` `WhenWritingNull`).

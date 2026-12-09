@@ -23,6 +23,22 @@ public sealed record PedidoPeticion(
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] decimal? TotalVisto,
     IReadOnlyList<LineaPeticion>? Lineas);
 
+/// <summary>
+/// Respuesta del registro (015/RF-01, 016/RF-01..RF-04): <c>codigoPrueba</c> sólo aparece en el JSON con el modo de
+/// pruebas encendido; si es nulo se omite.
+/// </summary>
+public sealed record PedidoRegistradoRespuesta(
+    Guid Id,
+    int Numero,
+    string Estado,
+    decimal Total,
+    bool CodigoEnviado,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CodigoPrueba)
+{
+    public static PedidoRegistradoRespuesta De(PedidoRegistradoDto p) =>
+        new(p.Id, p.Numero, p.Estado, p.Total, p.CodigoEnviado, p.CodigoPrueba);
+}
+
 /// <summary>Registro del pedido web de una sucursal (sin token); los middlewares fijan restaurante y sucursal desde la ruta.</summary>
 [ApiController]
 [Route("api/r/{slug}/s/{sucursal}")]
@@ -30,12 +46,13 @@ public sealed class PedidosPublicosController(IMediator mediador) : ControllerBa
 {
     [HttpPost("pedidos")]
     [EndpointAnonimo]
-    [ProducesResponseType<PedidoRegistradoDto>(StatusCodes.Status201Created)]
-    [ProducesResponseType<PedidoRegistradoDto>(StatusCodes.Status200OK)] // La clave de idempotencia ya registró el pedido
+    [ProducesResponseType<PedidoRegistradoRespuesta>(StatusCodes.Status201Created)]
+    [ProducesResponseType<PedidoRegistradoRespuesta>(StatusCodes.Status200OK)] // La clave de idempotencia ya registró el pedido
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")] // Restaurante o sucursal no disponible
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")] // Cambió el pedido, cerrado o sin aviso
-    public async Task<ActionResult<PedidoRegistradoDto>> Registrar(
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")] // Demasiados códigos para el teléfono
+    public async Task<ActionResult<PedidoRegistradoRespuesta>> Registrar(
         string slug, string sucursal, PedidoPeticion peticion, CancellationToken ct)
     {
         var resultado = await mediador.Send(
@@ -52,8 +69,9 @@ public sealed class PedidosPublicosController(IMediator mediador) : ControllerBa
             ct);
 
         // Sin cabecera Location: no hay consulta pública de un pedido.
+        var respuesta = PedidoRegistradoRespuesta.De(resultado.Pedido);
         return resultado.Creado
-            ? StatusCode(StatusCodes.Status201Created, resultado.Pedido)
-            : Ok(resultado.Pedido);
+            ? StatusCode(StatusCodes.Status201Created, respuesta)
+            : Ok(respuesta);
     }
 }

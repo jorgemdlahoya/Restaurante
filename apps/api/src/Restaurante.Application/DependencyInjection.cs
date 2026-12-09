@@ -6,6 +6,7 @@ using Restaurante.Application.Features.Categorias;
 using Restaurante.Application.Features.GruposModificadores;
 using Restaurante.Application.Features.OpcionesModificador;
 using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
+using Restaurante.Application.Features.Pedidos.Verificacion;
 using Restaurante.Application.Features.Platillos;
 using Restaurante.Application.Features.Usuarios;
 using Restaurante.Application.Features.Variantes;
@@ -14,7 +15,9 @@ namespace Restaurante.Application;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddApplicationServices(this IServiceCollection services)
+    /// <param name="verificacion">Opciones de la verificación del pedido web (016); sin ellas, modo de pruebas apagado.</param>
+    public static IServiceCollection AddApplicationServices(
+        this IServiceCollection services, OpcionesVerificacion? verificacion = null)
     {
         var ensamblado = typeof(DependencyInjection).Assembly;
 
@@ -34,6 +37,8 @@ public static class DependencyInjection
         services.AddScoped<ComprobadorUnicidadGrupo>();
         services.AddScoped<ComprobadorUnicidadOpcion>();
         services.AddScoped<ConstructorMenuOfrecido>();
+        services.AddScoped<ServicioCodigoPedido>();
+        services.AddSingleton(verificacion ?? new OpcionesVerificacion(ModoPruebas: false));
 
         return services;
     }

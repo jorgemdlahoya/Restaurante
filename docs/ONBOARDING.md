@@ -101,6 +101,20 @@ sólo lectura y define `AVISOS_PRIVACIDAD_DIR=/app/avisos`; fuera de compose la 
   y se escribe un `Warning` con la ruta y los errores (`Error` si nunca hubo una versión válida).
   Revisa el log tras editar un aviso.
 
+## Código de confirmación por WhatsApp y modo de pruebas
+
+Al registrar un pedido web la API genera un código de confirmación de 4 dígitos y lo "envía" por WhatsApp desde el
+número de la sucursal (016). Hasta que llegue el enviador real de la Cloud API (HT-WA), el envío es
+`EnviadorWhatsAppRegistro`: escribe en el log (`Information`) la sucursal, el teléfono y el texto con el código, y lo
+da por enviado. La respuesta del registro lleva `codigoEnviado`.
+
+- `WHATSAPP_MODO_PRUEBAS` (opcional, `false` por defecto): con `true` (sin distinguir mayúsculas), el registro y el
+  reenvío devuelven además `codigoPrueba` con el código en claro y la página lo muestra; cualquier otro valor o su
+  ausencia lo apaga y el campo no aparece en el JSON. Compose la toma de `.env` (`${WHATSAPP_MODO_PRUEBAS:-false}`).
+  **Sólo para QA/staging y la suite completa**; en producción, siempre `false`.
+- Límite: 5 códigos enviados con éxito por teléfono y restaurante en la última hora; el siguiente registro con ese
+  teléfono responde 429 "Demasiados códigos para este número. Inténtalo más tarde".
+
 ## Recuperar el acceso de administrador
 
 El sistema impide dejar el último administrador activo (RF-17) y el administrador inicial

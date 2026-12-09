@@ -5,12 +5,19 @@ using Restaurante.Domain.Privacidad;
 
 namespace Restaurante.Application.Tests.Dobles;
 
-/// <summary>Almacén común de pedidos y consentimientos: lo agregado se confirma al guardar y se revierte si la transacción falla.</summary>
+/// <summary>
+/// Almacén común de pedidos, consentimientos, verificaciones y envíos de código: emula el contexto compartido de EF,
+/// así que lo agregado se confirma al guardar con cualquiera de los repositorios y se revierte si la transacción falla.
+/// </summary>
 public sealed class AlmacenPedidos
 {
     public List<Pedido> Pedidos { get; } = new();
 
     public List<Consentimiento> Consentimientos { get; } = new();
+
+    public List<VerificacionPedido> Verificaciones { get; } = new();
+
+    public List<EnvioCodigo> Envios { get; } = new();
 
     public Dictionary<(Guid Sucursal, DateOnly Fecha), int> Numeros { get; } = new();
 
@@ -18,24 +25,58 @@ public sealed class AlmacenPedidos
 
     public List<Consentimiento> ConsentimientosPendientes { get; } = new();
 
-    public (List<Pedido>, List<Consentimiento>, Dictionary<(Guid, DateOnly), int>) Instantanea() =>
-        ([.. Pedidos], [.. Consentimientos], new Dictionary<(Guid, DateOnly), int>(Numeros));
+    public List<VerificacionPedido> VerificacionesPendientes { get; } = new();
 
-    public void Restaurar((List<Pedido> Pedidos, List<Consentimiento> Consentimientos, Dictionary<(Guid, DateOnly), int> Numeros) i)
+    public List<EnvioCodigo> EnviosPendientes { get; } = new();
+
+    public Instantanea Capturar() =>
+        new([.. Pedidos], [.. Consentimientos], [.. Verificaciones], [.. Envios], new Dictionary<(Guid, DateOnly), int>(Numeros));
+
+    public void Restaurar(Instantanea i)
     {
-        Pedidos.Clear();
-        Pedidos.AddRange(i.Pedidos);
-        Consentimientos.Clear();
-        Consentimientos.AddRange(i.Consentimientos);
+        Reemplazar(Pedidos, i.Pedidos);
+        Reemplazar(Consentimientos, i.Consentimientos);
+        Reemplazar(Verificaciones, i.Verificaciones);
+        Reemplazar(Envios, i.Envios);
         Numeros.Clear();
         foreach (var (clave, valor) in i.Numeros)
         {
             Numeros[clave] = valor;
         }
 
+        DescartarPendientes();
+    }
+
+    /// <summary>Confirma todo lo pendiente, como un <c>SaveChanges</c> del contexto compartido.</summary>
+    public void Confirmar()
+    {
+        Pedidos.AddRange(PedidosPendientes);
+        Consentimientos.AddRange(ConsentimientosPendientes);
+        Verificaciones.AddRange(VerificacionesPendientes);
+        Envios.AddRange(EnviosPendientes);
+        DescartarPendientes();
+    }
+
+    public void DescartarPendientes()
+    {
         PedidosPendientes.Clear();
         ConsentimientosPendientes.Clear();
+        VerificacionesPendientes.Clear();
+        EnviosPendientes.Clear();
     }
+
+    private static void Reemplazar<T>(List<T> destino, List<T> origen)
+    {
+        destino.Clear();
+        destino.AddRange(origen);
+    }
+
+    public sealed record Instantanea(
+        List<Pedido> Pedidos,
+        List<Consentimiento> Consentimientos,
+        List<VerificacionPedido> Verificaciones,
+        List<EnvioCodigo> Envios,
+        Dictionary<(Guid, DateOnly), int> Numeros);
 }
 
 /// <summary>Doble en memoria de <see cref="IPedidoRepository"/> con la unicidad de la clave por sucursal.</summary>
@@ -81,7 +122,7 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
 
     public async Task<T> EnTransaccionAsync<T>(Func<CancellationToken, Task<T>> trabajo, CancellationToken ct)
     {
-        var antes = almacen.Instantanea();
+        var antes = almacen.Capturar();
         try
         {
             if (ReejecutarTransaccion)
@@ -106,15 +147,11 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
         if (almacen.PedidosPendientes.Any(nuevo => almacen.Pedidos.Any(
                 p => p.SucursalId == nuevo.SucursalId && p.ClaveIdempotencia == nuevo.ClaveIdempotencia)))
         {
-            almacen.PedidosPendientes.Clear();
-            almacen.ConsentimientosPendientes.Clear();
+            almacen.DescartarPendientes();
             throw new PedidoDuplicadoException();
         }
 
-        almacen.Pedidos.AddRange(almacen.PedidosPendientes);
-        almacen.Consentimientos.AddRange(almacen.ConsentimientosPendientes);
-        almacen.PedidosPendientes.Clear();
-        almacen.ConsentimientosPendientes.Clear();
+        almacen.Confirmar();
         return Task.CompletedTask;
     }
 }
@@ -122,6 +159,75 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
 public sealed class ConsentimientoRepositoryEnMemoria(AlmacenPedidos almacen) : IConsentimientoRepository
 {
     public void Agregar(Consentimiento consentimiento) => almacen.ConsentimientosPendientes.Add(consentimiento);
+}
+
+/// <summary>
+/// Doble de <see cref="IVerificacionPedidoRepository"/> sobre el almacén compartido: guardar confirma también lo
+/// pendiente de los pedidos (mismo contexto). Cuenta los envíos con éxito del restaurante del contexto.
+/// </summary>
+public sealed class VerificacionPedidoRepositoryEnMemoria(AlmacenPedidos almacen, IContextoRestaurante contexto)
+    : IVerificacionPedidoRepository
+{
+    /// <summary>Si es verdadero, el siguiente guardado lanza <see cref="ConflictoConcurrenciaException"/>.</summary>
+    public bool ChocarAlGuardar { get; set; }
+
+    public int Guardados { get; private set; }
+
+    public Task<VerificacionPedido?> ObtenerPorPedidoAsync(Guid pedidoId, CancellationToken ct) =>
+        Task.FromResult(almacen.Verificaciones.FirstOrDefault(v => v.PedidoId == pedidoId));
+
+    public void Agregar(VerificacionPedido verificacion) => almacen.VerificacionesPendientes.Add(verificacion);
+
+    public void RegistrarEnvio(EnvioCodigo envio) => almacen.EnviosPendientes.Add(envio);
+
+    public Task<int> ContarEnviosRecientesAsync(string telefono, DateTimeOffset desde, CancellationToken ct) =>
+        Task.FromResult(almacen.Envios.Count(e =>
+            e.RestauranteId == contexto.RestauranteId && e.Telefono == telefono && e.Exito && e.EnviadoEn >= desde));
+
+    public Task GuardarCambiosAsync(CancellationToken ct)
+    {
+        if (ChocarAlGuardar)
+        {
+            ChocarAlGuardar = false;
+            almacen.DescartarPendientes();
+            throw new ConflictoConcurrenciaException(new InvalidOperationException("conflicto simulado"));
+        }
+
+        Guardados++;
+        almacen.Confirmar();
+        return Task.CompletedTask;
+    }
+
+    public void Recargar() => almacen.DescartarPendientes();
+}
+
+/// <summary>
+/// Enviador de WhatsApp de prueba: guarda los mensajes; con <see cref="Fallar"/> devuelve <c>false</c> y con
+/// <see cref="Lanzar"/> lanza una excepción cuyo mensaje contiene el texto (para comprobar que no llega al log).
+/// </summary>
+public sealed class EnviadorWhatsAppPrueba : IEnviadorWhatsApp
+{
+    public List<(string NumeroSucursal, string TelefonoCliente, string Texto)> Mensajes { get; } = new();
+
+    public bool Fallar { get; set; }
+
+    public bool Lanzar { get; set; }
+
+    public Task<bool> EnviarAsync(string numeroSucursal, string telefonoCliente, string texto, CancellationToken ct)
+    {
+        if (Lanzar)
+        {
+            throw new InvalidOperationException("Fallo simulado al enviar: " + texto);
+        }
+
+        if (Fallar)
+        {
+            return Task.FromResult(false);
+        }
+
+        Mensajes.Add((numeroSucursal, telefonoCliente, texto));
+        return Task.FromResult(true);
+    }
 }
 
 /// <summary>Proveedor de aviso de prueba; guarda los slugs que se le pidieron.</summary>

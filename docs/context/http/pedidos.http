@@ -5,8 +5,13 @@
 # (varianteId de un platillo simple o id de una variante y de las opciones de un configurable).
 
 ### Registrar un pedido web (015/RF-01..RF-12). Sin token.
-# 201 { "id": "<guid>", "numero": 1, "estado": "PendienteConfirmacion", "total": 300.00 }  (sin cabecera Location)
-# 200 con el mismo cuerpo si la claveIdempotencia ya registró el pedido (doble clic o reintento).
+# 201 { "id": "<guid>", "numero": 1, "estado": "PendienteConfirmacion", "total": 300.00, "codigoEnviado": true }
+#     (sin cabecera Location). Tras guardar, envía por WhatsApp desde el número de la sucursal el código de 4 dígitos
+#     (016/RF-01): "Tu código para confirmar el pedido #1 en {restaurante} es 4821. Vence en 10 minutos.".
+#     codigoEnviado es false si el envío falló (el pedido queda registrado, 016/RF-03).
+#     Con WHATSAPP_MODO_PRUEBAS=true añade "codigoPrueba": "4821" (016/RF-04); con el modo apagado el campo no aparece.
+# 200 con el mismo pedido si la claveIdempotencia ya registró el pedido (doble clic o reintento): no genera ni envía
+#     otro código, codigoEnviado dice si el último envío se hizo y nunca lleva codigoPrueba (016/RF-02).
 # El número es el del día en la sucursal (fecha local de la sucursal). totalVisto se recibe pero se ignora (RF-04):
 # el total lo calcula el servidor con los precios vigentes. cantidad, precioUnitario y totalVisto deben ser números.
 # 400 (application/problem+json, "errors" por campo): nombre (3-80, letras, espacios, apóstrofo y guion), telefono
@@ -20,6 +25,9 @@
 # 409 title "Conflicto", detail "Estamos cerrados, abrimos {día} a las {hora}" o "Estamos cerrados por el momento": se
 #     acepta con la sucursal abierta o si cerró hace 30 minutos o menos (RF-11).
 # 409 title "Conflicto", detail "Aviso de privacidad no disponible" si el restaurante no tiene aviso publicable (RF-09).
+# 429 title "Demasiadas solicitudes", detail "Demasiados códigos para este número. Inténtalo más tarde": ese teléfono ya
+#     recibió 5 códigos con éxito en la última hora dentro del restaurante (016/RF-11); no registra ni envía nada. Se
+#     comprueba tras el aviso y antes de validar el menú; un reintento con la misma claveIdempotencia no lo recibe.
 # Guarda el consentimiento con la versión vigente del aviso (014) y el teléfono normalizado (+52 y 10 dígitos).
 # @name registrarPedido
 POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/pedidos

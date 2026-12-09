@@ -29,6 +29,8 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
             CategoriaConPlatillosException e => Conflicto(e),
             UnicaVarianteException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             ConflictoException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
+            DemasiadasSolicitudesException e => Problema(
+                StatusCodes.Status429TooManyRequests, "Demasiadas solicitudes", e.Message),
             _ => ErrorInterno(context),
         };
         context.ExceptionHandled = true;

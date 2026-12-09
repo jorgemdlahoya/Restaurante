@@ -8,7 +8,8 @@ public sealed class ResultadoConfiguracion
         string claveJwt,
         IReadOnlyList<string> origenesCors,
         bool aplicarMigraciones,
-        string carpetaAvisosPrivacidad)
+        string carpetaAvisosPrivacidad,
+        bool modoPruebasWhatsApp)
     {
         CarpetaAvisosPrivacidad = carpetaAvisosPrivacidad;
         Errores = errores;
@@ -16,6 +17,7 @@ public sealed class ResultadoConfiguracion
         ClaveJwt = claveJwt;
         OrigenesCors = origenesCors;
         AplicarMigraciones = aplicarMigraciones;
+        ModoPruebasWhatsApp = modoPruebasWhatsApp;
     }
 
     public bool EsValida => Errores.Count == 0;
@@ -33,14 +35,18 @@ public sealed class ResultadoConfiguracion
     /// <summary>Carpeta de los avisos de privacidad (AVISOS_PRIVACIDAD_DIR, opcional).</summary>
     public string CarpetaAvisosPrivacidad { get; }
 
+    /// <summary>Modo de pruebas de WhatsApp (WHATSAPP_MODO_PRUEBAS, opcional, apagado por defecto; 016/RF-04).</summary>
+    public bool ModoPruebasWhatsApp { get; }
+
     public static ResultadoConfiguracion Invalida(IReadOnlyList<string> errores) =>
-        new(errores, string.Empty, string.Empty, [], false, string.Empty);
+        new(errores, string.Empty, string.Empty, [], false, string.Empty, false);
 
     public static ResultadoConfiguracion Valida(
         string cadenaConexion,
         string claveJwt,
         IReadOnlyList<string> origenesCors,
         bool aplicarMigraciones,
-        string carpetaAvisosPrivacidad) =>
-        new([], cadenaConexion, claveJwt, origenesCors, aplicarMigraciones, carpetaAvisosPrivacidad);
+        string carpetaAvisosPrivacidad,
+        bool modoPruebasWhatsApp = false) =>
+        new([], cadenaConexion, claveJwt, origenesCors, aplicarMigraciones, carpetaAvisosPrivacidad, modoPruebasWhatsApp);
 }
