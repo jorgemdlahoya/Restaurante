@@ -24,6 +24,11 @@
       "estado": "hecha",
       "fecha": "2026-12-09T16:06:08",
       "commit": "d03b5cded39e86f0845adf50b453f811e9017911"
+    },
+    "T-06": {
+      "estado": "hecha",
+      "fecha": "2026-12-09T16:24:23",
+      "commit": "165f53e897aed90626e6c655b223bdacdad64a04"
     }
   },
   "aceptadas": {}
