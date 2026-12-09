@@ -211,7 +211,8 @@ test('015/RF-15: un 409 de cambios muestra la lista, actualiza el pedido y el re
       { tipo: 'registrado', pedido: pedidoRegistrado({ numero: 8, total: 70 }) },
     ],
   });
-  // El servidor ya tiene el menú nuevo: el agua sube a $35.00 y el taco ya no se vende.
+  // El navegador ya cargó el menú original; después el servidor cambia: el agua sube a $35.00 y el taco ya no se vende.
+  await expect(fila(page, 'Taco de pastor')).toBeVisible();
   menu.fijar({
     categorias: [
       {
@@ -231,7 +232,7 @@ test('015/RF-15: un 409 de cambios muestra la lista, actualiza el pedido y el re
   await expect(cambios).toContainText('Agua de jamaica: el precio cambió de $33.33 a $35.00');
   await expect(fila(page, 'Taco de pastor')).toHaveCount(0);
   await expect(fila(page, 'Agua de jamaica')).toContainText('$35.00');
-  await expect(page.getByText('$70.00')).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: /^Total/ })).toContainText('$70.00');
   const guardado = await page.evaluate(() => sessionStorage.getItem('carrito:la-esquina:centro'));
   expect(JSON.parse(guardado ?? '{}').lineas).toEqual([{ varianteId: 'v-p-agua', opcionIds: [], cantidad: 2 }]);
 
