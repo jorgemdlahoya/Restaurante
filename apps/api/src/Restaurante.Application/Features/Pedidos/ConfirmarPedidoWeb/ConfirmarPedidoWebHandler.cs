@@ -29,50 +29,22 @@ public sealed class ConfirmarPedidoWebHandler(
     IReloj reloj)
     : IRequestHandler<ConfirmarPedidoWebCommand, PedidoConfirmadoDto>
 {
-    public const int MaxRecargas = 3;
+    public const int MaxRecargas = PedidoPorConfirmar.MaxRecargas;
 
-    public async Task<PedidoConfirmadoDto> Handle(ConfirmarPedidoWebCommand request, CancellationToken cancellationToken)
-    {
-        for (var recargas = 0; ; recargas++)
-        {
-            try
-            {
-                return await IntentarAsync(request.PedidoId, request.Codigo!, cancellationToken);
-            }
-            catch (ConflictoConcurrenciaException) when (recargas < MaxRecargas)
-            {
-                // Descarta lo leído (pedido y verificación) para repetir con la versión actual de la base.
-                verificaciones.Recargar();
-            }
-            catch (ConflictoConcurrenciaException)
-            {
-                throw new ConflictoException(MensajesVerificacion.IntentaloDeNuevo);
-            }
-        }
-    }
+    public Task<PedidoConfirmadoDto> Handle(ConfirmarPedidoWebCommand request, CancellationToken cancellationToken) =>
+        PedidoPorConfirmar.ConRecargasAsync(
+            verificaciones, () => IntentarAsync(request.PedidoId, request.Codigo!, cancellationToken));
 
     private async Task<PedidoConfirmadoDto> IntentarAsync(Guid pedidoId, string codigo, CancellationToken ct)
     {
         var ahora = reloj.Ahora;
-        var pedido = await pedidos.ObtenerPorIdAsync(pedidoId, ct)
-            ?? throw new NoEncontradoException(MensajesVerificacion.PedidoNoEncontrado);
-
-        switch (pedido.Estado)
+        var pedido = await PedidoPorConfirmar.ObtenerAsync(pedidos, pedidoId, ct);
+        if (pedido.Estado == EstadoPedido.Confirmada)
         {
-            case EstadoPedido.Confirmada:
-                return Dto(pedido);
-            case EstadoPedido.Expirada:
-                throw new ConflictoException(MensajesVerificacion.PedidoExpirado);
-            case not EstadoPedido.PendienteConfirmacion:
-                throw new ConflictoException(MensajesVerificacion.NoSePuedeConfirmar);
+            return Dto(pedido);
         }
 
-        if (pedido.VencioConfirmacion(ahora))
-        {
-            pedido.Expirar();
-            await verificaciones.GuardarCambiosAsync(ct);
-            throw new ConflictoException(MensajesVerificacion.PedidoExpirado);
-        }
+        await PedidoPorConfirmar.ExigirPendienteAsync(pedido, ahora, verificaciones, ct);
 
         // Pedidos de la 015 sin verificación y códigos ya agotados: cualquier código pide uno nuevo (RF-07).
         var verificacion = await verificaciones.ObtenerPorPedidoAsync(pedido.Id, ct);

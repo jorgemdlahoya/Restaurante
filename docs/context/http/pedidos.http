@@ -63,3 +63,19 @@ POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/pedidos/{{registrarPedido.respons
 Content-Type: application/json
 
 { "codigo": "4821" }
+
+### Pedir otro código (016/RF-09..RF-11, RF-13, RF-14). Sin token y sin cuerpo.
+# 200 { "reenviosRestantes": 2, "venceEn": "2026-11-24T18:12:00+00:00", "codigoEnviado": true }
+#     El código anterior deja de valer y los intentos vuelven a 3; vence a los 10 minutos, nunca después del límite
+#     de 15 minutos del pedido. codigoEnviado es false si el envío falló: ese reenvío no se descuenta (el siguiente
+#     es gratis). Un pedido de la 015 sin código recibe el primero sin descontar (reenviosRestantes 3).
+#     Con WHATSAPP_MODO_PRUEBAS=true añade "codigoPrueba": "4821" (RF-04); con el modo apagado el campo no aparece.
+# 404 "Pedido no encontrado": no existe, o es de otra sucursal u otro restaurante (RF-14).
+# 409 title "Conflicto", detail:
+#     "Ya no puedes pedir más códigos para este pedido" (ya se usaron los 3 reenvíos, RF-10);
+#     "Tu pedido expiró. Vuelve a hacerlo" (Expirada o más de 15 minutos pendiente: lo pasa a Expirada, RF-13);
+#     "Este pedido ya no se puede confirmar" (Confirmada u otro estado);
+#     "Inténtalo de nuevo" (la concurrencia no cedió tras 3 recargas; no se envió nada).
+# 429 title "Demasiadas solicitudes", detail "Demasiados códigos para este número. Inténtalo más tarde": ya hubo 5
+#     envíos con éxito a ese teléfono en la última hora en el restaurante; no escribe ni envía nada (RF-11).
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/pedidos/{{registrarPedido.response.body.id}}/codigo

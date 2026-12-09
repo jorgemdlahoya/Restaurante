@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
+using Restaurante.Application.Features.Pedidos.ReenviarCodigoPedido;
 using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
 using Restaurante.WebApi.Filtros;
 
@@ -49,7 +50,21 @@ public sealed record PedidoConfirmadoRespuesta(int Numero, string Estado)
     public static PedidoConfirmadoRespuesta De(PedidoConfirmadoDto p) => new(p.Numero, p.Estado);
 }
 
-/// <summary>Registro y confirmación del pedido web de una sucursal (sin token); los middlewares fijan restaurante y sucursal desde la ruta.</summary>
+/// <summary>
+/// Respuesta del reenvío del código (016/RF-09, RF-04): <c>codigoPrueba</c> sólo aparece con el modo de pruebas
+/// encendido; si es nulo se omite.
+/// </summary>
+public sealed record CodigoReenviadoRespuesta(
+    int ReenviosRestantes,
+    DateTimeOffset VenceEn,
+    bool CodigoEnviado,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CodigoPrueba)
+{
+    public static CodigoReenviadoRespuesta De(CodigoReenviadoDto c) =>
+        new(c.ReenviosRestantes, c.VenceEn, c.CodigoEnviado, c.CodigoPrueba);
+}
+
+/// <summary>Registro, confirmación y reenvío del código del pedido web de una sucursal (sin token); los middlewares fijan restaurante y sucursal desde la ruta.</summary>
 [ApiController]
 [Route("api/r/{slug}/s/{sucursal}")]
 public sealed class PedidosPublicosController(IMediator mediador) : ControllerBase
@@ -100,5 +115,22 @@ public sealed class PedidosPublicosController(IMediator mediador) : ControllerBa
     {
         var confirmado = await mediador.Send(new ConfirmarPedidoWebCommand(id, peticion.Codigo), ct);
         return Ok(PedidoConfirmadoRespuesta.De(confirmado));
+    }
+
+    /// <summary>
+    /// Genera y envía otro código por WhatsApp; el anterior deja de valer (016/HU-03). Sin cuerpo. Un pedido de otra
+    /// sucursal u otro restaurante responde 404 igual que uno inexistente (016/RF-14).
+    /// </summary>
+    [HttpPost("pedidos/{id:guid}/codigo")]
+    [EndpointAnonimo]
+    [ProducesResponseType<CodigoReenviadoRespuesta>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")] // Pedido no encontrado
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")] // Sin reenvíos, pedido expirado o no pendiente
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")] // Demasiados códigos para el teléfono
+    public async Task<ActionResult<CodigoReenviadoRespuesta>> Reenviar(
+        string slug, string sucursal, Guid id, CancellationToken ct)
+    {
+        var reenviado = await mediador.Send(new ReenviarCodigoPedidoCommand(id), ct);
+        return Ok(CodigoReenviadoRespuesta.De(reenviado));
     }
 }
