@@ -102,6 +102,17 @@
   cursor: not-allowed;
 }
 
+/* 015/RF-15: cambios del pedido. */
+.cambios {
+  margin: 1rem 0;
+  color: var(--color-texto);
+}
+
+.cambios ul {
+  margin: 0.25rem 0;
+  padding-left: 1.25rem;
+}
+
 /* 015/RF-16: pedido registrado. */
 .registrado {
   margin: 1rem 0;

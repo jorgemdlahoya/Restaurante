@@ -412,6 +412,20 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 - Pruebas: `FabricaApi.Pedidos` (`AlmacenPedidos`) con `PedidoRepositoryEnMemoria` y `ConsentimientoRepositoryEnMemoria`;
   el aviso sale de `FabricaApi.CarpetaAvisos`; el reloj de prueba se inyecta con `AjustarServicios`.
 
+## Pedidos web: envío desde "Tu pedido" (feature 015, T-06 a T-08)
+
+- `src/publico/apiPedidos.ts`: `registrarPedido(slug, sucursal, datos)` (sin token; líneas con su `precioUnitario` visto);
+  el 409 `El pedido cambió` se convierte en `ErrorCambiosPedido { cambios, total }`, el resto queda como `ErrorApi`.
+- `src/publico/datosCliente.ts`: reglas espejo de `NombreCliente` y `TelefonoMexico` (NFC, mismos mensajes).
+- `FormularioPedido`: nombre, WhatsApp, casilla con el `textoConsentimiento` del aviso (`obtenerAviso`) y enlace al
+  aviso en otra pestaña; valida en el navegador, pinta los 400 por campo (`aria-describedby`), crea la clave de
+  idempotencia con `crypto.randomUUID()` al montar y la conserva entre reintentos; ignora clics mientras envía.
+- `PedidoPagina`: formulario bajo las líneas (sin aviso cargado no se muestra); éxito → "Pedido #N registrado", total,
+  aviso de confirmación por WhatsApp y carrito vacío; 409 de cambios → "Tu pedido cambió" con la lista
+  (`textosCambios`, índices de las líneas enviadas), `aplicarCambios` sobre el carrito e invalidación del menú para
+  tomar los precios nuevos; otros 409 y errores de red → mensaje sin vaciar; sucursal cerrada según el directorio →
+  aviso "La sucursal acaba de cerrar; puedes terminar tu pedido" y envío permitido (el servidor decide el margen).
+
 ## Frontend (`apps/web`)
 
 React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, limpieza en

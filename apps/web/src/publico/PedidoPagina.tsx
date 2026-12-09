@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useOutletContext, useParams } from 'react-router';
 import { ErrorApi } from '../api/cliente';
@@ -7,8 +7,9 @@ import type { Identidad } from '../restaurante/api';
 import { claveDirectorio, obtenerDirectorio } from './api';
 import { claveAviso, obtenerAviso } from './apiAviso';
 import { claveMenu, obtenerMenu } from './apiMenu';
-import { TITULO_PEDIDO_CAMBIO, type PedidoRegistrado } from './apiPedidos';
+import type { ErrorCambiosPedido, PedidoRegistrado } from './apiPedidos';
 import {
+  aplicarCambios,
   cambiarCantidadLinea,
   conciliar,
   guardarCarrito,
@@ -17,6 +18,7 @@ import {
   quitarLinea,
   totalEnCentavos,
   type LineaCarrito,
+  type LineaPedido,
 } from './carrito';
 import { EncabezadoPublico } from './EncabezadoPublico';
 import { FormularioPedido } from './FormularioPedido';
@@ -30,6 +32,22 @@ export const AVISO_CONFIRMACION_WHATSAPP =
   'Muy pronto te enviaremos un código por WhatsApp para confirmarlo. Mientras tanto, si tienes prisa, escríbenos';
 export const PEDIR_POR_WHATSAPP = '¿Prefieres pedir por WhatsApp? Escríbenos';
 export const AVISO_NO_DISPONIBLE = 'No se pudo cargar el Aviso de Privacidad. Inténtalo de nuevo.';
+export const TU_PEDIDO_CAMBIO = 'Tu pedido cambió';
+export const AVISO_REVISA_Y_ENVIA = 'Revisa tu pedido y envíalo de nuevo.';
+export const AVISO_MARGEN_CIERRE = 'La sucursal acaba de cerrar; puedes terminar tu pedido';
+
+/** Texto de cada cambio del 409 (015/RF-15), con el nombre de la línea enviada en esa posición. */
+export function textosCambios(enviadas: LineaPedido[], error: ErrorCambiosPedido): string[] {
+  return error.cambios.flatMap((cambio) => {
+    const linea = enviadas[cambio.indice];
+    if (!linea) return [];
+    const nombre = linea.configuracion ? `${linea.nombre} (${linea.configuracion})` : linea.nombre;
+    if (cambio.tipo === 'quitada') return [`${nombre}: ya no está disponible`];
+    return [
+      `${nombre}: el precio cambió de ${formatearPrecio(cambio.precioAnterior ?? 0)} a ${formatearPrecio(cambio.precioNuevo ?? 0)}`,
+    ];
+  });
+}
 
 /** `/r/{slug}/s/{sucursal}/pedido`: resumen del pedido antes de enviarlo (012/RF-16 a RF-18). */
 export function PedidoPagina() {
@@ -40,6 +58,8 @@ export function PedidoPagina() {
   const [hayQuitados, setHayQuitados] = useState(false);
   const [registrado, setRegistrado] = useState<PedidoRegistrado | null>(null);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
+  const [cambios, setCambios] = useState<string[] | null>(null);
+  const consultas = useQueryClient();
 
   // Mismas claves que el menú: al venir de "Continuar" ya están en caché.
   const directorio = useQuery({
@@ -86,7 +106,17 @@ export function PedidoPagina() {
   function alRegistrar(pedido: PedidoRegistrado) {
     actualizar([]);
     setErrorEnvio(null);
+    setCambios(null);
     setRegistrado(pedido);
+  }
+
+  // 015/RF-15: se quitan las líneas quitadas, se recarga el menú (precios nuevos) y se pide enviar de nuevo.
+  // `enviadas` son las líneas del render en que empezó el envío: los índices del 409 se refieren a ellas.
+  function alCambiar(enviadas: LineaPedido[], error: ErrorCambiosPedido) {
+    setErrorEnvio(null);
+    setCambios(textosCambios(enviadas, error));
+    actualizar(aplicarCambios(carrito, enviadas, error.cambios));
+    void consultas.invalidateQueries({ queryKey: claveMenu(slug, slugSucursal) });
   }
 
   return (
@@ -98,6 +128,12 @@ export function PedidoPagina() {
         {cerrada && sucursal && (
           <p role="status" className={estilos.aviso}>
             {sucursal.estado}
+          </p>
+        )}
+        {/* 015/RF-17: el servidor decide si sigue dentro de los 30 minutos tras el cierre; aquí sólo se avisa. */}
+        {cerrada && sucursal && !registrado && lineas.length > 0 && (
+          <p role="status" className={estilos.aviso}>
+            {AVISO_MARGEN_CIERRE}
           </p>
         )}
         {hayQuitados && (
@@ -200,6 +236,17 @@ export function PedidoPagina() {
             <Link className={estilos.seguir} to={enlaceMenu}>
               Seguir pidiendo
             </Link>
+            {cambios && (
+              <div role="alert" className={estilos.cambios}>
+                <p className={estilos.aviso}>{TU_PEDIDO_CAMBIO}</p>
+                <ul>
+                  {cambios.map((texto) => (
+                    <li key={texto}>{texto}</li>
+                  ))}
+                </ul>
+                <p>{AVISO_REVISA_Y_ENVIA}</p>
+              </div>
+            )}
             {errorEnvio && (
               <p role="alert" className={estilos.aviso}>
                 {errorEnvio}
@@ -212,8 +259,11 @@ export function PedidoPagina() {
                 lineas={lineas}
                 textoConsentimiento={aviso.data.textoConsentimiento}
                 onRegistrado={alRegistrar}
-                onCambios={() => setErrorEnvio(TITULO_PEDIDO_CAMBIO)}
-                onError={setErrorEnvio}
+                onCambios={(error) => alCambiar(lineas, error)}
+                onError={(mensaje) => {
+                  setCambios(null);
+                  setErrorEnvio(mensaje);
+                }}
               />
             )}
             {aviso.isError && (
