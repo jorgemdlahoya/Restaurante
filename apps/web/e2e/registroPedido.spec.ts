@@ -180,3 +180,112 @@ test('015/RF-16: un doble clic envía una sola vez y un reintento usa la misma c
   expect(primera).toMatch(UUID);
   expect(segunda).toBe(primera);
 });
+
+// T-08: cambios del pedido (409) y cierre de la sucursal.
+
+async function abrirCon(page: Page, opciones: { sucursal?: typeof CENTRO; respuestas: RespuestaPedidoSimulada[] }) {
+  await precargar(page, LINEAS);
+  await simularIdentidad(page, LA_ESQUINA);
+  await simularDirectorio(page, 'la-esquina', [opciones.sucursal ?? CENTRO]);
+  const menu = await simularMenu(page, 'la-esquina', 'centro', MENU);
+  await simularAviso(page, 'la-esquina', aviso());
+  const api = await simularRegistroPedido(page, 'la-esquina', 'centro', opciones.respuestas);
+  await page.goto('/r/la-esquina/s/centro/pedido');
+  await expect(page.getByRole('heading', { level: 1, name: 'Tu pedido' })).toBeVisible();
+  return { api, menu };
+}
+
+const fila = (page: Page, platillo: string) => page.getByRole('row').filter({ hasText: platillo });
+
+test('015/RF-15: un 409 de cambios muestra la lista, actualiza el pedido y el reenvío se registra', async ({ page }) => {
+  const { api, menu } = await abrirCon(page, {
+    respuestas: [
+      {
+        tipo: 'cambios',
+        cambios: [
+          { indice: 0, tipo: 'precio', precioAnterior: 33.33, precioNuevo: 35 },
+          { indice: 1, tipo: 'quitada' },
+        ],
+        total: 70,
+      },
+      { tipo: 'registrado', pedido: pedidoRegistrado({ numero: 8, total: 70 }) },
+    ],
+  });
+  // El servidor ya tiene el menú nuevo: el agua sube a $35.00 y el taco ya no se vende.
+  menu.fijar({
+    categorias: [
+      {
+        id: 'c1',
+        nombre: 'Antojitos',
+        platillos: [platilloSimple({ id: 'p-agua', nombre: 'Agua de jamaica', precio: 35 })],
+      },
+    ],
+  });
+
+  await llenar(page);
+  await enviar(page).click();
+
+  const cambios = page.getByRole('alert').filter({ hasText: 'Tu pedido cambió' });
+  await expect(cambios).toBeVisible();
+  await expect(cambios).toContainText('Taco de pastor: ya no está disponible');
+  await expect(cambios).toContainText('Agua de jamaica: el precio cambió de $33.33 a $35.00');
+  await expect(fila(page, 'Taco de pastor')).toHaveCount(0);
+  await expect(fila(page, 'Agua de jamaica')).toContainText('$35.00');
+  await expect(page.getByText('$70.00')).toBeVisible();
+  const guardado = await page.evaluate(() => sessionStorage.getItem('carrito:la-esquina:centro'));
+  expect(JSON.parse(guardado ?? '{}').lineas).toEqual([{ varianteId: 'v-p-agua', opcionIds: [], cantidad: 2 }]);
+
+  await expect(casilla(page)).toBeChecked();
+  await enviar(page).click();
+  await expect(page.getByText('Pedido #8 registrado')).toBeVisible();
+
+  expect(api.peticiones).toHaveLength(2);
+  expect(api.peticiones[1].cuerpo.lineas).toEqual([
+    { varianteId: 'v-p-agua', opcionIds: [], cantidad: 2, precioUnitario: 35 },
+  ]);
+});
+
+const CENTRO_CERRADA = sucursalDirectorio({
+  nombre: 'Centro',
+  slug: 'centro',
+  abierta: false,
+  estado: 'Cerrado · abre mañana a las 09:00',
+});
+
+test('015/RF-17: con la sucursal recién cerrada se puede enviar con aviso', async ({ page }) => {
+  const { api } = await abrirCon(page, {
+    sucursal: CENTRO_CERRADA,
+    respuestas: [{ tipo: 'registrado', pedido: pedidoRegistrado() }],
+  });
+
+  await expect(page.getByText('La sucursal acaba de cerrar; puedes terminar tu pedido')).toBeVisible();
+  await llenar(page);
+  await expect(enviar(page)).toBeEnabled();
+  await enviar(page).click();
+
+  await expect(page.getByText('Pedido #7 registrado')).toBeVisible();
+  expect(api.peticiones).toHaveLength(1);
+});
+
+test('015/RF-17: un 409 de cierre o sin aviso se muestra y no vacía el pedido', async ({ page }) => {
+  const { api } = await abrirCon(page, {
+    sucursal: CENTRO_CERRADA,
+    respuestas: [
+      { tipo: 'conflicto', titulo: 'Conflicto', detalle: 'Estamos cerrados, abrimos mañana a las 09:00' },
+      { tipo: 'conflicto', titulo: 'Conflicto', detalle: 'Aviso de privacidad no disponible' },
+    ],
+  });
+
+  await llenar(page);
+  await enviar(page).click();
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Estamos cerrados, abrimos mañana a las 09:00' }),
+  ).toBeVisible();
+  await expect(fila(page, 'Agua de jamaica')).toBeVisible();
+
+  await enviar(page).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Aviso de privacidad no disponible' })).toBeVisible();
+  await expect(fila(page, 'Taco de pastor')).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('carrito:la-esquina:centro'))).not.toBeNull();
+  expect(api.peticiones).toHaveLength(2);
+});
