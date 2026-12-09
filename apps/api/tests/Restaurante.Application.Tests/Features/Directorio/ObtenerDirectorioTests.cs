@@ -4,6 +4,7 @@ using Restaurante.Application.Features.Directorio;
 using Restaurante.Application.Features.Directorio.ObtenerDirectorio;
 using Restaurante.Application.Features.Sucursales.EstadoAtencion;
 using Restaurante.Application.Tests.Dobles;
+using Restaurante.Domain.Sucursales;
 
 namespace Restaurante.Application.Tests.Features.Directorio;
 
@@ -84,5 +85,59 @@ public class ObtenerDirectorioTests
     public async Task Sin_activas_vacia()
     {
         Assert.Empty(await ConsultarAsync());
+    }
+
+    /// <summary>Evalúa con el handler real de detalle, como lo hace la API, para fijar la regla del margen.</summary>
+    private sealed class EvaluadorReal(SucursalRepositoryEnMemoria sucursales, RelojFijo reloj) : IEstadoAtencionPorSucursal
+    {
+        public Task<EstadoAtencionDetalle> CalcularAsync(Guid restauranteId, Guid sucursalId, CancellationToken ct)
+        {
+            var contexto = new ContextoSucursalFalso(sucursalId);
+            return new ObtenerDetalleEstadoHandler(sucursales, new CierreTemporalRepositoryEnMemoria(contexto), contexto, reloj)
+                .Handle(new ObtenerDetalleEstadoQuery(), ct);
+        }
+    }
+
+    // La sucursal abre el martes 09:00-18:00 hora de Ciudad de México (UTC-6): cierra a las 00:00Z del miércoles 25.
+    private static readonly DateTimeOffset HoraDeCierre = new(2026, 11, 25, 0, 0, 0, TimeSpan.Zero);
+
+    private async Task<DirectorioSucursalDto> ConsultarConReglaRealAsync(DateTimeOffset ahora)
+    {
+        var sucursal = SucursalesDePrueba.Crear(RestauranteId, "centro", "Centro", "C", "+525511111111");
+        _sucursales.Agregar(sucursal, Enum.GetValues<DiaSemana>().Select(d => d == DiaSemana.Martes
+            ? HorarioDia.Crear(RestauranteId, sucursal.Id, d, new TimeOnly(9, 0), new TimeOnly(18, 0))
+            : HorarioDia.Crear(RestauranteId, sucursal.Id, d, null, null)).ToList());
+        var evaluador = new EvaluadorReal(_sucursales, new RelojFijo(ahora));
+
+        var lista = await new ObtenerDirectorioHandler(_sucursales, new ContextoRestauranteFalso(RestauranteId), evaluador)
+            .Handle(new ObtenerDirectorioQuery(), CancellationToken.None);
+        return lista.Single();
+    }
+
+    [Fact(DisplayName = "015/RF-17: el directorio indica si la sucursal acepta pedidos (abierta)")]
+    public async Task Acepta_pedidos_si_esta_abierta()
+    {
+        var d = await ConsultarConReglaRealAsync(HoraDeCierre.AddHours(-6));
+
+        Assert.True(d.Abierta);
+        Assert.True(d.AceptaPedidos);
+    }
+
+    [Fact(DisplayName = "015/RF-17: el directorio indica si la sucursal acepta pedidos (cerrada hace 10 minutos)")]
+    public async Task Acepta_pedidos_dentro_del_margen()
+    {
+        var d = await ConsultarConReglaRealAsync(HoraDeCierre.AddMinutes(10));
+
+        Assert.False(d.Abierta);
+        Assert.True(d.AceptaPedidos);
+    }
+
+    [Fact(DisplayName = "015/RF-17: el directorio indica si la sucursal acepta pedidos (cerrada hace 2 horas)")]
+    public async Task No_acepta_pedidos_fuera_del_margen()
+    {
+        var d = await ConsultarConReglaRealAsync(HoraDeCierre.AddHours(2));
+
+        Assert.False(d.Abierta);
+        Assert.False(d.AceptaPedidos);
     }
 }

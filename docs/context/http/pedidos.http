@@ -1,0 +1,38 @@
+@baseUrl = http://localhost:5000
+@slug = la-esquina
+@sucursal = centro
+# Autocontenido: el pedido web es público, no requiere token ni login. Usa los ids de GET /menu
+# (varianteId de un platillo simple o id de una variante y de las opciones de un configurable).
+
+### Registrar un pedido web (015/RF-01..RF-12). Sin token.
+# 201 { "id": "<guid>", "numero": 1, "estado": "PendienteConfirmacion", "total": 300.00 }  (sin cabecera Location)
+# 200 con el mismo cuerpo si la claveIdempotencia ya registró el pedido (doble clic o reintento).
+# El número es el del día en la sucursal (fecha local de la sucursal). totalVisto se recibe pero se ignora (RF-04):
+# el total lo calcula el servidor con los precios vigentes. cantidad, precioUnitario y totalVisto deben ser números.
+# 400 (application/problem+json, "errors" por campo): nombre (3-80, letras, espacios, apóstrofo y guion), telefono
+#     ("El teléfono debe tener 10 dígitos"), consentimiento ("Debes aceptar el Aviso de Privacidad"), claveIdempotencia
+#     ("La clave del pedido es obligatoria"), lineas ("Agrega al menos un platillo" / "Hay platillos repetidos con la
+#     misma configuración"), lineas[i].cantidad ("La cantidad debe estar entre 1 y 99").
+# 404 "Restaurante no disponible" / "Sucursal no disponible" (también si la sucursal está inactiva).
+# 409 title "El pedido cambió": { "cambios": [ { "indice": 0, "tipo": "precio", "precioAnterior": 130.00,
+#     "precioNuevo": 135.00 }, { "indice": 1, "tipo": "quitada" } ], "total": 270.00 } (total de las líneas válidas, con
+#     precios nuevos); no registra nada.
+# 409 title "Conflicto", detail "Estamos cerrados, abrimos {día} a las {hora}" o "Estamos cerrados por el momento": se
+#     acepta con la sucursal abierta o si cerró hace 30 minutos o menos (RF-11).
+# 409 title "Conflicto", detail "Aviso de privacidad no disponible" si el restaurante no tiene aviso publicable (RF-09).
+# Guarda el consentimiento con la versión vigente del aviso (014) y el teléfono normalizado (+52 y 10 dígitos).
+# @name registrarPedido
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/pedidos
+Content-Type: application/json
+
+{
+  "nombre": "José Ñúñez",
+  "telefono": "55 1234 5678",
+  "consentimiento": true,
+  "claveIdempotencia": "6f1c0f0e-0000-4000-8000-000000000001",
+  "totalVisto": 300.00,
+  "lineas": [
+    { "varianteId": "00000000-0000-0000-0000-000000000001", "opcionIds": ["00000000-0000-0000-0000-0000000000a1"], "cantidad": 2, "precioUnitario": 135.00 },
+    { "varianteId": "00000000-0000-0000-0000-000000000002", "opcionIds": [], "cantidad": 1, "precioUnitario": 30.00 }
+  ]
+}

@@ -131,7 +131,8 @@
   `Calcular` (003) arma su mensaje desde él sin cambiarlo.
 - **TextoEstadoDirectorio** (008/RF-02): `De(detalle)` → `Abierto` | `Cerrado · abre {día} a las {hora}` | `Cerrado por el momento`.
 - **Directorio / DirectorioSucursalDto** (008/RF-01..RF-04): `GET /api/r/{slug}/directorio` público sin token;
-  `[{ nombre, slug, direccion, whatsApp, abierta, estado }]` de las sucursales activas por nombre, sin datos internos;
+  `[{ nombre, slug, direccion, whatsApp, abierta, estado, aceptaPedidos }]` de las sucursales activas por nombre, sin datos
+  internos (`aceptaPedidos`, 015/RF-17: abierta o dentro de los 30 min posteriores al cierre);
   404 `Restaurante no disponible` si el restaurante no existe o está inactivo.
 - **IEstadoAtencionPorSucursal**: calcula el `EstadoAtencionDetalle` de una sucursal en un ámbito hijo (`EstadoAtencionPorSucursal`
   en WebApi) con `ObtenerDetalleEstadoQuery`.
@@ -304,3 +305,20 @@ Texto libre obligatorio que identifica la edición vigente del aviso de un resta
 nombreComercial, domicilio, correoContacto, telefonoContacto }, secciones [{ titulo, parrafos }], textoConsentimiento,
 textoBienvenidaWhatsApp }`; los opcionales del responsable vacíos o en blanco → `null`. 404 `Restaurante no disponible` (middleware) o
 `Aviso de privacidad no disponible` (`MensajesPrivacidad.NoDisponible`, `NoEncontradoException`).
+
+## Pedido web / Cliente / Teléfono E.164
+015. Pedido web: pedido enviado desde el menú público de una sucursal; estado inicial `PendienteConfirmacion`. Cliente: nombre + teléfono.
+`NombreCliente` (RF-02, `Restaurante.Domain.Pedidos`): `Trim`, 3–80 caracteres, `^[\p{L}][\p{L}\s'’-]*$`; `Errores(string?)` devuelve los
+mensajes (`El nombre debe tener al menos 3 caracteres` / `no puede superar 80 caracteres` / `sólo puede tener letras, espacios, apóstrofo
+y guion`) y `Normalizar` recorta o lanza. `TelefonoMexico.Normalizar` (RF-03): quita espacios, guiones y paréntesis; 10 dígitos →
+`+52`+dígitos (E.164), si no `null` (`El teléfono debe tener 10 dígitos`).
+`Pedido` (RF-05, `Restaurante.Domain.Pedidos`, `IEntidadDeSucursal`): `Crear` exige ≥1 línea y nombre/teléfono normalizados (`ArgumentException`), copia
+nombres y precios en `LineaPedido`/`OpcionLineaPedido`, `Total` = Σ subtotales, `Estado` = `PendienteConfirmacion` (`EstadoPedido`: + `Confirmada`,
+`EnPreparacion`, `ListaParaEntrega`, `Entregada`, `Expirada`, `Cancelada`); `CanalPedido` = `Web`/`WhatsAppBot`. `Consentimiento` (RF-09): pedido,
+teléfono E.164, versión del aviso, canal, fecha. `MargenCierre.Acepta(abiertaAhora, abiertaHaceMargen)` (RF-11): `Margen` = 30 min; abierta ahora o hace 30 min.
+`NombreCliente` normaliza a Unicode FormC antes de validar (un nombre NFD con marcas combinantes se acepta).
+Registro (`Application/Features/Pedidos/RegistrarPedidoWeb/`, 015/RF-01..RF-12): `RegistrarPedidoWebCommand(Slug, Nombre, Telefono, Consentimiento,
+ClaveIdempotencia, TotalVisto, Lineas)` → `RegistroPedidoResultado(PedidoRegistradoDto{Id,Numero,Estado,Total}, Creado)`; `ValidadorRegistrarPedidoWeb`
+(forma, RF-02/RF-08, líneas repetidas); `RegistrarPedidoWebHandler` (orden: sucursal 404 → idempotencia → margen de cierre 409 → aviso 409 →
+`ValidadorPedido` 409 → transacción número+pedido+consentimiento; `PedidoDuplicadoException` → pedido existente); `ConstructorMenuOfrecido` (lecturas fijas del
+menú público → `MenuOfrecido`); `PedidoCambiadoException(Cambios, Total)` → 409 `El pedido cambió` con `cambios` y `total`; `MensajesPedido`. `totalVisto` se ignora.

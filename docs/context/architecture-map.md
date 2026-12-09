@@ -349,7 +349,9 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 
 - `GET /api/r/{slug}/directorio` (`DirectorioController`, `[EndpointAnonimo]`, sin token): lista las sucursales
   activas del restaurante de la ruta ordenadas por `Nombre` ordinal, sin paginar, como
-  `[{ nombre, slug, direccion, whatsApp, abierta, estado }]` (`DirectorioSucursalDto`). Nunca expone `id`,
+  `[{ nombre, slug, direccion, whatsApp, abierta, estado, aceptaPedidos }]` (`DirectorioSucursalDto`; `aceptaPedidos`,
+  015/RF-17, sale de `CalculadoraEstadoAtencion.AceptaPedidos`, la regla del margen de cierre que también usa
+  `RegistrarPedidoWebHandler`). Nunca expone `id`,
   `telefono`, `prefijo`, `phoneNumberId` ni `zonaHoraria`. Restaurante inexistente o inactivo: 404
   `Restaurante no disponible` (lo resuelve `MiddlewareContextoRestaurante`, 002).
 - `ObtenerDirectorioHandler` (`Application/Features/Directorio/ObtenerDirectorio/`) filtra `Activa` sobre
@@ -373,6 +375,58 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 - `ObtenerAvisoPrivacidadHandler` pide el aviso a `IProveedorAvisoPrivacidad` (Application), que implementa
   `ProveedorAvisoPrivacidadArchivos` (Infrastructure, singleton) leyendo `{AVISOS_PRIVACIDAD_DIR}/{slug}.json` o
   `_predeterminado.json`. En pruebas, `FabricaApi.CarpetaAvisos` es una carpeta temporal por fábrica.
+
+## Pedidos web: persistencia (feature 015, migración `PedidosWeb`)
+
+- Tablas: `pedidos` (`IEntidadDeSucursal`; `numeric(10,2)` en `total`; únicos `ix_pedidos_sucursal_clave` =
+  `sucursal_id`, `clave_idempotencia` y `ix_pedidos_sucursal_fecha_numero` = `sucursal_id`, `fecha_local`, `numero`),
+  `lineas_pedido` y `opciones_linea_pedido` (tipos propios `OwnsMany` de `Pedido`/`LineaPedido`, sin Id en el dominio:
+  clave sombra `id`; FK en cascada `pedido_id` / `linea_id`; `ck_lineas_pedido_cantidad` 1..99; sin FK a
+  platillos/variantes/opciones porque son copias), `consentimientos` (`IEntidadDeSucursal`, FK a `pedidos`) y
+  `secuencias_pedido` (PK `pk_secuencias_pedido` = `sucursal_id`, `fecha_local`; `ultimo_numero`).
+- Los filtros globales por convención (restaurante y sucursal) cubren `pedidos` y `consentimientos`; el endpoint
+  público usa la sucursal que fija `MiddlewareContextoSucursal` y el repositorio además acota por `sucursalId`.
+- `PedidoRepository` (`IPedidoRepository`): `ObtenerPorClaveAsync` (sin seguimiento, con líneas y opciones);
+  `SiguienteNumeroAsync` ejecuta `INSERT … ON CONFLICT DO NOTHING` y `UPDATE … RETURNING ultimo_numero` en la
+  transacción (el `UPDATE` bloquea la fila: los números 1..N no se repiten, por sucursal y día local);
+  `EnTransaccionAsync` usa `CreateExecutionStrategy()` (hay `EnableRetryOnFailure`); `GuardarCambiosAsync` traduce
+  `23505` sobre `ix_pedidos_sucursal_clave` a `PedidoDuplicadoException` (Application). `ConsentimientoRepository`
+  sólo agrega: el guardado de pedido, líneas, opciones y consentimiento es uno solo.
+
+## Pedidos web: registro por la API (feature 015, T-05)
+
+- `POST /api/r/{slug}/s/{sucursal}/pedidos` (`PedidosPublicosController`, `[EndpointAnonimo]`, sin token): cuerpo
+  `PedidoPeticion` (`cantidad`, `precioUnitario` y `totalVisto` con `JsonNumberHandling.Strict`). 201 con
+  `PedidoRegistradoDto { id, numero, estado, total }` (sin `Location`: no hay GET público), 200 si la clave de
+  idempotencia ya registró el pedido, 400 (`ValidadorRegistrarPedidoWeb`), 404 (restaurante o sucursal no disponible,
+  incluida la inactiva) y 409.
+- `RegistrarPedidoWebHandler` (`Application/Features/Pedidos/RegistrarPedidoWeb/`): sucursal activa → idempotencia →
+  margen de cierre (`CalculadoraEstadoAtencion.CalcularDetalle` en `ahora` y en `ahora − 30 min`, cierres cargados desde
+  `ahora − 30 min`; el texto del 409 es el de `Calcular`) → aviso vigente (`IProveedorAvisoPrivacidad`, slug en minúsculas)
+  → `ValidadorPedido` con el `MenuOfrecido` de `ConstructorMenuOfrecido` → `IPedidoRepository.EnTransaccionAsync` (número,
+  pedido y consentimiento se crean dentro de cada intento) → `PedidoDuplicadoException` se captura fuera y devuelve el
+  pedido existente. El total del navegador no se usa.
+- `ConstructorMenuOfrecido` repite las lecturas fijas de `ObtenerMenuPublicoHandler` (menú a la venta, agotados,
+  `VariantesOfrecidas`, vínculos `GruposVisibles` y opciones activas de los grupos) sin consultas por línea; no se
+  extrajo código común para no tocar el menú público.
+- `FiltroExcepciones`: `PedidoCambiadoException` → 409 `El pedido cambió` con `cambios` (`indice`, `tipo`,
+  `precioAnterior`/`precioNuevo` sólo si aplican) y `total`; los demás 409 son `ConflictoException` (`Conflicto`).
+- Pruebas: `FabricaApi.Pedidos` (`AlmacenPedidos`) con `PedidoRepositoryEnMemoria` y `ConsentimientoRepositoryEnMemoria`;
+  el aviso sale de `FabricaApi.CarpetaAvisos`; el reloj de prueba se inyecta con `AjustarServicios`.
+
+## Pedidos web: envío desde "Tu pedido" (feature 015, T-06 a T-08)
+
+- `src/publico/apiPedidos.ts`: `registrarPedido(slug, sucursal, datos)` (sin token; líneas con su `precioUnitario` visto);
+  el 409 `El pedido cambió` se convierte en `ErrorCambiosPedido { cambios, total }`, el resto queda como `ErrorApi`.
+- `src/publico/datosCliente.ts`: reglas espejo de `NombreCliente` y `TelefonoMexico` (NFC, mismos mensajes).
+- `FormularioPedido`: nombre, WhatsApp, casilla con el `textoConsentimiento` del aviso (`obtenerAviso`) y enlace al
+  aviso en otra pestaña; valida en el navegador, pinta los 400 por campo (`aria-describedby`), crea la clave de
+  idempotencia con `crypto.randomUUID()` al montar y la conserva entre reintentos; ignora clics mientras envía.
+- `PedidoPagina`: formulario bajo las líneas (sin aviso cargado no se muestra); éxito → "Pedido #N registrado", total,
+  aviso de confirmación por WhatsApp y carrito vacío; 409 de cambios → "Tu pedido cambió" con la lista
+  (`textosCambios`, índices de las líneas enviadas), `aplicarCambios` sobre el carrito e invalidación del menú para
+  tomar los precios nuevos; otros 409 y errores de red → mensaje sin vaciar; sucursal cerrada según el directorio →
+  aviso "La sucursal acaba de cerrar; puedes terminar tu pedido" y envío permitido (el servidor decide el margen).
 
 ## Frontend (`apps/web`)
 

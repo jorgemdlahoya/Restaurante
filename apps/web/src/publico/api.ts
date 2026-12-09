@@ -7,6 +7,8 @@ export type SucursalDirectorio = {
   whatsApp: string;
   abierta: boolean;
   estado: string;
+  /** 015/RF-17: abierta o dentro de los 30 minutos posteriores al cierre; el servidor lo calcula. */
+  aceptaPedidos: boolean;
 };
 
 export function claveDirectorio(slug: string) {

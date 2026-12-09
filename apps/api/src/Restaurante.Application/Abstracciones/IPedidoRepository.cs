@@ -1,0 +1,20 @@
+using Restaurante.Domain.Pedidos;
+
+namespace Restaurante.Application.Abstracciones;
+
+public interface IPedidoRepository
+{
+    /// <summary>Pedido de la sucursal con esa clave de idempotencia, con sus líneas y opciones; sin seguimiento.</summary>
+    Task<Pedido?> ObtenerPorClaveAsync(Guid sucursalId, Guid clave, CancellationToken ct);
+
+    /// <summary>Siguiente número del día en la sucursal (empieza en 1); llamar dentro de <see cref="EnTransaccionAsync{T}"/>.</summary>
+    Task<int> SiguienteNumeroAsync(Guid sucursalId, DateOnly fechaLocal, CancellationToken ct);
+
+    void Agregar(Pedido pedido);
+
+    /// <summary>Ejecuta el trabajo en una transacción; si lanza, se revierte.</summary>
+    Task<T> EnTransaccionAsync<T>(Func<CancellationToken, Task<T>> trabajo, CancellationToken ct);
+
+    /// <summary>Guarda; lanza <c>PedidoDuplicadoException</c> si la clave de idempotencia ya existe en la sucursal.</summary>
+    Task GuardarCambiosAsync(CancellationToken ct);
+}

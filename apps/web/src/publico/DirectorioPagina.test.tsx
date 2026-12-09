@@ -14,6 +14,7 @@ const centro: SucursalDirectorio = {
   direccion: 'Av. Juárez 1',
   whatsApp: '+525512345678',
   abierta: true,
+  aceptaPedidos: true,
   estado: 'Abierto',
 };
 

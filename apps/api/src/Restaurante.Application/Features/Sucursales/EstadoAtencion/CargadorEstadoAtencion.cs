@@ -13,7 +13,8 @@ internal static class CargadorEstadoAtencion
 {
     /// <exception cref="SucursalNoDisponibleException">La sucursal del contexto no existe o está inactiva.</exception>
     public static async Task<InsumosEstadoAtencion> CargarAsync(
-        ISucursalRepository sucursales, ICierreTemporalRepository cierres, IContextoSucursal contexto, IReloj reloj, CancellationToken ct)
+        ISucursalRepository sucursales, ICierreTemporalRepository cierres, IContextoSucursal contexto, IReloj reloj, CancellationToken ct,
+        TimeSpan cierresDesdeAntes = default)
     {
         var sucursal = contexto.SucursalId is { } id ? await sucursales.ObtenerPorIdAsync(id, ct) : null;
         if (sucursal is null || !sucursal.Activa)
@@ -23,7 +24,7 @@ internal static class CargadorEstadoAtencion
 
         var zona = TimeZoneInfo.FindSystemTimeZoneById(sucursal.ZonaHoraria);
         var horario = await sucursales.ObtenerHorarioAsync(ct);
-        var vigentes = await cierres.ListarDesdeAsync(reloj.Ahora, ct);
+        var vigentes = await cierres.ListarDesdeAsync(reloj.Ahora - cierresDesdeAntes, ct);
         return new InsumosEstadoAtencion(reloj.Ahora, zona, horario, vigentes);
     }
 }

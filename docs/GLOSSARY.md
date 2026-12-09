@@ -401,8 +401,10 @@ cambiar sus textos. `TextoEstadoDirectorio.De(detalle)` da el texto del director
 ## Directorio / DirectorioSucursalDto
 
 Directorio: lista pública de las sucursales activas de un restaurante. `GET /api/r/{slug}/directorio` (sin token) responde
-`[{ nombre, slug, direccion, whatsApp, abierta, estado }]` ordenada por nombre, sin paginar y sin datos internos (`id`,
-`telefono`, `prefijo`, `phoneNumberId`, `zonaHoraria`). `estado` es `Abierto`, `Cerrado · abre {día} a las {hora}` o
+`[{ nombre, slug, direccion, whatsApp, abierta, estado, aceptaPedidos }]` ordenada por nombre, sin paginar y sin datos
+internos (`id`, `telefono`, `prefijo`, `phoneNumberId`, `zonaHoraria`). `aceptaPedidos` (015/RF-17) es verdadero si la
+sucursal está abierta o cerró hace menos de 30 minutos (`CalculadoraEstadoAtencion.AceptaPedidos`, la misma regla que el
+registro del pedido web). `estado` es `Abierto`, `Cerrado · abre {día} a las {hora}` o
 `Cerrado por el momento`. Un restaurante inexistente o inactivo responde 404 `Restaurante no disponible`.
 `IEstadoAtencionPorSucursal` calcula el estado de cada sucursal en un ámbito aparte con su propio horario y cierres.
 
@@ -777,3 +779,31 @@ devuelve `{ version, fechaActualizacion, titulo, responsable { razonSocial, nomb
 secciones [{ titulo, parrafos }], textoConsentimiento, textoBienvenidaWhatsApp }`; `nombreComercial` y `telefonoContacto` vacíos o en blanco
 salen `null`. Restaurante inexistente o inactivo da 404 `Restaurante no disponible`; sin aviso publicable, 404
 `Aviso de privacidad no disponible` (`MensajesPrivacidad.NoDisponible`, 014/RF-06).
+
+## Pedido web / Cliente / Teléfono E.164
+
+Pedido web: pedido que un cliente envía desde el menú público de una sucursal (015); nace en estado `PendienteConfirmacion`.
+Cliente: persona que hace el pedido, identificada por su nombre y su teléfono. `NombreCliente` (015/RF-02) recorta el nombre
+y exige de 3 a 80 caracteres, empezando con una letra y sólo con letras, espacios, apóstrofo (`'` o `’`) y guion; los mensajes son
+`El nombre debe tener al menos 3 caracteres`, `El nombre no puede superar 80 caracteres` y `El nombre sólo puede tener letras,
+espacios, apóstrofo y guion`. Teléfono E.164: formato internacional sin separadores. `TelefonoMexico.Normalizar` (015/RF-03) quita
+espacios, guiones y paréntesis y, si quedan exactamente 10 dígitos, devuelve `+52` y los dígitos (`+525512345678`); si no, `null`
+(mensaje `El teléfono debe tener 10 dígitos`).
+
+Pedido (`Pedido`, 015/RF-05): entidad de sucursal con número del día, canal, cliente, líneas y total; `Pedido.Crear` exige al menos una línea y
+nombre y teléfono ya normalizados, copia nombres y precios de cada línea (`LineaPedido`, `OpcionLineaPedido`) y el total es la suma de los
+subtotales. Estado: `EstadoPedido` (`PendienteConfirmacion` al nacer, luego `Confirmada`, `EnPreparacion`, `ListaParaEntrega`, `Entregada`,
+`Expirada`, `Cancelada`). Canal: `CanalPedido` (`Web` o `WhatsAppBot`). Consentimiento (`Consentimiento`, 015/RF-09): constancia de que el cliente
+aceptó el Aviso de Privacidad en un pedido, con teléfono E.164, versión del aviso, sucursal, canal y fecha. Margen de cierre
+(`MargenCierre`, 015/RF-11): 30 minutos tras el cierre en que aún se acepta un pedido; `Acepta(abiertaAhora, abiertaHaceMargen)` es verdadero si
+la sucursal está abierta ahora o lo estaba hace 30 minutos.
+
+Registro del pedido web (015/RF-01..RF-12): `POST /api/r/{slug}/s/{sucursal}/pedidos` (sin token) con `RegistrarPedidoWebCommand` →
+`RegistroPedidoResultado(PedidoRegistradoDto, Creado)`; `PedidoRegistradoDto { id, numero, estado, total }` (201 si se creó, 200 si la clave de
+idempotencia ya existía). `ValidadorRegistrarPedidoWeb` valida la forma (nombre, teléfono, consentimiento, clave, líneas, cantidad 1–99, líneas
+repetidas con las mismas opciones sin importar el orden); `RegistrarPedidoWebHandler` comprueba, en orden: sucursal activa (404), idempotencia,
+margen de cierre (409), aviso vigente (409 `Aviso de privacidad no disponible`), `ValidadorPedido` (409) y registra número, pedido y
+consentimiento en una transacción reejecutable. `PedidoCambiadoException` (`El pedido cambió`) lleva los `CambioPedido` (`quitada` o `precio`) y el
+`total` de las líneas válidas; `FiltroExcepciones` la responde como 409 con las extensiones `cambios` y `total`. `ConstructorMenuOfrecido` arma el
+`MenuOfrecido` con las mismas lecturas fijas del menú público: lo que ese menú no ofrece (agotados, otro restaurante) se pide como `quitada`.
+`totalVisto` (el total que vio el navegador) se ignora.
