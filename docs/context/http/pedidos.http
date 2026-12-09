@@ -64,6 +64,15 @@ Content-Type: application/json
 
 { "codigo": "4821" }
 
+### Consultar el pedido (016/RF-14, RF-15). Sin token. El 201 del registro trae Location a esta ruta.
+# 200 { "numero": 3, "estado": "PendienteConfirmacion", "total": 300.00, "telefonoTerminacion": "5678",
+#       "verificacion": { "venceEn": "...", "intentosRestantes": 3, "reenviosRestantes": 3, "ultimoEnvioFallido": false } }
+#     "verificacion" es null si el estado efectivo no es PendienteConfirmacion; un pendiente de más de 15 minutos
+#     se ve "Expirada" (lectura: no escribe). Nunca devuelve nombre, teléfono completo, código, hash ni sal.
+#     reenviosRestantes cuenta como el reenvío (un envío fallido no se descuenta).
+# 404 "Pedido no encontrado": no existe, o es de otra sucursal u otro restaurante (RF-14).
+GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/pedidos/{{registrarPedido.response.body.id}}
+
 ### Pedir otro código (016/RF-09..RF-11, RF-13, RF-14). Sin token y sin cuerpo.
 # 200 { "reenviosRestantes": 2, "venceEn": "2026-11-24T18:12:00+00:00", "codigoEnviado": true }
 #     El código anterior deja de valer y los intentos vuelven a 3; vence a los 10 minutos, nunca después del límite

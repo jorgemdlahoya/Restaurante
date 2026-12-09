@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
+using Restaurante.Application.Features.Pedidos.ObtenerPedidoPublico;
 using Restaurante.Application.Features.Pedidos.ReenviarCodigoPedido;
 using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
 using Restaurante.WebApi.Filtros;
@@ -93,12 +94,23 @@ public sealed class PedidosPublicosController(IMediator mediador) : ControllerBa
                     .ToList()),
             ct);
 
-        // Sin cabecera Location: no hay consulta pública de un pedido.
         var respuesta = PedidoRegistradoRespuesta.De(resultado.Pedido);
         return resultado.Creado
-            ? StatusCode(StatusCodes.Status201Created, respuesta)
+            ? CreatedAtAction(nameof(Consultar), new { slug, sucursal, id = respuesta.Id }, respuesta)
             : Ok(respuesta);
     }
+
+    /// <summary>
+    /// Consulta pública del pedido (016/HU-05): número, estado, total y terminación del teléfono; la verificación sólo
+    /// mientras está pendiente. Un pedido de otra sucursal u otro restaurante responde 404 (016/RF-14).
+    /// </summary>
+    [HttpGet("pedidos/{id:guid}")]
+    [EndpointAnonimo]
+    [ProducesResponseType<PedidoPublicoDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")] // Pedido no encontrado
+    public async Task<ActionResult<PedidoPublicoDto>> Consultar(
+        string slug, string sucursal, Guid id, CancellationToken ct) =>
+        Ok(await mediador.Send(new ObtenerPedidoPublicoQuery(id), ct));
 
     /// <summary>
     /// Confirma el pedido con el código recibido por WhatsApp (016/HU-02). Un pedido de otra sucursal u otro
