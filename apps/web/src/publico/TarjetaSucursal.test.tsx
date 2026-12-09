@@ -10,6 +10,7 @@ const base: SucursalDirectorio = {
   direccion: 'Calle 1 #2',
   whatsApp: '+525512345678',
   abierta: true,
+  aceptaPedidos: true,
   estado: 'Abierto',
 };
 

@@ -131,7 +131,8 @@
   `Calcular` (003) arma su mensaje desde él sin cambiarlo.
 - **TextoEstadoDirectorio** (008/RF-02): `De(detalle)` → `Abierto` | `Cerrado · abre {día} a las {hora}` | `Cerrado por el momento`.
 - **Directorio / DirectorioSucursalDto** (008/RF-01..RF-04): `GET /api/r/{slug}/directorio` público sin token;
-  `[{ nombre, slug, direccion, whatsApp, abierta, estado }]` de las sucursales activas por nombre, sin datos internos;
+  `[{ nombre, slug, direccion, whatsApp, abierta, estado, aceptaPedidos }]` de las sucursales activas por nombre, sin datos
+  internos (`aceptaPedidos`, 015/RF-17: abierta o dentro de los 30 min posteriores al cierre);
   404 `Restaurante no disponible` si el restaurante no existe o está inactivo.
 - **IEstadoAtencionPorSucursal**: calcula el `EstadoAtencionDetalle` de una sucursal en un ámbito hijo (`EstadoAtencionPorSucursal`
   en WebApi) con `ObtenerDetalleEstadoQuery`.

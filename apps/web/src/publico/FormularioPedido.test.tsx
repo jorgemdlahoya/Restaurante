@@ -60,4 +60,31 @@ describe('FormularioPedido', () => {
     expect(fetchSimulado).not.toHaveBeenCalled();
     expect(props.onRegistrado).not.toHaveBeenCalled();
   });
+
+  it('015/RF-16: genera la clave aunque no exista crypto.randomUUID', async () => {
+    // Contexto no seguro (HTTP fuera de localhost): crypto existe pero sin randomUUID.
+    vi.stubGlobal('crypto', {
+      getRandomValues: (a: Uint8Array) => {
+        for (let i = 0; i < a.length; i++) a[i] = (i * 37 + 11) % 256;
+        return a;
+      },
+    });
+    fetchSimulado.mockResolvedValue(
+      new Response(JSON.stringify({ id: 'p1', numero: 1, estado: 'PendienteConfirmacion', total: 66.66 }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    const props = montar();
+    const usuario = userEvent.setup();
+
+    await usuario.type(screen.getByRole('textbox', { name: 'Nombre completo' }), 'José Ñúñez');
+    await usuario.type(screen.getByRole('textbox', { name: 'Número de WhatsApp' }), '55 1234 5678');
+    await usuario.click(screen.getByRole('checkbox', { name: TEXTO }));
+    await usuario.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+
+    expect(props.onRegistrado).toHaveBeenCalled();
+    const cuerpo = JSON.parse(fetchSimulado.mock.calls[0][1].body as string);
+    expect(cuerpo.claveIdempotencia).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
 });

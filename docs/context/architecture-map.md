@@ -349,7 +349,9 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 
 - `GET /api/r/{slug}/directorio` (`DirectorioController`, `[EndpointAnonimo]`, sin token): lista las sucursales
   activas del restaurante de la ruta ordenadas por `Nombre` ordinal, sin paginar, como
-  `[{ nombre, slug, direccion, whatsApp, abierta, estado }]` (`DirectorioSucursalDto`). Nunca expone `id`,
+  `[{ nombre, slug, direccion, whatsApp, abierta, estado, aceptaPedidos }]` (`DirectorioSucursalDto`; `aceptaPedidos`,
+  015/RF-17, sale de `CalculadoraEstadoAtencion.AceptaPedidos`, la regla del margen de cierre que también usa
+  `RegistrarPedidoWebHandler`). Nunca expone `id`,
   `telefono`, `prefijo`, `phoneNumberId` ni `zonaHoraria`. Restaurante inexistente o inactivo: 404
   `Restaurante no disponible` (lo resuelve `MiddlewareContextoRestaurante`, 002).
 - `ObtenerDirectorioHandler` (`Application/Features/Directorio/ObtenerDirectorio/`) filtra `Activa` sobre

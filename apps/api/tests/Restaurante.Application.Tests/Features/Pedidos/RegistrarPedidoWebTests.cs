@@ -176,14 +176,13 @@ public class RegistrarPedidoWebTests
         Assert.Empty(new ValidadorRegistrarPedidoWeb().Validate(comando).Errors);
     }
 
-    [Fact(DisplayName = "015/RF-08: sin consentimiento no se registra nada")]
+    [Fact(DisplayName = "015/RF-08: el validador rechaza el pedido sin consentimiento")]
     public void Sin_consentimiento_el_validador_rechaza()
     {
         var comando = Comando([LineaAgua()]) with { Consentimiento = false };
 
         var error = Assert.Single(new ValidadorRegistrarPedidoWeb().Validate(comando).Errors);
         Assert.Equal("Debes aceptar el Aviso de Privacidad", error.ErrorMessage);
-        Assert.Empty(_almacen.Pedidos);
     }
 
     [Fact(DisplayName = "015/RF-04: el total del navegador se ignora y se guarda el calculado")]
@@ -297,6 +296,8 @@ public class RegistrarPedidoWebTests
         _reloj.Ahora = HoraDeCierre.AddMinutes(10);
         var aceptado = await Handler().Handle(Comando([LineaAgua()]), CancellationToken.None);
         Assert.True(aceptado.Creado);
+        // 00:10Z del 25 son las 18:10 del 24 en Ciudad de México: la fecha local no es la UTC (015/RF-06).
+        Assert.Equal(new DateOnly(2026, 11, 24), Assert.Single(_almacen.Pedidos).FechaLocal);
 
         _reloj.Ahora = HoraDeCierre.AddMinutes(31);
         var ex = await Assert.ThrowsAsync<ConflictoException>(
@@ -317,6 +318,18 @@ public class RegistrarPedidoWebTests
 
         Assert.StartsWith("Estamos cerrados", ex.Message);
         Assert.Empty(_almacen.Pedidos);
+    }
+
+    [Fact(DisplayName = "015/RF-11: un cierre temporal que empezó hace 10 minutos se acepta por el margen")]
+    public async Task Un_cierre_temporal_reciente_se_acepta_por_el_margen()
+    {
+        _cierres.Cierres.Add(CierreTemporal.Crear(
+            RestauranteId, _sucursal.Id, Ahora.AddMinutes(-10), Ahora.AddMinutes(60), null, Ahora.AddMinutes(-10)));
+
+        var resultado = await Handler().Handle(Comando([LineaAgua()]), CancellationToken.None);
+
+        Assert.True(resultado.Creado);
+        Assert.Single(_almacen.Pedidos);
     }
 
     [Fact(DisplayName = "015/RF-12: una sucursal inactiva o ajena es no disponible, incluso con un pedido existente")]

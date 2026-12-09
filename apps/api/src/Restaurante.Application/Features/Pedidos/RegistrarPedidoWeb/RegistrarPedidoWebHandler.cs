@@ -98,9 +98,7 @@ public sealed class RegistrarPedidoWebHandler(
         // Los cierres que terminaron dentro del margen cuentan para saber si hace 30 minutos estaba abierta.
         var vigentes = await cierres.ListarDesdeAsync(ahora - MargenCierre.Margen, ct);
 
-        var abiertaAhora = CalculadoraEstadoAtencion.CalcularDetalle(ahora, zona, horario, vigentes).Abierta;
-        var abiertaHaceMargen = CalculadoraEstadoAtencion.CalcularDetalle(ahora - MargenCierre.Margen, zona, horario, vigentes).Abierta;
-        if (!MargenCierre.Acepta(abiertaAhora, abiertaHaceMargen))
+        if (!CalculadoraEstadoAtencion.AceptaPedidos(ahora, zona, horario, vigentes))
         {
             var estado = CalculadoraEstadoAtencion.Calcular(ahora, zona, horario, vigentes);
             throw new ConflictoException(estado.Mensaje ?? CalculadoraEstadoAtencion.MensajeSinApertura);

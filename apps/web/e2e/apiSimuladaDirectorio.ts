@@ -9,6 +9,8 @@ export type SucursalDirectorioSimulada = {
   whatsApp: string;
   abierta: boolean;
   estado: string;
+  /** 015/RF-17: abierta o dentro de los 30 minutos posteriores al cierre. Por defecto, igual a `abierta`. */
+  aceptaPedidos: boolean;
 };
 
 /**
@@ -33,5 +35,6 @@ export function sucursalDirectorio(
     abierta: true,
     estado: 'Abierto',
     ...parcial,
+    aceptaPedidos: parcial.aceptaPedidos ?? parcial.abierta ?? true,
   };
 }

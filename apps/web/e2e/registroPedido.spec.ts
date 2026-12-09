@@ -183,8 +183,11 @@ test('015/RF-16: un doble clic envía una sola vez y un reintento usa la misma c
 
 // T-08: cambios del pedido (409) y cierre de la sucursal.
 
-async function abrirCon(page: Page, opciones: { sucursal?: typeof CENTRO; respuestas: RespuestaPedidoSimulada[] }) {
-  await precargar(page, LINEAS);
+async function abrirCon(
+  page: Page,
+  opciones: { sucursal?: typeof CENTRO; respuestas: RespuestaPedidoSimulada[]; lineas?: unknown[] },
+) {
+  await precargar(page, opciones.lineas ?? LINEAS);
   await simularIdentidad(page, LA_ESQUINA);
   await simularDirectorio(page, 'la-esquina', [opciones.sucursal ?? CENTRO]);
   const menu = await simularMenu(page, 'la-esquina', 'centro', MENU);
@@ -246,11 +249,47 @@ test('015/RF-15: un 409 de cambios muestra la lista, actualiza el pedido y el re
   ]);
 });
 
+test('015/RF-15: si se quitan todas las líneas se explica el cambio', async ({ page }) => {
+  await abrirCon(page, {
+    lineas: [{ varianteId: 'v-p-taco', opcionIds: [], cantidad: 1 }],
+    respuestas: [{ tipo: 'cambios', cambios: [{ indice: 0, tipo: 'quitada' }], total: 0 }],
+  });
+
+  await llenar(page);
+  await enviar(page).click();
+
+  const cambios = page.getByRole('alert').filter({ hasText: 'Tu pedido cambió' });
+  await expect(cambios).toBeVisible();
+  await expect(cambios).toContainText('Taco de pastor: ya no está disponible');
+  await expect(page.getByText('Tu pedido está vacío')).toBeVisible();
+});
+
+// Cerrada dentro de los 30 minutos posteriores al cierre: el directorio indica aceptaPedidos.
 const CENTRO_CERRADA = sucursalDirectorio({
   nombre: 'Centro',
   slug: 'centro',
   abierta: false,
+  aceptaPedidos: true,
   estado: 'Cerrado · abre mañana a las 09:00',
+});
+
+// Cerrada hace horas: fuera del margen, el servidor rechazaría el pedido.
+const CENTRO_FUERA_DEL_MARGEN = sucursalDirectorio({
+  nombre: 'Centro',
+  slug: 'centro',
+  abierta: false,
+  aceptaPedidos: false,
+  estado: 'Cerrado · abre mañana a las 09:00',
+});
+
+test('015/RF-17: fuera del margen no se promete terminar el pedido', async ({ page }) => {
+  await abrirCon(page, {
+    sucursal: CENTRO_FUERA_DEL_MARGEN,
+    respuestas: [{ tipo: 'registrado', pedido: pedidoRegistrado() }],
+  });
+
+  await expect(page.getByText('Cerrado · abre mañana a las 09:00')).toBeVisible();
+  await expect(page.getByText('La sucursal acaba de cerrar; puedes terminar tu pedido')).toHaveCount(0);
 });
 
 test('015/RF-17: con la sucursal recién cerrada se puede enviar con aviso', async ({ page }) => {
@@ -270,7 +309,7 @@ test('015/RF-17: con la sucursal recién cerrada se puede enviar con aviso', asy
 
 test('015/RF-17: un 409 de cierre o sin aviso se muestra y no vacía el pedido', async ({ page }) => {
   const { api } = await abrirCon(page, {
-    sucursal: CENTRO_CERRADA,
+    sucursal: CENTRO_FUERA_DEL_MARGEN,
     respuestas: [
       { tipo: 'conflicto', titulo: 'Conflicto', detalle: 'Estamos cerrados, abrimos mañana a las 09:00' },
       { tipo: 'conflicto', titulo: 'Conflicto', detalle: 'Aviso de privacidad no disponible' },

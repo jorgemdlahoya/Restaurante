@@ -22,11 +22,25 @@ type Props = {
 };
 
 /**
+ * UUID v4. `crypto.randomUUID` sólo existe en contextos seguros (HTTPS o localhost): fuera de ellos se arma
+ * con `crypto.getRandomValues`, que sí está disponible.
+ */
+function generarClave(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
  * Datos del cliente, consentimiento y envío del pedido (015/RF-13, RF-14, RF-16). La clave de idempotencia se crea
  * al montar y se conserva entre reintentos: un doble clic o un reintento no registran dos pedidos.
  */
 export function FormularioPedido({ slug, sucursal, lineas, textoConsentimiento, onRegistrado, onCambios, onError }: Props) {
-  const clave = useRef<string>(crypto.randomUUID());
+  // Inicialización perezosa: la clave se crea una sola vez, no en cada render.
+  const [clave] = useState(generarClave);
   const enviandoRef = useRef(false);
   const [nombre, setNombre] = useState('');
   const [telefono, setTelefono] = useState('');
@@ -62,7 +76,7 @@ export function FormularioPedido({ slug, sucursal, lineas, textoConsentimiento, 
         nombre,
         telefono,
         consentimiento,
-        claveIdempotencia: clave.current,
+        claveIdempotencia: clave,
         lineas,
       });
       onRegistrado(pedido);

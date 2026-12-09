@@ -82,6 +82,7 @@ public sealed class DirectorioEndpointsTests : IDisposable
         Assert.Equal("Calle 1 Centro", centro.GetProperty("direccion").GetString());
         Assert.Equal("+525522222222", centro.GetProperty("whatsApp").GetString());
         Assert.True(centro.GetProperty("abierta").GetBoolean());
+        Assert.True(centro.GetProperty("aceptaPedidos").GetBoolean());
         Assert.Equal("Abierto", centro.GetProperty("estado").GetString());
     }
 
@@ -149,7 +150,7 @@ public sealed class DirectorioEndpointsTests : IDisposable
         var elemento = (await DirectorioAsync()).EnumerateArray().Single();
 
         Assert.Equal(
-            ["abierta", "direccion", "estado", "nombre", "slug", "whatsApp"],
+            ["abierta", "aceptaPedidos", "direccion", "estado", "nombre", "slug", "whatsApp"],
             elemento.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal));
     }
 

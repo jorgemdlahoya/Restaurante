@@ -1,5 +1,6 @@
 using MediatR;
 using Restaurante.Application.Abstracciones;
+using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.Application.Features.Sucursales.EstadoAtencion;
 
@@ -13,7 +14,10 @@ public sealed class ObtenerDetalleEstadoHandler(
 {
     public async Task<EstadoAtencionDetalle> Handle(ObtenerDetalleEstadoQuery request, CancellationToken cancellationToken)
     {
-        var i = await CargadorEstadoAtencion.CargarAsync(sucursales, cierres, contexto, reloj, cancellationToken);
-        return CalculadoraEstadoAtencion.CalcularDetalle(i.Ahora, i.Zona, i.Horario, i.Cierres);
+        // Los cierres que terminaron dentro del margen cuentan para saber si hace 30 minutos estaba abierta.
+        var i = await CargadorEstadoAtencion.CargarAsync(
+            sucursales, cierres, contexto, reloj, cancellationToken, MargenCierre.Margen);
+        var detalle = CalculadoraEstadoAtencion.CalcularDetalle(i.Ahora, i.Zona, i.Horario, i.Cierres);
+        return detalle with { AceptaPedidos = CalculadoraEstadoAtencion.AceptaPedidos(i.Ahora, i.Zona, i.Horario, i.Cierres) };
     }
 }

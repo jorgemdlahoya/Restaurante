@@ -1,4 +1,5 @@
 using System.Globalization;
+using Restaurante.Domain.Pedidos;
 using Restaurante.Domain.Sucursales;
 
 namespace Restaurante.Application.Features.Sucursales.EstadoAtencion;
@@ -25,6 +26,19 @@ public static class CalculadoraEstadoAtencion
         return detalle.DiaApertura is null
             ? new EstadoAtencionDto(false, MensajeSinApertura)
             : new EstadoAtencionDto(false, $"Estamos cerrados, abrimos {detalle.DiaApertura} a las {detalle.HoraApertura}");
+    }
+
+    /// <summary>
+    /// Regla del margen de cierre (015/RF-11, RF-17): se aceptan pedidos si la sucursal está abierta ahora o lo estaba
+    /// hace <see cref="MargenCierre.Margen"/>. <paramref name="cierres"/> debe incluir los que terminaron dentro del
+    /// margen (cargados desde <c>ahora − margen</c>). La comparten el registro del pedido y el directorio público.
+    /// </summary>
+    public static bool AceptaPedidos(
+        DateTimeOffset ahora, TimeZoneInfo zona, IReadOnlyList<HorarioDia> horario, IReadOnlyList<CierreTemporal> cierres)
+    {
+        var abiertaAhora = CalcularDetalle(ahora, zona, horario, cierres).Abierta;
+        var abiertaHaceMargen = CalcularDetalle(ahora - MargenCierre.Margen, zona, horario, cierres).Abierta;
+        return MargenCierre.Acepta(abiertaAhora, abiertaHaceMargen);
     }
 
     public static EstadoAtencionDetalle CalcularDetalle(

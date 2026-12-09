@@ -401,8 +401,10 @@ cambiar sus textos. `TextoEstadoDirectorio.De(detalle)` da el texto del director
 ## Directorio / DirectorioSucursalDto
 
 Directorio: lista pública de las sucursales activas de un restaurante. `GET /api/r/{slug}/directorio` (sin token) responde
-`[{ nombre, slug, direccion, whatsApp, abierta, estado }]` ordenada por nombre, sin paginar y sin datos internos (`id`,
-`telefono`, `prefijo`, `phoneNumberId`, `zonaHoraria`). `estado` es `Abierto`, `Cerrado · abre {día} a las {hora}` o
+`[{ nombre, slug, direccion, whatsApp, abierta, estado, aceptaPedidos }]` ordenada por nombre, sin paginar y sin datos
+internos (`id`, `telefono`, `prefijo`, `phoneNumberId`, `zonaHoraria`). `aceptaPedidos` (015/RF-17) es verdadero si la
+sucursal está abierta o cerró hace menos de 30 minutos (`CalculadoraEstadoAtencion.AceptaPedidos`, la misma regla que el
+registro del pedido web). `estado` es `Abierto`, `Cerrado · abre {día} a las {hora}` o
 `Cerrado por el momento`. Un restaurante inexistente o inactivo responde 404 `Restaurante no disponible`.
 `IEstadoAtencionPorSucursal` calcula el estado de cada sucursal en un ámbito aparte con su propio horario y cierres.
 

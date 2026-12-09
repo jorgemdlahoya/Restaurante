@@ -34,7 +34,8 @@ public sealed class ObtenerDirectorioHandler(
             }
 
             directorio.Add(new DirectorioSucursalDto(
-                s.Nombre, s.Slug, s.Direccion, s.WhatsApp, detalle.Abierta, TextoEstadoDirectorio.De(detalle)));
+                s.Nombre, s.Slug, s.Direccion, s.WhatsApp, detalle.Abierta, TextoEstadoDirectorio.De(detalle),
+                detalle.AceptaPedidos));
         }
 
         return directorio;

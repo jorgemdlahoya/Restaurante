@@ -115,7 +115,13 @@ export function PedidoPagina() {
   function alCambiar(enviadas: LineaPedido[], error: ErrorCambiosPedido) {
     setErrorEnvio(null);
     setCambios(textosCambios(enviadas, error));
-    actualizar(aplicarCambios(carrito, enviadas, error.cambios));
+    // Actualizador funcional: respeta lo que el cliente cambió mientras la petición estaba en vuelo.
+    // Guardar es idempotente, así que repetirlo (StrictMode) no tiene efecto.
+    setCarrito((actual) => {
+      const nuevo = aplicarCambios(actual, enviadas, error.cambios);
+      guardarCarrito(slug, slugSucursal, nuevo);
+      return nuevo;
+    });
     void consultas.invalidateQueries({ queryKey: claveMenu(slug, slugSucursal) });
   }
 
@@ -131,7 +137,8 @@ export function PedidoPagina() {
           </p>
         )}
         {/* 015/RF-17: el servidor decide si sigue dentro de los 30 minutos tras el cierre; aquí sólo se avisa. */}
-        {cerrada && sucursal && !registrado && lineas.length > 0 && (
+        {/* Fuera de ese margen (aceptaPedidos false) sólo se muestra el estado de la sucursal. */}
+        {cerrada && sucursal?.aceptaPedidos && !registrado && lineas.length > 0 && (
           <p role="status" className={estilos.aviso}>
             {AVISO_MARGEN_CIERRE}
           </p>
@@ -164,6 +171,24 @@ export function PedidoPagina() {
               Ver el menú
             </Link>
           </section>
+        )}
+
+        {/* 015/RF-15: la lista de cambios se explica también cuando el 409 dejó el pedido vacío. */}
+        {!registrado && cambios && (
+          <div role="alert" className={estilos.cambios}>
+            <p className={estilos.aviso}>{TU_PEDIDO_CAMBIO}</p>
+            <ul>
+              {cambios.map((texto) => (
+                <li key={texto}>{texto}</li>
+              ))}
+            </ul>
+            <p>{AVISO_REVISA_Y_ENVIA}</p>
+          </div>
+        )}
+        {!registrado && errorEnvio && (
+          <p role="alert" className={estilos.aviso}>
+            {errorEnvio}
+          </p>
         )}
 
         {!registrado && menu.data && lineas.length === 0 && (
@@ -236,22 +261,6 @@ export function PedidoPagina() {
             <Link className={estilos.seguir} to={enlaceMenu}>
               Seguir pidiendo
             </Link>
-            {cambios && (
-              <div role="alert" className={estilos.cambios}>
-                <p className={estilos.aviso}>{TU_PEDIDO_CAMBIO}</p>
-                <ul>
-                  {cambios.map((texto) => (
-                    <li key={texto}>{texto}</li>
-                  ))}
-                </ul>
-                <p>{AVISO_REVISA_Y_ENVIA}</p>
-              </div>
-            )}
-            {errorEnvio && (
-              <p role="alert" className={estilos.aviso}>
-                {errorEnvio}
-              </p>
-            )}
             {aviso.data && (
               <FormularioPedido
                 slug={slug}

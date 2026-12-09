@@ -4,7 +4,9 @@
 
 ### Directorio público de sucursales (008/RF-01..RF-04). Sin token.
 # 200 [{ "nombre": "Centro", "slug": "centro", "direccion": "Calle 1", "whatsApp": "+525512345678",
-#        "abierta": true, "estado": "Abierto" }, ...]
+#        "abierta": true, "estado": "Abierto", "aceptaPedidos": true }, ...]
+# aceptaPedidos (015/RF-17): true si la sucursal está abierta o cerró hace menos de 30 minutos (margen de cierre,
+# misma regla que el registro del pedido web); el cliente sólo muestra «puedes terminar tu pedido» con !abierta && aceptaPedidos.
 # Sólo sucursales activas, ordenadas por nombre, sin paginar; lista vacía si no hay ninguna.
 # estado: "Abierto" | "Cerrado · abre hoy|mañana|<día> a las HH:mm" | "Cerrado por el momento" (sin apertura en 14 días).
 # Nunca incluye id, telefono, prefijo, phoneNumberId ni zonaHoraria.
