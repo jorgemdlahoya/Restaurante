@@ -450,6 +450,30 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   `EnviadorWhatsAppPrueba` (`FabricaApi.WhatsApp`: guarda mensajes, `Fallar`, `Lanzar`) y
   `FabricaApi.AjustarModoPruebas`.
 
+## Pedidos web: verificación, confirmación y expiración (feature 016, T-03 a T-08)
+
+- Persistencia (T-03, migración `VerificacionPedidos`): tablas `verificaciones_pedido` (`IEntidadDeSucursal`, FK única
+  a `pedidos`, hash y sal del código, vencimiento, intentos y reenvíos restantes, último envío fallido) y
+  `envios_codigo` (envíos por teléfono para el límite de RF-11). `pedidos` y `verificaciones_pedido` usan `xmin` como
+  token de concurrencia: `VerificacionPedidoRepository.GuardarCambiosAsync` guarda todo el contexto (también el pedido)
+  y traduce los choques a `ConflictoConcurrenciaException`; `Recargar()` = `ChangeTracker.Clear()`.
+  `PedidoRepository.ExpirarPendientesAsync(limite)` es un `ExecuteUpdate` que ignora los filtros globales.
+- Flujo: registro (T-04, ver arriba) → `POST …/pedidos/{id}/confirmacion` (`ConfirmarPedidoWebHandler`, T-05),
+  `POST …/pedidos/{id}/codigo` (`ReenviarCodigoPedidoHandler`, T-06), `GET …/pedidos/{id}`
+  (`ObtenerPedidoPublicoHandler`, T-07, estado efectivo sin escribir). Confirmar y reenviar comparten
+  `PedidoPorConfirmar` (pedido del contexto, pendiente y vigente, y `ConRecargasAsync`: ante un conflicto recarga y
+  repite hasta 3 veces; después, 409 `Inténtalo de nuevo`).
+- Expiración (T-08): `ServicioExpiracionPedidos` (`WebApi/Servicios/`, `BackgroundService` registrado en
+  `AddWebApiServices`) usa `PeriodicTimer` de 60 s sobre el `TimeProvider` de DI; en cada vuelta crea un ámbito y
+  envía `ExpirarPedidosPendientesCommand` (Application, `limite = reloj.Ahora − Pedido.PlazoConfirmacion`); registra
+  cuántos expiró (`Information` si hubo, `Debug` si no) y un fallo se registra como error sin detener el servicio.
+- Carrera confirmar/expirar: la expiración sólo toca pendientes y cambia `xmin`; una confirmación que leyó antes choca
+  al guardar, recarga, ve `Expirada` y responde 409 `Tu pedido expiró. Vuelve a hacerlo`; si la confirmación guardó
+  antes, la expiración ya no lo toca. Lo cubren con PostgreSQL real `ConcurrenciaConfirmacionIntegracionTests`
+  (también dos códigos incorrectos simultáneos → queda 1 intento) y `PedidoRepositoryExpiracionTests`.
+- Pruebas del API: `FabricaApi` quita el `IHostedService` de la expiración; las pruebas envían el comando a mano con
+  el reloj de prueba.
+
 ## Frontend (`apps/web`)
 
 React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, limpieza en

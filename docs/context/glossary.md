@@ -337,3 +337,6 @@ guardado aparte; `ConflictoConcurrenciaException` → log y se ignora) y `Compro
 Modo de pruebas (RF-04): `OpcionesVerificacion(ModoPruebas)` ← `WHATSAPP_MODO_PRUEBAS` (`true`, sin distinguir mayúsculas; otro valor o ausente →
 apagado; `ResultadoConfiguracion.ModoPruebasWhatsApp`, `AddApplicationServices(opciones)`); con él, `codigoPrueba` en claro en las respuestas que
 generan código; apagado, `PedidoRegistradoRespuesta` (WebApi) lo omite del JSON (`JsonIgnore` `WhenWritingNull`).
+Expiración (RF-12): `ExpirarPedidosPendientesCommand → int` → `ExpirarPendientesAsync(ahora − Pedido.PlazoConfirmacion)` (sólo `Web` pendientes,
+`CreadoEn < límite`, todos los restaurantes); `ServicioExpiracionPedidos` (WebApi, `BackgroundService`, `Periodo` = 60 s, ámbito por vuelta, el
+fallo de una vuelta se registra y no lo detiene).

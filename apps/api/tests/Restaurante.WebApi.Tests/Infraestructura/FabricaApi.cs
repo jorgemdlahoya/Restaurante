@@ -359,6 +359,13 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
                     Pedidos, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
             servicios.RemoveAll<IEnviadorWhatsApp>();
             servicios.AddSingleton<IEnviadorWhatsApp>(WhatsApp);
+            // Sin la expiración en segundo plano (016/RF-12): las pruebas envían el comando a mano.
+            foreach (var registro in servicios.Where(d =>
+                         d.ServiceType == typeof(IHostedService) &&
+                         d.ImplementationType == typeof(Restaurante.WebApi.Servicios.ServicioExpiracionPedidos)).ToList())
+            {
+                servicios.Remove(registro);
+            }
 
             // Sustituye el health check real de EF Core (que necesita PostgreSQL) por uno controlable.
             servicios.Configure<HealthCheckServiceOptions>(o =>

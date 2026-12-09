@@ -9,6 +9,7 @@ using Restaurante.Infrastructure.Seguridad;
 using Restaurante.WebApi.Directorio;
 using Restaurante.WebApi.Filtros;
 using Restaurante.WebApi.Seguridad;
+using Restaurante.WebApi.Servicios;
 
 namespace Restaurante.WebApi;
 
@@ -51,6 +52,8 @@ public static class DependencyInjection
         services.AddScoped<IContextoSucursal>(sp => sp.GetRequiredService<ContextoSucursal>());
         // Estado de atención por sucursal para el directorio público: evalúa en un ámbito hijo por sucursal (008/RF-02).
         services.AddScoped<IEstadoAtencionPorSucursal, EstadoAtencionPorSucursal>();
+        // Expira cada 60 s los pedidos web sin confirmar a los 15 minutos (016/RF-12); un ámbito de DI por vuelta.
+        services.AddHostedService<ServicioExpiracionPedidos>();
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

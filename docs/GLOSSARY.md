@@ -823,3 +823,8 @@ llegar, `DemasiadasSolicitudesException` con `MensajesVerificacion.DemasiadosCod
 Modo de pruebas (016/RF-04): `OpcionesVerificacion(ModoPruebas)`, encendido sólo con la variable `WHATSAPP_MODO_PRUEBAS=true`; con él, las
 respuestas que generan un código llevan `codigoPrueba` con el código en claro (nunca la respuesta repetida); apagado, el campo se omite del JSON
 (`PedidoRegistradoRespuesta` en WebApi, `JsonIgnore` `WhenWritingNull`).
+Expiración del pedido (016/RF-12): `ExpirarPedidosPendientesCommand → int` (sin datos; responde cuántos expiró) y su handler, que llama a
+`IPedidoRepository.ExpirarPendientesAsync(reloj.Ahora − Pedido.PlazoConfirmacion)`: pasa a `Expirada` los pedidos `Web` en `PendienteConfirmacion`
+con `CreadoEn` estrictamente anterior al límite, de todos los restaurantes. Lo envía `ServicioExpiracionPedidos` (WebApi, `BackgroundService`) cada
+`ServicioExpiracionPedidos.Periodo` = 60 s, con `PeriodicTimer` sobre `TimeProvider` y un ámbito de DI por vuelta; una vuelta que falla se registra
+como error y el servicio sigue.
