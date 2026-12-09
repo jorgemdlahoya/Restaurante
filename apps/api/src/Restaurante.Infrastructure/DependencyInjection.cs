@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IDisponibilidadRepository, DisponibilidadRepository>();
         services.AddScoped<IPedidoRepository, PedidoRepository>();
         services.AddScoped<IConsentimientoRepository, ConsentimientoRepository>();
+        services.AddScoped<IVerificacionPedidoRepository, VerificacionPedidoRepository>();
         services.AddScoped<AplicadorMigraciones>();
         services.AddScoped<InicializadorAdministrador>();
         services.AddSingleton(new OpcionesAvisosPrivacidad(

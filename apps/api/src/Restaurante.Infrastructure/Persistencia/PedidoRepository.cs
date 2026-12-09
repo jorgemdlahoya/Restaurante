@@ -42,6 +42,17 @@ public sealed class PedidoRepository(RestauranteDbContext contexto) : IPedidoRep
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
+    public Task<Pedido?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
+        contexto.Pedidos.FirstOrDefaultAsync(p => p.Id == id, ct);
+
+    public Task<int> ExpirarPendientesAsync(DateTimeOffset limite, CancellationToken ct) =>
+        // El proceso en segundo plano no tiene contexto: recorre todos los restaurantes sin cargar nada.
+        // Sólo toca pendientes, así que un pedido confirmado a la vez no se pisa; el UPDATE cambia su xmin y
+        // una confirmación en curso sobre el mismo pedido choca por concurrencia (016/RF-12, RNF-02).
+        contexto.Pedidos.IgnoreQueryFilters()
+            .Where(p => p.Estado == EstadoPedido.PendienteConfirmacion && p.Canal == CanalPedido.Web && p.CreadoEn < limite)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Estado, EstadoPedido.Expirada), ct);
+
     public void Agregar(Pedido pedido) => contexto.Pedidos.Add(pedido);
 
     public Task<T> EnTransaccionAsync<T>(Func<CancellationToken, Task<T>> trabajo, CancellationToken ct) =>

@@ -66,6 +66,17 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
         return Task.FromResult(siguiente);
     }
 
+    public Task<Pedido?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
+        Task.FromResult(almacen.Pedidos.FirstOrDefault(p => p.Id == id));
+
+    public Task<int> ExpirarPendientesAsync(DateTimeOffset limite, CancellationToken ct)
+    {
+        var vencidos = almacen.Pedidos.Where(p =>
+            p.Estado == EstadoPedido.PendienteConfirmacion && p.Canal == CanalPedido.Web && p.CreadoEn < limite).ToList();
+        vencidos.ForEach(p => p.Expirar());
+        return Task.FromResult(vencidos.Count);
+    }
+
     public void Agregar(Pedido pedido) => almacen.PedidosPendientes.Add(pedido);
 
     public async Task<T> EnTransaccionAsync<T>(Func<CancellationToken, Task<T>> trabajo, CancellationToken ct)

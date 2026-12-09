@@ -551,6 +551,50 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                     b.ToTable("consentimientos", (string)null);
                 });
 
+            modelBuilder.Entity("Restaurante.Domain.Pedidos.EnvioCodigo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("EnviadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviado_en");
+
+                    b.Property<bool>("Exito")
+                        .HasColumnType("boolean")
+                        .HasColumnName("exito");
+
+                    b.Property<Guid>("PedidoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pedido_id");
+
+                    b.Property<Guid>("RestauranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("restaurante_id");
+
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<string>("Telefono")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("telefono");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PedidoId");
+
+                    b.HasIndex("SucursalId");
+
+                    b.HasIndex("RestauranteId", "Telefono", "EnviadoEn")
+                        .HasDatabaseName("ix_envios_codigo_restaurante_telefono_enviado");
+
+                    b.ToTable("envios_codigo", (string)null);
+                });
+
             modelBuilder.Entity("Restaurante.Domain.Pedidos.Pedido", b =>
                 {
                     b.Property<Guid>("Id")
@@ -609,6 +653,12 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("total");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("RestauranteId");
@@ -622,6 +672,73 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_pedidos_sucursal_fecha_numero");
 
                     b.ToTable("pedidos", (string)null);
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.Pedidos.VerificacionPedido", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("GeneradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("generado_en");
+
+                    b.Property<byte[]>("HashCodigo")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("hash_codigo");
+
+                    b.Property<int>("IntentosRestantes")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos_restantes");
+
+                    b.Property<Guid>("PedidoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pedido_id");
+
+                    b.Property<int>("ReenviosRestantes")
+                        .HasColumnType("integer")
+                        .HasColumnName("reenvios_restantes");
+
+                    b.Property<Guid>("RestauranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("restaurante_id");
+
+                    b.Property<byte[]>("Sal")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("sal");
+
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<bool>("UltimoEnvioFallido")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ultimo_envio_fallido");
+
+                    b.Property<DateTimeOffset>("VenceEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vence_en");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PedidoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_verificaciones_pedido_pedido");
+
+                    b.HasIndex("RestauranteId");
+
+                    b.HasIndex("SucursalId");
+
+                    b.ToTable("verificaciones_pedido", (string)null);
                 });
 
             modelBuilder.Entity("Restaurante.Domain.Restaurantes.LogoRestaurante", b =>
@@ -1170,6 +1287,27 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Restaurante.Domain.Pedidos.EnvioCodigo", b =>
+                {
+                    b.HasOne("Restaurante.Domain.Pedidos.Pedido", null)
+                        .WithMany()
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
+                        .WithMany()
+                        .HasForeignKey("RestauranteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Sucursales.Sucursal", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Restaurante.Domain.Pedidos.Pedido", b =>
                 {
                     b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
@@ -1282,6 +1420,27 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         });
 
                     b.Navigation("Lineas");
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.Pedidos.VerificacionPedido", b =>
+                {
+                    b.HasOne("Restaurante.Domain.Pedidos.Pedido", null)
+                        .WithOne()
+                        .HasForeignKey("Restaurante.Domain.Pedidos.VerificacionPedido", "PedidoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
+                        .WithMany()
+                        .HasForeignKey("RestauranteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Sucursales.Sucursal", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Restaurante.Domain.Restaurantes.LogoRestaurante", b =>

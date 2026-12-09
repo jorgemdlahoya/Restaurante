@@ -30,6 +30,9 @@ public sealed class PedidoConfiguration : IEntityTypeConfiguration<Pedido>
         builder.Property(p => p.CreadoEn).HasColumnName("creado_en").IsRequired();
         builder.Property(p => p.ClaveIdempotencia).HasColumnName("clave_idempotencia").IsRequired();
 
+        // 016: la carrera confirmar/expirar se resuelve con concurrencia optimista sobre xmin (columna de sistema).
+        builder.Property<uint>("xmin").IsRowVersion();
+
         builder.HasIndex(p => new { p.SucursalId, p.ClaveIdempotencia }).IsUnique().HasDatabaseName(IndiceClave);
         builder.HasIndex(p => new { p.SucursalId, p.FechaLocal, p.Numero }).IsUnique()
             .HasDatabaseName("ix_pedidos_sucursal_fecha_numero");
