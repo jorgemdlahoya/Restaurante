@@ -152,8 +152,12 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
         }
 
         almacen.Confirmar();
+        AlGuardar?.Invoke();
         return Task.CompletedTask;
     }
+
+    /// <summary>Se ejecuta tras cada guardado con éxito (p. ej. para cancelar la petición justo después del commit).</summary>
+    public Action? AlGuardar { get; set; }
 }
 
 public sealed class ConsentimientoRepositoryEnMemoria(AlmacenPedidos almacen) : IConsentimientoRepository
@@ -186,6 +190,7 @@ public sealed class VerificacionPedidoRepositoryEnMemoria(AlmacenPedidos almacen
 
     public Task GuardarCambiosAsync(CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         if (ChocarAlGuardar)
         {
             ChocarAlGuardar = false;
@@ -215,6 +220,8 @@ public sealed class EnviadorWhatsAppPrueba : IEnviadorWhatsApp
 
     public Task<bool> EnviarAsync(string numeroSucursal, string telefonoCliente, string texto, CancellationToken ct)
     {
+        // Como un cliente HTTP real: un token cancelado aborta el envío.
+        ct.ThrowIfCancellationRequested();
         if (Lanzar)
         {
             throw new InvalidOperationException("Fallo simulado al enviar: " + texto);

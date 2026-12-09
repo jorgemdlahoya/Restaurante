@@ -235,6 +235,30 @@ public partial class RegistrarPedidoWebCodigoTests
         Assert.Contains(_log.Entradas, e => e.Nivel == LogLevel.Warning);
     }
 
+    [Fact(DisplayName = "016/RF-03: si la petición se cancela tras guardar el pedido, el código se envía y el envío queda anotado")]
+    public async Task Cancelar_tras_el_commit_no_impide_enviar_ni_anotar()
+    {
+        var clave = Guid.NewGuid();
+        using var peticion = new CancellationTokenSource();
+        _pedidos.AlGuardar = peticion.Cancel;
+
+        var resultado = await Handler().Handle(Comando(clave), peticion.Token);
+
+        Assert.True(resultado.Creado);
+        Assert.True(resultado.Pedido.CodigoEnviado);
+        Assert.Single(_whatsApp.Mensajes);
+        Assert.True(Assert.Single(_almacen.Envios).Exito);
+        Assert.Equal(1, _verificaciones.Guardados);
+        Assert.False(Assert.Single(_almacen.Verificaciones).UltimoEnvioFallido);
+
+        // El reintento con la misma clave refleja el envío real.
+        _pedidos.AlGuardar = null;
+        var repetido = await RegistrarAsync(clave);
+        Assert.False(repetido.Creado);
+        Assert.True(repetido.Pedido.CodigoEnviado);
+        Assert.Single(_whatsApp.Mensajes);
+    }
+
     [Fact(DisplayName = "016/RF-04: codigoPrueba sólo con el modo de pruebas")]
     public async Task Codigo_de_prueba_solo_en_modo_de_pruebas()
     {

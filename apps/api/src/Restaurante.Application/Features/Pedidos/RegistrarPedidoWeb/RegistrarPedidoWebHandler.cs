@@ -100,8 +100,11 @@ public sealed class RegistrarPedidoWebHandler(
             return await RepetidoAsync(ganador, cancellationToken);
         }
 
-        // Tras guardar: un fallo del envío no deshace el pedido (016/RF-03).
-        var enviado = await servicioCodigo.EnviarAsync(registrado.Pedido, codigo, registrado.Verificacion, cancellationToken);
+        // Tras guardar: un fallo del envío no deshace el pedido (016/RF-03). Con el pedido ya confirmado, el envío y su
+        // anotación no dependen de la petición: si el cliente corta la conexión, el resultado igual queda registrado y
+        // un reintento con la misma clave no recibe un codigoEnviado falso.
+        var enviado = await servicioCodigo.EnviarAsync(
+            registrado.Pedido, codigo, registrado.Verificacion, CancellationToken.None);
         return new RegistroPedidoResultado(
             Convertir(registrado.Pedido, enviado, opciones.ModoPruebas ? codigo : null), true);
     }
