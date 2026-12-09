@@ -220,6 +220,13 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
     `/r/<slug>/aviso-de-privacidad` con el título `Aviso de Privacidad`, `Última actualización: 10 de noviembre de 2026`
     y la sección `Datos personales que recabamos`, tomados de `apps/api/avisos/_predeterminado.json`. Requiere
     que la API tenga montada la carpeta de avisos (`AVISOS_PRIVACIDAD_DIR`).
+  - `registroPedido.spec.ts` (015/RF-16): el administrador general crea la sucursal `Centro` abierta (horario
+    sin minuto abierto coincidente con el cierre), `Agua de jamaica` (`33.33`) y `Pozole` configurable (variantes
+    `Chico`/`Grande`, grupos `Salsa` y `Extras`). En un contexto de navegador nuevo, sin sesión, el cliente agrega
+    ambos, abre `Tu pedido`, escribe `José Ñúñez` y `55 1234 5678`, marca la casilla del aviso y pulsa
+    `Enviar pedido`: ve `Pedido #1 registrado`; otro cliente (contexto distinto, con su propio carrito) ve
+    `Pedido #2 registrado`. Requiere el aviso de ejemplo montado (`AVISOS_PRIVACIDAD_DIR`), porque el registro
+    exige un aviso vigente.
 
 ## Dependencias de desarrollo con avisos
 
