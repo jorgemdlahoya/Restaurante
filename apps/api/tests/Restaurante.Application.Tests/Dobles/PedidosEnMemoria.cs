@@ -175,6 +175,18 @@ public sealed class VerificacionPedidoRepositoryEnMemoria(AlmacenPedidos almacen
     /// <summary>Si es verdadero, el siguiente guardado lanza <see cref="ConflictoConcurrenciaException"/>.</summary>
     public bool ChocarAlGuardar { get; set; }
 
+    /// <summary>
+    /// Guardados que chocarán seguidos (además de <see cref="ChocarAlGuardar"/>); cada choque ejecuta
+    /// <see cref="AlChocar"/>, que emula lo que otro proceso escribió antes (p. ej. la expiración masiva).
+    /// </summary>
+    public int ChoquesPendientes { get; set; }
+
+    public Action? AlChocar { get; set; }
+
+    public int Choques { get; private set; }
+
+    public int Recargas { get; private set; }
+
     public int Guardados { get; private set; }
 
     public Task<VerificacionPedido?> ObtenerPorPedidoAsync(Guid pedidoId, CancellationToken ct) =>
@@ -191,10 +203,20 @@ public sealed class VerificacionPedidoRepositoryEnMemoria(AlmacenPedidos almacen
     public Task GuardarCambiosAsync(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (ChocarAlGuardar)
+        if (ChocarAlGuardar || ChoquesPendientes > 0)
         {
-            ChocarAlGuardar = false;
+            if (ChocarAlGuardar)
+            {
+                ChocarAlGuardar = false;
+            }
+            else
+            {
+                ChoquesPendientes--;
+            }
+
+            Choques++;
             almacen.DescartarPendientes();
+            AlChocar?.Invoke();
             throw new ConflictoConcurrenciaException(new InvalidOperationException("conflicto simulado"));
         }
 
@@ -203,7 +225,11 @@ public sealed class VerificacionPedidoRepositoryEnMemoria(AlmacenPedidos almacen
         return Task.CompletedTask;
     }
 
-    public void Recargar() => almacen.DescartarPendientes();
+    public void Recargar()
+    {
+        Recargas++;
+        almacen.DescartarPendientes();
+    }
 }
 
 /// <summary>

@@ -78,8 +78,13 @@ public sealed class AlmacenPedidos
         Dictionary<(Guid, DateOnly), int> Numeros);
 }
 
-/// <summary>Doble en memoria de <see cref="IPedidoRepository"/> con la unicidad de la clave por sucursal.</summary>
-public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoRepository
+/// <summary>
+/// Doble en memoria de <see cref="IPedidoRepository"/> con la unicidad de la clave por sucursal. La búsqueda por id
+/// emula los filtros globales: sólo ve pedidos del restaurante y la sucursal del contexto (016/RF-14). El contexto se
+/// lee en cada consulta porque los middlewares lo fijan después de crear el ámbito.
+/// </summary>
+public sealed class PedidoRepositoryEnMemoria(
+    AlmacenPedidos almacen, IContextoRestaurante restaurante, IContextoSucursal sucursal) : IPedidoRepository
 {
     /// <summary>Si es verdadero, la primera búsqueda por clave responde «no existe» aunque exista (carrera).</summary>
     public bool OcultarPrimeraBusqueda { get; set; }
@@ -107,7 +112,8 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
     }
 
     public Task<Pedido?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
-        Task.FromResult(almacen.Pedidos.FirstOrDefault(p => p.Id == id));
+        Task.FromResult(almacen.Pedidos.FirstOrDefault(p =>
+            p.Id == id && p.RestauranteId == restaurante.RestauranteId && p.SucursalId == sucursal.SucursalId));
 
     public Task<int> ExpirarPendientesAsync(DateTimeOffset limite, CancellationToken ct)
     {

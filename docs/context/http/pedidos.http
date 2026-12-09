@@ -44,3 +44,22 @@ Content-Type: application/json
     { "varianteId": "00000000-0000-0000-0000-000000000002", "opcionIds": [], "cantidad": 1, "precioUnitario": 30.00 }
   ]
 }
+
+### Confirmar el pedido con el código de WhatsApp (016/RF-05..RF-08, RF-13, RF-14). Sin token.
+# 200 { "numero": 1, "estado": "Confirmada" }; repetirlo con el pedido ya confirmado responde 200 igual sin cambiar nada.
+# codigo es texto con exactamente 4 dígitos ASCII.
+# 400 (application/problem+json) en "errors.codigo":
+#     "El código debe tener 4 dígitos" (null, "123", "12a4", "١٢٣٤"...): no cuenta intento (RF-06);
+#     "Código incorrecto. Te quedan {n} intentos" con "intentosRestantes": n; al tercer fallo
+#     "Código incorrecto. Pide un código nuevo" con "intentosRestantes": 0 (RF-07). El intento se guarda antes de responder.
+# 404 "Pedido no encontrado": no existe, o es de otra sucursal u otro restaurante (RF-14).
+# 409 title "Conflicto", detail:
+#     "Pide un código nuevo" (código agotado o pedido sin código; cualquier código, también el correcto);
+#     "Tu código venció. Pide uno nuevo" (más de 10 minutos; no cuenta intento, RF-08);
+#     "Tu pedido expiró. Vuelve a hacerlo" (Expirada o más de 15 minutos pendiente: lo pasa a Expirada, RF-13);
+#     "Este pedido ya no se puede confirmar" (otro estado);
+#     "Inténtalo de nuevo" (la concurrencia no cedió tras 3 recargas; si al recargar ya expiró, "Tu pedido expiró").
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/pedidos/{{registrarPedido.response.body.id}}/confirmacion
+Content-Type: application/json
+
+{ "codigo": "4821" }

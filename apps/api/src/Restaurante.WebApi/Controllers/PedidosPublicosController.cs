@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
 using Restaurante.WebApi.Filtros;
 
@@ -39,7 +40,16 @@ public sealed record PedidoRegistradoRespuesta(
         new(p.Id, p.Numero, p.Estado, p.Total, p.CodigoEnviado, p.CodigoPrueba);
 }
 
-/// <summary>Registro del pedido web de una sucursal (sin token); los middlewares fijan restaurante y sucursal desde la ruta.</summary>
+/// <summary>Cuerpo de la confirmación (016/RF-05): el código de 4 dígitos como texto; su forma la valida FluentValidation.</summary>
+public sealed record ConfirmacionPeticion(string? Codigo);
+
+/// <summary>Respuesta de la confirmación (016/RF-05).</summary>
+public sealed record PedidoConfirmadoRespuesta(int Numero, string Estado)
+{
+    public static PedidoConfirmadoRespuesta De(PedidoConfirmadoDto p) => new(p.Numero, p.Estado);
+}
+
+/// <summary>Registro y confirmación del pedido web de una sucursal (sin token); los middlewares fijan restaurante y sucursal desde la ruta.</summary>
 [ApiController]
 [Route("api/r/{slug}/s/{sucursal}")]
 public sealed class PedidosPublicosController(IMediator mediador) : ControllerBase
@@ -73,5 +83,22 @@ public sealed class PedidosPublicosController(IMediator mediador) : ControllerBa
         return resultado.Creado
             ? StatusCode(StatusCodes.Status201Created, respuesta)
             : Ok(respuesta);
+    }
+
+    /// <summary>
+    /// Confirma el pedido con el código recibido por WhatsApp (016/HU-02). Un pedido de otra sucursal u otro
+    /// restaurante responde 404 igual que uno inexistente (016/RF-14).
+    /// </summary>
+    [HttpPost("pedidos/{id:guid}/confirmacion")]
+    [EndpointAnonimo]
+    [ProducesResponseType<PedidoConfirmadoRespuesta>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")] // Formato o código incorrecto (intentosRestantes)
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")] // Pedido no encontrado
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")] // Código vencido o agotado, pedido expirado
+    public async Task<ActionResult<PedidoConfirmadoRespuesta>> Confirmar(
+        string slug, string sucursal, Guid id, ConfirmacionPeticion peticion, CancellationToken ct)
+    {
+        var confirmado = await mediador.Send(new ConfirmarPedidoWebCommand(id, peticion.Codigo), ct);
+        return Ok(PedidoConfirmadoRespuesta.De(confirmado));
     }
 }

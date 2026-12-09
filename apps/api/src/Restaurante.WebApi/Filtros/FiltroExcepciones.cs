@@ -16,6 +16,7 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
         context.Result = context.Exception switch
         {
             ValidationException validacion => Validacion(validacion),
+            CodigoIncorrectoException e => Validacion(e),
             CredencialesInvalidasException e => Problema(StatusCodes.Status401Unauthorized, "No autenticado", e.Message),
             SucursalNoDisponibleException => Problema(
                 StatusCodes.Status404NotFound,
@@ -40,6 +41,15 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
         RespuestasProblema.Validacion(excepcion.Errors
             .GroupBy(e => e.PropertyName)
             .Select(g => KeyValuePair.Create(g.Key, g.Select(e => e.ErrorMessage).ToArray())));
+
+    /// <summary>400 en <c>codigo</c> con la extensión <c>intentosRestantes</c> (016/RF-07); el intento ya se guardó.</summary>
+    private static ObjectResult Validacion(CodigoIncorrectoException excepcion)
+    {
+        var resultado = RespuestasProblema.Validacion(
+            [KeyValuePair.Create(CodigoIncorrectoException.Campo, new[] { excepcion.Message })]);
+        ((ProblemDetails)resultado.Value!).Extensions["intentosRestantes"] = excepcion.IntentosRestantes;
+        return resultado;
+    }
 
     private static ObjectResult Conflicto(ConflictoCamposException excepcion)
     {
