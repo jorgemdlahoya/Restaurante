@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useOutletContext, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router';
 import { ErrorApi } from '../api/cliente';
 import { formatearPrecio } from '../menu/precio';
 import type { Identidad } from '../restaurante/api';
@@ -20,6 +20,7 @@ import {
   type LineaCarrito,
   type LineaPedido,
 } from './carrito';
+import type { EstadoNavegacionConfirmacion } from './ConfirmarPedidoPagina';
 import { EncabezadoPublico } from './EncabezadoPublico';
 import { FormularioPedido } from './FormularioPedido';
 import estilos from './PedidoPagina.module.css';
@@ -28,8 +29,6 @@ import { AVISO_QUITADOS } from './SucursalPublicaPagina';
 import { enlaceWhatsApp, formatearWhatsApp } from './whatsApp';
 
 export const PEDIDO_VACIO = 'Tu pedido está vacío';
-export const AVISO_CONFIRMACION_WHATSAPP =
-  'Muy pronto te enviaremos un código por WhatsApp para confirmarlo. Mientras tanto, si tienes prisa, escríbenos';
 export const PEDIR_POR_WHATSAPP = '¿Prefieres pedir por WhatsApp? Escríbenos';
 export const AVISO_NO_DISPONIBLE = 'No se pudo cargar el Aviso de Privacidad. Inténtalo de nuevo.';
 export const TU_PEDIDO_CAMBIO = 'Tu pedido cambió';
@@ -60,6 +59,7 @@ export function PedidoPagina() {
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
   const [cambios, setCambios] = useState<string[] | null>(null);
   const consultas = useQueryClient();
+  const navigate = useNavigate();
 
   // Mismas claves que el menú: al venir de "Continuar" ya están en caché.
   const directorio = useQuery({
@@ -102,12 +102,17 @@ export function PedidoPagina() {
     guardarCarrito(slug, slugSucursal, nuevas);
   }
 
-  // 015/RF-16: el pedido guardado de la sucursal se vacía y se muestra el número.
+  // 015/RF-16: el pedido guardado de la sucursal se vacía. 016/RF-16: se pasa a capturar el código de WhatsApp.
   function alRegistrar(pedido: PedidoRegistrado) {
     actualizar([]);
     setErrorEnvio(null);
     setCambios(null);
     setRegistrado(pedido);
+    const estado: EstadoNavegacionConfirmacion = {
+      codigoEnviado: pedido.codigoEnviado,
+      codigoPrueba: pedido.codigoPrueba,
+    };
+    navigate(`${enlaceMenu}/pedido/${encodeURIComponent(pedido.id)}/confirmar`, { replace: true, state: estado });
   }
 
   // 015/RF-15: se quitan las líneas quitadas, se recarga el menú (precios nuevos) y se pide enviar de nuevo.
@@ -153,24 +158,6 @@ export function PedidoPagina() {
           <p role="alert" className={estilos.aviso}>
             No se pudo cargar tu pedido. Inténtalo de nuevo.
           </p>
-        )}
-
-        {registrado && sucursal && (
-          <section className={estilos.registrado} aria-live="polite">
-            <h2 className={estilos.numero}>Pedido #{registrado.numero} registrado</h2>
-            <p className={estilos.total}>
-              Total <strong>{formatearPrecio(registrado.total)}</strong>
-            </p>
-            <p>
-              {AVISO_CONFIRMACION_WHATSAPP}:{' '}
-              <a href={enlaceWhatsApp(sucursal.whatsApp)} target="_blank" rel="noopener noreferrer">
-                {formatearWhatsApp(sucursal.whatsApp)}
-              </a>
-            </p>
-            <Link className={estilos.seguir} to={enlaceMenu}>
-              Ver el menú
-            </Link>
-          </section>
         )}
 
         {/* 015/RF-15: la lista de cambios se explica también cuando el 409 dejó el pedido vacío. */}
