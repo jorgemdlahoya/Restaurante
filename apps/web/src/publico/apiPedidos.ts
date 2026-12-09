@@ -8,7 +8,39 @@ export type CambioPedido = {
   precioNuevo?: number;
 };
 
-export type PedidoRegistrado = { id: string; numero: number; estado: string; total: number };
+export type PedidoRegistrado = {
+  id: string;
+  numero: number;
+  estado: string;
+  total: number;
+  codigoEnviado: boolean;
+  /** Sólo en modo de pruebas (016). */
+  codigoPrueba?: string;
+};
+
+export type VerificacionPedido = {
+  venceEn: string;
+  intentosRestantes: number;
+  reenviosRestantes: number;
+  ultimoEnvioFallido: boolean;
+};
+
+export type PedidoPublico = {
+  numero: number;
+  estado: string;
+  total: number;
+  telefonoTerminacion: string;
+  verificacion: VerificacionPedido | null;
+};
+
+export type PedidoConfirmado = { numero: number; estado: string };
+
+export type CodigoReenviado = {
+  reenviosRestantes: number;
+  venceEn: string;
+  codigoEnviado: boolean;
+  codigoPrueba?: string;
+};
 
 export type DatosPedido = {
   nombre: string;
@@ -68,4 +100,33 @@ export async function registrarPedido(slug: string, sucursal: string, datos: Dat
     }
     throw error;
   }
+}
+
+function rutaPedido(slug: string, sucursal: string, id: string): string {
+  return `/api/r/${encodeURIComponent(slug)}/s/${encodeURIComponent(sucursal)}/pedidos/${encodeURIComponent(id)}`;
+}
+
+/** Consulta el pedido y su verificación (016/RF-15); endpoint anónimo: nunca se envía token. */
+export function obtenerPedido(slug: string, sucursal: string, id: string): Promise<PedidoPublico> {
+  return pedirApi<PedidoPublico>(rutaPedido(slug, sucursal, id));
+}
+
+/** Confirma el pedido con el código de 4 dígitos (016/RF-17); sin token. */
+export function confirmarPedido(slug: string, sucursal: string, id: string, codigo: string): Promise<PedidoConfirmado> {
+  return pedirApi<PedidoConfirmado>(`${rutaPedido(slug, sucursal, id)}/confirmacion`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ codigo }),
+  });
+}
+
+/** Pide un código nuevo por WhatsApp (016/RF-17); sin token ni cuerpo. */
+export function reenviarCodigo(slug: string, sucursal: string, id: string): Promise<CodigoReenviado> {
+  return pedirApi<CodigoReenviado>(`${rutaPedido(slug, sucursal, id)}/codigo`, { method: 'POST' });
+}
+
+/** Intentos que quedan según la extensión `intentosRestantes` del 400, o `null` si el error no la trae. */
+export function intentosRestantes(error: ErrorApi): number | null {
+  const valor = error.extensiones.intentosRestantes;
+  return typeof valor === 'number' ? valor : null;
 }

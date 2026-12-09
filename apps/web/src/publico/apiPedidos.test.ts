@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErrorApi } from '../api/cliente';
-import { ErrorCambiosPedido, registrarPedido } from './apiPedidos';
+import {
+  ErrorCambiosPedido,
+  confirmarPedido,
+  intentosRestantes,
+  obtenerPedido,
+  registrarPedido,
+  reenviarCodigo,
+} from './apiPedidos';
 import type { LineaPedido } from './carrito';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -98,5 +105,71 @@ describe('apiPedidos', () => {
     expect(error).toBeInstanceOf(ErrorApi);
     expect(error).not.toBeInstanceOf(ErrorCambiosPedido);
     expect((error as ErrorApi).detalle).toBe('Estamos cerrados por el momento');
+  });
+
+  it('016/RF-15: obtenerPedido usa la ruta del pedido y no envía token', async () => {
+    const cuerpo = {
+      numero: 7,
+      estado: 'PendienteConfirmacion',
+      total: 271,
+      telefonoTerminacion: '5678',
+      verificacion: { venceEn: '2026-01-01T00:10:00Z', intentosRestantes: 3, reenviosRestantes: 3, ultimoEnvioFallido: false },
+    };
+    const fetchMock = vi.fn().mockResolvedValue(respuesta(200, cuerpo));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pedido = await obtenerPedido('la esquina', 'centro/1', 'id/1');
+
+    expect(pedido).toEqual(cuerpo);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/r/la%20esquina/s/centro%2F1/pedidos/id%2F1');
+    expect(init.method ?? 'GET').toBe('GET');
+    expect(new Headers(init.headers).get('Authorization')).toBeNull();
+  });
+
+  it('016/RF-17: confirmarPedido expone intentosRestantes del 400', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(respuesta(200, { numero: 7, estado: 'Confirmado' }))
+      .mockResolvedValueOnce(
+        respuesta(
+          400,
+          { title: 'Datos inválidos', errors: { codigo: ['Código incorrecto. Te quedan 2 intentos'] }, intentosRestantes: 2 },
+          'application/problem+json',
+        ),
+      )
+      .mockResolvedValueOnce(respuesta(404, { title: 'No encontrado', detail: 'Pedido no encontrado' }, 'application/problem+json'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await confirmarPedido('s', 'c', 'id-1', '4821')).toEqual({ numero: 7, estado: 'Confirmado' });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/r/s/s/c/pedidos/id-1/confirmacion');
+    expect(init.method).toBe('POST');
+    expect(new Headers(init.headers).get('Authorization')).toBeNull();
+    expect(JSON.parse(init.body as string)).toEqual({ codigo: '4821' });
+
+    const error = await confirmarPedido('s', 'c', 'id-1', '0000').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ErrorApi);
+    expect((error as ErrorApi).errores.codigo).toEqual(['Código incorrecto. Te quedan 2 intentos']);
+    expect(intentosRestantes(error as ErrorApi)).toBe(2);
+
+    const otro = await confirmarPedido('s', 'c', 'id-1', '0000').catch((e: unknown) => e);
+    expect(intentosRestantes(otro as ErrorApi)).toBeNull();
+  });
+
+  it('016/RF-17: reenviarCodigo devuelve codigoPrueba si viene', async () => {
+    const cuerpo = { reenviosRestantes: 2, venceEn: '2026-01-01T00:10:00Z', codigoEnviado: true, codigoPrueba: '1234' };
+    const fetchMock = vi.fn().mockResolvedValue(respuesta(200, cuerpo));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const resultado = await reenviarCodigo('s', 'c/1', 'id-1');
+
+    expect(resultado).toEqual(cuerpo);
+    expect(resultado.codigoPrueba).toBe('1234');
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/r/s/s/c%2F1/pedidos/id-1/codigo');
+    expect(init.method).toBe('POST');
+    expect(init.body).toBeUndefined();
+    expect(new Headers(init.headers).get('Authorization')).toBeNull();
   });
 });
