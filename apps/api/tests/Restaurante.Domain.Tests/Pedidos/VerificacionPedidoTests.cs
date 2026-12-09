@@ -94,4 +94,39 @@ public class VerificacionPedidoTests
         Assert.Equal(0, v.ReenviosRestantes);
         Assert.Throws<ReenviosAgotadosException>(() => v.Renovar("5000", Inicio, Limite));
     }
+
+    [Fact(DisplayName = "016/RF-10: los reenvíos disponibles no cuentan un reenvío cuyo envío falló")]
+    public void ReenviosDisponiblesNoCuentanElFallido()
+    {
+        var v = Nueva();
+        Assert.Equal(3, v.ReenviosDisponibles);
+
+        // Un fallo del primer envío no regala un cuarto reenvío.
+        v.RegistrarEnvio(false);
+        Assert.Equal(3, v.ReenviosDisponibles);
+        v.Renovar("1000", Inicio, Limite);
+        v.RegistrarEnvio(true);
+        Assert.Equal(3, v.ReenviosDisponibles);
+
+        // Un reenvío fallido no se descuenta.
+        v.Renovar("2000", Inicio, Limite);
+        v.RegistrarEnvio(false);
+        Assert.Equal(3, v.ReenviosDisponibles);
+        v.Renovar("3000", Inicio, Limite);
+        v.RegistrarEnvio(true);
+        Assert.Equal(2, v.ReenviosDisponibles);
+
+        // Con 1 restante, un reenvío fallido deja 1 disponible (el siguiente es gratis).
+        v.Renovar("4000", Inicio, Limite);
+        v.RegistrarEnvio(true);
+        Assert.Equal(1, v.ReenviosDisponibles);
+        v.Renovar("5000", Inicio, Limite);
+        v.RegistrarEnvio(false);
+        Assert.Equal(0, v.ReenviosRestantes);
+        Assert.Equal(1, v.ReenviosDisponibles);
+        v.Renovar("6000", Inicio, Limite);
+        v.RegistrarEnvio(true);
+        Assert.Equal(0, v.ReenviosDisponibles);
+        Assert.Throws<ReenviosAgotadosException>(() => v.Renovar("7000", Inicio, Limite));
+    }
 }

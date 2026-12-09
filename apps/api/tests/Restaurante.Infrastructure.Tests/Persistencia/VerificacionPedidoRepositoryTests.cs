@@ -122,6 +122,37 @@ public sealed class VerificacionPedidoRepositoryTests(PostgresFixture postgres)
         Assert.Equal(1, final.IntentosRestantes);
     }
 
+    [Fact(DisplayName = "016/RNF-02: dos altas simultáneas de la verificación del mismo pedido chocan como concurrencia")]
+    public async Task Dos_altas_simultaneas_chocan_como_concurrencia()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (restauranteId, sucursalId) = await SemillaVerificacion.SembrarAsync(cadena, "rnf02-alta");
+        // Pedido de la 015: sin verificación; dos reenvíos simultáneos la crean a la vez.
+        var pedidoId = await SemillaVerificacion.SembrarPedidoAsync(cadena, restauranteId, sucursalId, Ahora);
+
+        await using var ctxA = PostgresFixture.CrearContexto(cadena, restauranteId, sucursalId);
+        await using var ctxB = PostgresFixture.CrearContexto(cadena, restauranteId, sucursalId);
+        var repoA = SemillaVerificacion.Repo(ctxA);
+        var repoB = SemillaVerificacion.Repo(ctxB);
+        Assert.Null(await repoA.ObtenerPorPedidoAsync(pedidoId, CancellationToken.None));
+        Assert.Null(await repoB.ObtenerPorPedidoAsync(pedidoId, CancellationToken.None));
+        repoA.Agregar(VerificacionPedido.Crear(restauranteId, sucursalId, pedidoId, "1111", Ahora, Ahora + Pedido.PlazoConfirmacion));
+        repoB.Agregar(VerificacionPedido.Crear(restauranteId, sucursalId, pedidoId, "2222", Ahora, Ahora + Pedido.PlazoConfirmacion));
+
+        await repoA.GuardarCambiosAsync(CancellationToken.None);
+        await Assert.ThrowsAsync<ConflictoConcurrenciaException>(() => repoB.GuardarCambiosAsync(CancellationToken.None));
+
+        // Tras recargar, el segundo ve la verificación ya creada y puede renovarla.
+        repoB.Recargar();
+        var existente = (await repoB.ObtenerPorPedidoAsync(pedidoId, CancellationToken.None))!;
+        existente.Renovar("3333", Ahora, Ahora + Pedido.PlazoConfirmacion);
+        await repoB.GuardarCambiosAsync(CancellationToken.None);
+
+        await using var lectura = PostgresFixture.CrearContexto(cadena, restauranteId, sucursalId);
+        var final = await lectura.Set<VerificacionPedido>().AsNoTracking().SingleAsync(v => v.PedidoId == pedidoId);
+        Assert.True(CodigoVerificacion.Coincide("3333", final.Sal, final.HashCodigo));
+    }
+
     [Fact(DisplayName = "016/RF-11: cuenta sólo los envíos con éxito de la última hora del restaurante")]
     public async Task Cuenta_envios_con_exito_de_la_ultima_hora_del_restaurante()
     {

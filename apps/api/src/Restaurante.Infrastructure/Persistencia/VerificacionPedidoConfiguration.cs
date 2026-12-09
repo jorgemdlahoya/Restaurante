@@ -8,6 +8,9 @@ namespace Restaurante.Infrastructure.Persistencia;
 
 public sealed class VerificacionPedidoConfiguration : IEntityTypeConfiguration<VerificacionPedido>
 {
+    /// <summary>Índice único de una verificación por pedido; su violación es un alta concurrente (016/RNF-02).</summary>
+    public const string IndicePedido = "ix_verificaciones_pedido_pedido";
+
     public void Configure(EntityTypeBuilder<VerificacionPedido> builder)
     {
         builder.ToTable("verificaciones_pedido");
@@ -32,6 +35,6 @@ public sealed class VerificacionPedidoConfiguration : IEntityTypeConfiguration<V
         builder.HasOne<Sucursal>().WithMany().HasForeignKey(v => v.SucursalId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Pedido>().WithOne().HasForeignKey<VerificacionPedido>(v => v.PedidoId)
             .OnDelete(DeleteBehavior.Cascade);
-        builder.HasIndex(v => v.PedidoId).IsUnique().HasDatabaseName("ix_verificaciones_pedido_pedido");
+        builder.HasIndex(v => v.PedidoId).IsUnique().HasDatabaseName(IndicePedido);
     }
 }

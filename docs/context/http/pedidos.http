@@ -67,8 +67,9 @@ Content-Type: application/json
 ### Pedir otro código (016/RF-09..RF-11, RF-13, RF-14). Sin token y sin cuerpo.
 # 200 { "reenviosRestantes": 2, "venceEn": "2026-11-24T18:12:00+00:00", "codigoEnviado": true }
 #     El código anterior deja de valer y los intentos vuelven a 3; vence a los 10 minutos, nunca después del límite
-#     de 15 minutos del pedido. codigoEnviado es false si el envío falló: ese reenvío no se descuenta (el siguiente
-#     es gratis). Un pedido de la 015 sin código recibe el primero sin descontar (reenviosRestantes 3).
+#     de 15 minutos del pedido. codigoEnviado es false si el envío falló: ese reenvío no se descuenta y
+#     reenviosRestantes ya lo refleja (con 1 restante, un reenvío fallido responde 1). Un pedido de la 015 sin código
+#     recibe el primero sin descontar (reenviosRestantes 3).
 #     Con WHATSAPP_MODO_PRUEBAS=true añade "codigoPrueba": "4821" (RF-04); con el modo apagado el campo no aparece.
 # 404 "Pedido no encontrado": no existe, o es de otra sucursal u otro restaurante (RF-14).
 # 409 title "Conflicto", detail:

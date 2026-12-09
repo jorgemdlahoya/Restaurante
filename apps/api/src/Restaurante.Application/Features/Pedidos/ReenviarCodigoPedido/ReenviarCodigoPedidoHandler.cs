@@ -35,7 +35,7 @@ public sealed class ReenviarCodigoPedidoHandler(
         // corte del cliente no deje el envío sin registrar (ni un reenvío fallido descontado en el siguiente).
         var enviado = await servicioCodigo.EnviarAsync(pedido, codigo, verificacion, CancellationToken.None);
         return new CodigoReenviadoDto(
-            verificacion.ReenviosRestantes, verificacion.VenceEn, enviado, opciones.ModoPruebas ? codigo : null);
+            verificacion.ReenviosDisponibles, verificacion.VenceEn, enviado, opciones.ModoPruebas ? codigo : null);
     }
 
     private async Task<(Pedido Pedido, VerificacionPedido Verificacion, string Codigo)> RenovarAsync(

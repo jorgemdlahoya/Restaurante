@@ -43,6 +43,12 @@ public sealed class VerificacionPedido : IEntidadDeSucursal
 
     public bool Agotado => IntentosRestantes == 0;
 
+    /// <summary>
+    /// Reenvíos que el cliente todavía puede pedir (016/RF-10): tras un envío fallido el siguiente <see cref="Renovar"/>
+    /// no descuenta, así que el reenvío fallido no cuenta; nunca más de <see cref="Reenvios"/>.
+    /// </summary>
+    public int ReenviosDisponibles => Math.Min(Reenvios, ReenviosRestantes + (UltimoEnvioFallido ? 1 : 0));
+
     public static VerificacionPedido Crear(
         Guid restauranteId, Guid sucursalId, Guid pedidoId, string codigo, DateTimeOffset ahora, DateTimeOffset limitePedido) =>
         new(restauranteId, sucursalId, pedidoId, codigo, ahora, limitePedido);

@@ -116,14 +116,31 @@ public sealed partial class ReenviarCodigoTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, fallido.StatusCode);
         Assert.False(jsonFallido.GetProperty("codigoEnviado").GetBoolean());
+        Assert.Equal(3, jsonFallido.GetProperty("reenviosRestantes").GetInt32());
 
         _fabrica.WhatsApp.Fallar = false;
         var (_, _, json) = await ReenviarAsync();
 
         Assert.True(json.GetProperty("codigoEnviado").GetBoolean());
-        Assert.Equal(
-            jsonFallido.GetProperty("reenviosRestantes").GetInt32(), json.GetProperty("reenviosRestantes").GetInt32());
-        Assert.Equal(VerificacionPedido.Reenvios - 1, _verificacion.ReenviosRestantes);
+        Assert.Equal(2, json.GetProperty("reenviosRestantes").GetInt32());
+    }
+
+    [Fact(DisplayName = "016/RF-10: con 1 reenvío restante, un reenvío fallido responde 1")]
+    public async Task Con_un_restante_el_fallido_responde_uno()
+    {
+        await ReenviarAsync();
+        await ReenviarAsync();
+
+        _fabrica.WhatsApp.Fallar = true;
+        var (_, _, fallido) = await ReenviarAsync();
+        Assert.False(fallido.GetProperty("codigoEnviado").GetBoolean());
+        Assert.Equal(1, fallido.GetProperty("reenviosRestantes").GetInt32());
+
+        _fabrica.WhatsApp.Fallar = false;
+        var (respuesta, _, ultimo) = await ReenviarAsync();
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Equal(0, ultimo.GetProperty("reenviosRestantes").GetInt32());
+        Assert.Equal(HttpStatusCode.Conflict, (await ReenviarAsync()).Respuesta.StatusCode);
     }
 
     [Fact(DisplayName = "016/RF-11: el reenvío respeta el límite por teléfono")]

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Domain.Pedidos;
@@ -36,6 +37,16 @@ public sealed class VerificacionPedidoRepository(RestauranteDbContext contexto) 
         }
         catch (DbUpdateConcurrencyException ex)
         {
+            throw new ConflictoConcurrenciaException(ex);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: VerificacionPedidoConfiguration.IndicePedido
+        })
+        {
+            // Otra petición creó antes la verificación del mismo pedido (dos primeros reenvíos de un pedido de la 015):
+            // es un choque de concurrencia; al recargar se encuentra la existente y se renueva.
             throw new ConflictoConcurrenciaException(ex);
         }
     }

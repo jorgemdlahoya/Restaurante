@@ -83,6 +83,7 @@ public partial class ReenviarCodigoPedidoTests
         // Gasta un intento para comprobar que el reenvío los reinicia.
         await Assert.ThrowsAsync<CodigoIncorrectoException>(() => ConfirmarAsync(CodigoInicial == "0000" ? "1111" : "0000"));
         _reloj.Ahora = Ahora.AddMinutes(2);
+        var (salAnterior, hashAnterior) = (_verificacion.Sal, _verificacion.HashCodigo);
 
         var reenviado = await ReenviarAsync();
 
@@ -98,11 +99,11 @@ public partial class ReenviarCodigoPedidoTests
         var envio = Assert.Single(_almacen.Envios);
         Assert.True(envio.Exito);
 
-        if (nuevo != CodigoInicial)
-        {
-            var anterior = await Assert.ThrowsAsync<CodigoIncorrectoException>(() => ConfirmarAsync(CodigoInicial));
-            Assert.Equal(2, anterior.IntentosRestantes);
-        }
+        // El código anterior quedó invalidado: sal y hash se sustituyeron y sólo el nuevo coincide con lo guardado
+        // (comprobación determinista aunque el código nuevo salga igual al anterior, 1 de cada 10 000).
+        Assert.NotEqual(salAnterior, _verificacion.Sal);
+        Assert.NotEqual(hashAnterior, _verificacion.HashCodigo);
+        Assert.True(CodigoVerificacion.Coincide(nuevo, _verificacion.Sal, _verificacion.HashCodigo));
 
         var confirmado = await ConfirmarAsync(nuevo);
         Assert.Equal("Confirmada", confirmado.Estado);
@@ -143,14 +144,34 @@ public partial class ReenviarCodigoPedidoTests
         var envio = Assert.Single(_almacen.Envios);
         Assert.False(envio.Exito);
 
+        // El reenvío fallido no se descuenta: siguen los 3.
+        Assert.Equal(3, fallido.ReenviosRestantes);
+
         _whatsApp.Fallar = false;
         var siguiente = await ReenviarAsync();
 
-        // El reintento tras el fallo es gratis: sólo un reenvío descontado por un código que sí llegó.
+        // Sólo se descuenta el reenvío cuyo código sí llegó.
         Assert.True(siguiente.CodigoEnviado);
-        Assert.Equal(fallido.ReenviosRestantes, siguiente.ReenviosRestantes);
-        Assert.Equal(VerificacionPedido.Reenvios - 1, siguiente.ReenviosRestantes);
+        Assert.Equal(2, siguiente.ReenviosRestantes);
         Assert.False(_verificacion.UltimoEnvioFallido);
+    }
+
+    [Fact(DisplayName = "016/RF-10: con 1 reenvío restante, un reenvío fallido responde 1 y el siguiente sí se envía")]
+    public async Task Con_un_restante_el_fallido_responde_uno()
+    {
+        Assert.Equal(2, (await ReenviarAsync()).ReenviosRestantes);
+        Assert.Equal(1, (await ReenviarAsync()).ReenviosRestantes);
+
+        _whatsApp.Fallar = true;
+        var fallido = await ReenviarAsync();
+        Assert.False(fallido.CodigoEnviado);
+        Assert.Equal(1, fallido.ReenviosRestantes);
+
+        _whatsApp.Fallar = false;
+        var ultimo = await ReenviarAsync();
+        Assert.True(ultimo.CodigoEnviado);
+        Assert.Equal(0, ultimo.ReenviosRestantes);
+        await Assert.ThrowsAsync<ReenviosAgotadosException>(() => ReenviarAsync());
     }
 
     [Fact(DisplayName = "016/RF-10: un enviador que lanza responde codigoEnviado false y el log no trae el código")]
