@@ -40,6 +40,9 @@ vi.mock('@microsoft/signalr', () => {
       this.doble.pauta = pauta;
       return this;
     }
+    configureLogging() {
+      return this;
+    }
     build() {
       const d = this.doble;
       d.start = vi.fn(async () => {
@@ -58,7 +61,7 @@ vi.mock('@microsoft/signalr', () => {
       };
     }
   }
-  return { HubConnectionBuilder };
+  return { HubConnectionBuilder, LogLevel: { Information: 2, Warning: 3, Error: 4 } };
 });
 
 vi.mock('../sesion/ProveedorSesion', () => ({
@@ -98,6 +101,13 @@ describe('useTiempoRealTablero', () => {
     act(() => conexiones[0].manejadores.PedidoCambio({ pedidoId: 'p1', tipo: 'nuevo' }));
     expect(invalidar).toHaveBeenCalledWith({ queryKey: claveTablero('cocina', 'demo', 'centro') });
     expect(alAvisar).toHaveBeenCalledWith('nuevo');
+  });
+
+  it('017/RF-21: al conectar por primera vez invalida la consulta para no perder pedidos confirmados mientras se conectaba', async () => {
+    const { invalidar } = montar();
+    await vaciar();
+    expect(conexiones[0].start).toHaveBeenCalledTimes(1);
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: claveTablero('cocina', 'demo', 'centro') });
   });
 
   it('017/RF-21: al reconectar invalida la consulta', async () => {

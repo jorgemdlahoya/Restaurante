@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { notificarSesionInvalida, urlApi } from '../api/cliente';
 import { useSesion } from '../sesion/ProveedorSesion';
 import { claveTablero, type VistaTablero } from './apiTablero';
+import { crearLoggerSignalR } from './loggerSignalR';
 
 export type TipoAviso = 'nuevo' | 'actualizado';
 
@@ -68,6 +69,7 @@ export function useTiempoRealTablero({ slug, sucursal, vista, alAvisar }: Opcion
           return retardo(previousRetryCount);
         },
       })
+      .configureLogging(crearLoggerSignalR())
       .build();
 
     conexion.on('PedidoCambio', (aviso: { pedidoId: string; tipo: TipoAviso }) => {
@@ -115,10 +117,10 @@ export function useTiempoRealTablero({ slug, sucursal, vista, alAvisar }: Opcion
       }
       if (!activo) return;
       setConectado(true);
-      if (huboCaida) {
-        huboCaida = false;
-        invalidar();
-      }
+      // También tras el primer start(): un pedido confirmado mientras se negociaba la conexión no llegó por
+      // aviso (la conexión aún no estaba en el grupo) ni estaba en la lista ya leída.
+      huboCaida = false;
+      invalidar();
     }
 
     void iniciar(0);
