@@ -52,6 +52,9 @@ public sealed class Pedido : IEntidadDeSucursal
     public Guid ClaveIdempotencia { get; private set; }
     public bool Pagado { get; private set; }
     public DateTimeOffset? PagadoEn { get; private set; }
+    public DateTimeOffset? CanceladoEn { get; private set; }
+    public Guid? CanceladoPorUsuarioId { get; private set; }
+    public string? MotivoCancelacion { get; private set; }
     public IReadOnlyList<LineaPedido> Lineas => _lineas;
 
     /// <summary>Tiempo que el cliente tiene para confirmar el pedido con su código (016/RF-13).</summary>
@@ -157,6 +160,46 @@ public sealed class Pedido : IEntidadDeSucursal
         }
 
         Estado = EstadoPedido.Entregada;
+    }
+
+    /// <summary>Motivo guardado cuando el cliente cancela su propio pedido (018/RF-15).</summary>
+    public const string MotivoCanceladoPorCliente = "Cancelado por el cliente";
+
+    /// <summary>Máximo de caracteres del motivo de cancelación (018/RF-04).</summary>
+    public const int MaxMotivoCancelacion = 200;
+
+    /// <summary>Nuevo o En preparación → Cancelada; conserva el pago y no es idempotente (018/RF-04, RF-05).</summary>
+    public void CancelarEnCaja(string motivo, Guid usuarioId, DateTimeOffset ahora)
+    {
+        if (Estado is not (EstadoPedido.Confirmada or EstadoPedido.EnPreparacion))
+        {
+            throw new TransicionInvalidaException(Estado, EstadoPedido.Cancelada);
+        }
+
+        if (string.IsNullOrWhiteSpace(motivo) || motivo.Length > MaxMotivoCancelacion)
+        {
+            throw new ArgumentException(
+                $"El motivo debe tener entre 1 y {MaxMotivoCancelacion} caracteres.", nameof(motivo));
+        }
+
+        Estado = EstadoPedido.Cancelada;
+        CanceladoEn = ahora;
+        CanceladoPorUsuarioId = usuarioId;
+        MotivoCancelacion = motivo;
+    }
+
+    /// <summary>Pendiente vigente → Cancelada por el cliente; un vencido o cualquier otro estado lanza (018/RF-15, RF-16).</summary>
+    public void CancelarPorCliente(DateTimeOffset ahora)
+    {
+        if (Estado != EstadoPedido.PendienteConfirmacion || VencioConfirmacion(ahora))
+        {
+            throw new TransicionInvalidaException(Estado, EstadoPedido.Cancelada);
+        }
+
+        Estado = EstadoPedido.Cancelada;
+        CanceladoEn = ahora;
+        CanceladoPorUsuarioId = null;
+        MotivoCancelacion = MotivoCanceladoPorCliente;
     }
 
     /// <summary>Estado a mostrar: un pendiente vencido cuenta como Expirada aunque aún no se haya persistido (016/RF-13).</summary>
