@@ -48,6 +48,11 @@ export function alSesionInvalida(manejador: () => void): () => void {
   };
 }
 
+/** Avisa a los suscriptores de `alSesionInvalida` (p. ej. la negociación del hub de tiempo real recibió 401). */
+export function notificarSesionInvalida(): void {
+  manejadoresSesionInvalida.forEach((m) => m());
+}
+
 // El token se añade sólo si se pasa explícitamente: un token de restaurante enviado a otro
 // restaurante devuelve 404, así que nunca se toma de la sesión de forma automática.
 export async function pedirApi<T>(ruta: string, opciones: OpcionesApi = {}): Promise<T> {
@@ -67,7 +72,7 @@ export async function pedirApi<T>(ruta: string, opciones: OpcionesApi = {}): Pro
       // Cuerpo vacío o no JSON: se usa el estado HTTP.
     }
     if (respuesta.status === 401 && token && problema.title === TITULO_SESION_INVALIDA) {
-      manejadoresSesionInvalida.forEach((m) => m());
+      notificarSesionInvalida();
     }
     const { title, detail, errors, ...extensiones } = problema;
     throw new ErrorApi(respuesta.status, title ?? respuesta.statusText ?? 'Error', detail, errors ?? {}, extensiones);

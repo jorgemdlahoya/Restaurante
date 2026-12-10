@@ -1,0 +1,112 @@
+import { HubConnectionBuilder } from '@microsoft/signalr';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { notificarSesionInvalida, urlApi } from '../api/cliente';
+import { useSesion } from '../sesion/ProveedorSesion';
+import { claveTablero, type VistaTablero } from './apiTablero';
+
+export type TipoAviso = 'nuevo' | 'actualizado';
+
+type Opciones = {
+  slug: string;
+  sucursal: string;
+  vista: VistaTablero;
+  alAvisar: (tipo: TipoAviso) => void;
+};
+
+// Pauta de reintento (RF-21): 0, 2, 5 y 10 s y después cada 30 s, sin rendirse nunca.
+const PAUTA_MS = [0, 2_000, 5_000, 10_000];
+const RETARDO_FINAL_MS = 30_000;
+const retardo = (intento: number) => PAUTA_MS[intento] ?? RETARDO_FINAL_MS;
+
+const esNoAutorizado = (error: unknown) => (error as { statusCode?: number } | null)?.statusCode === 401;
+
+/**
+ * Conexión SignalR al tablero de una sucursal (RF-21). Cada aviso `PedidoCambio` invalida la consulta de la
+ * vista y llama a `alAvisar`; al recuperar la conexión (reconexión automática o `start()` tras un cierre)
+ * se invalida de nuevo para no perder los pedidos confirmados durante la caída.
+ */
+export function useTiempoRealTablero({ slug, sucursal, vista, alAvisar }: Opciones): { conectado: boolean } {
+  const { sesion } = useSesion();
+  const token = sesion?.token;
+  const clienteConsultas = useQueryClient();
+  const [conectado, setConectado] = useState(false);
+
+  // El aviso y el token cambian sin que deba reabrirse la conexión.
+  const alAvisarRef = useRef(alAvisar);
+  alAvisarRef.current = alAvisar;
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
+  const hayToken = Boolean(token);
+
+  useEffect(() => {
+    if (!hayToken) return;
+    let activo = true;
+    let temporizador: ReturnType<typeof setTimeout> | undefined;
+    let huboCaida = false;
+
+    const invalidar = () => clienteConsultas.invalidateQueries({ queryKey: claveTablero(vista, slug, sucursal) });
+
+    const url = urlApi(`/api/r/${encodeURIComponent(slug)}/s/${encodeURIComponent(sucursal)}/tablero/tiempo-real`);
+    const conexion = new HubConnectionBuilder()
+      .withUrl(url, { accessTokenFactory: () => tokenRef.current ?? '' })
+      .withAutomaticReconnect({ nextRetryDelayInMilliseconds: ({ previousRetryCount }) => retardo(previousRetryCount) })
+      .build();
+
+    conexion.on('PedidoCambio', (aviso: { pedidoId: string; tipo: TipoAviso }) => {
+      invalidar();
+      alAvisarRef.current(aviso.tipo);
+    });
+    conexion.onreconnecting(() => {
+      if (!activo) return;
+      huboCaida = true;
+      setConectado(false);
+    });
+    conexion.onreconnected(() => {
+      if (!activo) return;
+      huboCaida = false;
+      setConectado(true);
+      invalidar();
+    });
+    // Si la reconexión automática se agotara o la conexión se cerrara, se reinicia con la misma pauta.
+    conexion.onclose(() => {
+      if (!activo) return;
+      huboCaida = true;
+      setConectado(false);
+      void iniciar(0);
+    });
+
+    async function iniciar(intento: number): Promise<void> {
+      if (!activo) return;
+      try {
+        await conexion.start();
+      } catch (error) {
+        if (!activo) return;
+        if (esNoAutorizado(error)) {
+          notificarSesionInvalida();
+          return;
+        }
+        huboCaida = true;
+        temporizador = setTimeout(() => void iniciar(intento + 1), retardo(intento));
+        return;
+      }
+      if (!activo) return;
+      setConectado(true);
+      if (huboCaida) {
+        huboCaida = false;
+        invalidar();
+      }
+    }
+
+    void iniciar(0);
+
+    return () => {
+      activo = false;
+      if (temporizador) clearTimeout(temporizador);
+      setConectado(false);
+      void conexion.stop();
+    };
+  }, [slug, sucursal, vista, hayToken, clienteConsultas]);
+
+  return { conectado };
+}

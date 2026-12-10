@@ -658,3 +658,14 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   otra ruta se ignora y la petición sin cabecera responde 401.
 - nginx (`apps/web/nginx.conf`): `map $http_upgrade $connection_upgrade` y, en `location /api/`, `proxy_http_version 1.1`, `Upgrade`,
   `Connection` y `proxy_read_timeout 1h`. Vite: `'/api': { target, ws: true }`.
+
+## Tiempo real y alerta sonora en el cliente (feature 017, T-07)
+
+- `apps/web/src/tablero/useTiempoRealTablero.ts`: conexión SignalR (`@microsoft/signalr` 8.x) a `/api/r/{slug}/s/{sucursal}/tablero/tiempo-real`
+  con `accessTokenFactory` (token de la sesión, enviado como `access_token`). `PedidoCambio` invalida `claveTablero(vista, slug, sucursal)` y
+  llama a `alAvisar(tipo)`. Reintentos 0/2/5/10 s y luego cada 30 s sin límite (`withAutomaticReconnect` nunca devuelve `null`; `onclose` y un
+  `start()` fallido reinician con la misma pauta); tras reconectar o un `start()` posterior a una caída se invalida para recuperar lo ocurrido
+  sin conexión. Un 401 en la negociación llama a `notificarSesionInvalida()` (`api/cliente.ts`, mismos manejadores que `alSesionInvalida`).
+  Se detiene al desmontar o al cambiar de sucursal; devuelve `{ conectado }`.
+- `apps/web/src/tablero/useAlertaSonora.ts`: `{ activado, alternar, sonar }`; `sessionStorage` `tablero.sonido`; `alternar` crea/reanuda el
+  `AudioContext` (requiere gesto) y `sonar` emite dos tonos con `OscillatorNode` sólo si está activado. Todo acceso al almacenamiento y al audio va en `try/catch`.
