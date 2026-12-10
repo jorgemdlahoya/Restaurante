@@ -112,7 +112,9 @@ Vite, TanStack Query, `@microsoft/signalr` 8.x, Vitest + Testing Library, Playwr
 - [ ] **Paso 4:** PASS (Domain completo, incluidas 015 y 016).
 - [ ] **Paso 5:** `git commit -m "feat(017): transiciones del tablero y pago en el dominio (T-01)"`.
 
-### T-02 [RF-01, RF-10, RNF-05]: Persistencia del pago y lista de pedidos activos
+### T-02 [RF-01, RF-10]: Persistencia del pago y lista de pedidos activos
+
+Cubre también: RNF-05.
 
 **Archivos:**
 - Modificar: `apps/api/src/Restaurante.Application/Abstracciones/IPedidoRepository.cs`; `apps/api/src/Restaurante.Infrastructure/Persistencia/PedidoConfiguration.cs`, `PedidoRepository.cs`; migración nueva `PagoPedido`
@@ -155,7 +157,9 @@ Vite, TanStack Query, `@microsoft/signalr` 8.x, Vitest + Testing Library, Playwr
 - [ ] **Paso 4:** PASS.
 - [ ] **Paso 5:** `git commit -m "feat(017): consultas del tablero de Cocina y Caja (T-03)"`.
 
-### T-04 [RF-18, RF-19, RF-20, RNF-02, RNF-03]: Tiempo real con SignalR
+### T-04 [RF-18, RF-19, RF-20]: Tiempo real con SignalR
+
+Cubre también: RNF-02, RNF-03.
 
 **Archivos:**
 - Crear: `apps/api/src/Restaurante.Application/Abstracciones/INotificadorTablero.cs` (+ `TipoCambioTablero`); `apps/api/src/Restaurante.WebApi/TiempoReal/TableroHub.cs`, `NotificadorTableroSignalR.cs`
@@ -176,7 +180,9 @@ Vite, TanStack Query, `@microsoft/signalr` 8.x, Vitest + Testing Library, Playwr
 - [ ] **Paso 4:** PASS (WebApi y Application completos).
 - [ ] **Paso 5:** `git commit -m "feat(017): avisos en tiempo real del tablero con SignalR (T-04)"`.
 
-### T-05 [RF-02, RF-03, RF-06, RF-07, RF-08, RF-11, RF-13, RF-14, RF-15, RF-18, RF-20, RNF-05]: Acciones del tablero
+### T-05 [RF-02, RF-03, RF-06, RF-07, RF-08, RF-11, RF-13, RF-14, RF-15, RF-18, RF-20]: Acciones del tablero
+
+Cubre también: RNF-05.
 
 **Archivos:**
 - Crear: `apps/api/src/Restaurante.Application/Features/Tablero/Acciones/` (`AccionTablero.cs`, `AccionTableroDto.cs`, `IniciarPreparacionCommand.cs`, `MarcarListaCommand.cs`, `MarcarPagadoCommand.cs`, `EntregarPedidoCommand.cs`, sus handlers y `ValidadorAccionTablero` por command)
@@ -229,8 +235,10 @@ Vite, TanStack Query, `@microsoft/signalr` 8.x, Vitest + Testing Library, Playwr
 - [ ] **Paso 4:** PASS; `npx tsc -b` limpio.
 - [ ] **Paso 5:** `git commit -m "feat(017): conexión en tiempo real y alerta sonora del tablero (T-07)"`.
 
-### T-08 [RF-04, RF-05, RF-09, RF-21, RF-22, RF-23, RNF-04]: Pantalla de Cocina
+### T-08 [RF-04, RF-05, RF-09, RF-21, RF-22, RF-23]: Pantalla de Cocina
 UI: sí
+
+Cubre también: RNF-04.
 
 **Archivos:**
 - Crear: `apps/web/src/tablero/SelectorSucursalTablero.tsx`, `TableroCocinaPagina.tsx`, `TarjetaCocina.tsx`, `BarraTablero.tsx` (título, selector, botón de sonido, aviso de conexión) y sus `.module.css` y `.test.tsx`; `apps/web/e2e/apiSimuladaTablero.ts`, `apps/web/e2e/hubSimulado.ts`, `apps/web/e2e/tableroCocina.spec.ts`
@@ -256,8 +264,10 @@ UI: sí
 - [ ] **Paso 4:** `npx playwright test e2e/tableroCocina.spec.ts`, `npx vitest run` y `npx tsc -b` en verde.
 - [ ] **Paso 5:** `git commit -m "feat(017): pantalla de Cocina del tablero (T-08)"`.
 
-### T-09 [RF-12, RF-16, RF-17, RF-21, RF-22, RF-23, RNF-04]: Pantalla de Caja
+### T-09 [RF-12, RF-16, RF-17, RF-21, RF-22, RF-23]: Pantalla de Caja
 UI: sí
+
+Cubre también: RNF-04.
 
 **Archivos:**
 - Crear: `apps/web/src/tablero/TableroCajaPagina.tsx`, `PedidoCaja.tsx`, `DialogoCobro.tsx` y sus `.module.css` y `.test.tsx`; `apps/web/e2e/tableroCaja.spec.ts`
@@ -282,7 +292,9 @@ UI: sí
 - [ ] **Paso 4:** `npx playwright test e2e/tableroCaja.spec.ts e2e/tableroCocina.spec.ts`, `npx vitest run` y `npx tsc -b` en verde.
 - [ ] **Paso 5:** `git commit -m "feat(017): pantalla de Caja del tablero (T-09)"`.
 
-### T-10 [RF-18, RF-21, RNF-01]: Flujo completo con el sistema real
+### T-10 [RF-18, RF-21]: Flujo completo con el sistema real
+
+Cubre también: RNF-01.
 
 **Archivos:**
 - Crear: `apps/web/e2e-stack/tablero.spec.ts`
