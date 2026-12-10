@@ -30,6 +30,9 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
             ConflictoCamposException e => Conflicto(e),
             CategoriaConPlatillosException e => Conflicto(e),
             UnicaVarianteException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
+            TransicionInvalidaException e => Problema(StatusCodes.Status400BadRequest, "Solicitud inválida", e.Message),
+            PedidoSinPagarException e => Problema(StatusCodes.Status400BadRequest, "Solicitud inválida", e.Message),
+            PedidoNoCobrableException e => Problema(StatusCodes.Status400BadRequest, "Solicitud inválida", e.Message),
             ConflictoException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             ReenviosAgotadosException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             DemasiadasSolicitudesException e => Problema(

@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Restaurante.Application.Features.Tablero.Acciones;
 using Restaurante.Application.Features.Tablero.ObtenerTableroCaja;
 using Restaurante.Application.Features.Tablero.ObtenerTableroCocina;
 using Restaurante.Domain.Usuarios;
@@ -28,4 +29,40 @@ public sealed class TableroController(IMediator mediador) : ControllerBase
     [ProducesResponseType<TableroCajaDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<TableroCajaDto>> Caja(CancellationToken ct) =>
         Ok(await mediador.Send(new ObtenerTableroCajaQuery(), ct));
+
+    /// <summary>Cocina inicia la preparación de un pedido Nuevo (017/RF-06).</summary>
+    [HttpPost("pedidos/{id:guid}/preparacion")]
+    [RequiereRol(Rol.AdministradorGeneral, Rol.AdministradorSucursal, Rol.Cocinero)]
+    [ProducesResponseType<AccionTableroDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<AccionTableroDto>> Preparacion(Guid id, CancellationToken ct) =>
+        Ok(await mediador.Send(new IniciarPreparacionCommand(id), ct));
+
+    /// <summary>Cocina marca Lista para entregar un pedido En preparación (017/RF-07).</summary>
+    [HttpPost("pedidos/{id:guid}/lista")]
+    [RequiereRol(Rol.AdministradorGeneral, Rol.AdministradorSucursal, Rol.Cocinero)]
+    [ProducesResponseType<AccionTableroDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<AccionTableroDto>> Lista(Guid id, CancellationToken ct) =>
+        Ok(await mediador.Send(new MarcarListaCommand(id), ct));
+
+    /// <summary>Caja registra el cobro del pedido (017/RF-13).</summary>
+    [HttpPost("pedidos/{id:guid}/pago")]
+    [RequiereRol(Rol.AdministradorGeneral, Rol.AdministradorSucursal, Rol.Cajero)]
+    [ProducesResponseType<AccionTableroDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<AccionTableroDto>> Pago(Guid id, CancellationToken ct) =>
+        Ok(await mediador.Send(new MarcarPagadoCommand(id), ct));
+
+    /// <summary>Caja entrega un pedido Lista para entregar ya pagado (017/RF-14, RF-15).</summary>
+    [HttpPost("pedidos/{id:guid}/entrega")]
+    [RequiereRol(Rol.AdministradorGeneral, Rol.AdministradorSucursal, Rol.Cajero)]
+    [ProducesResponseType<AccionTableroDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<AccionTableroDto>> Entrega(Guid id, CancellationToken ct) =>
+        Ok(await mediador.Send(new EntregarPedidoCommand(id), ct));
 }

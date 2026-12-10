@@ -44,3 +44,32 @@ Authorization: Bearer {{token}}
 # pedidos de esta sucursal. `access_token` en la query sólo vale en esta ruta; en las demás se ignora (401).
 POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/tiempo-real/negotiate?negotiateVersion=1
 Authorization: Bearer {{token}}
+
+### Cocina: iniciar preparación (017/RF-06, RF-02).
+# Roles: administrador general, administrador de sucursal y cocinero; el cajero recibe 403.
+# Nuevo → En preparación; repetirlo no cambia nada. Responde 200 { id, estado, pagado, pagadoEn }.
+# 400 "Solicitud inválida" con detail "El pedido no se puede pasar de {desde} a {hacia}" si el estado no lo admite.
+# 404 si el pedido no es de esta sucursal y restaurante. 409 "Conflicto" "El pedido cambió. Actualiza el tablero"
+# si, tras un reintento, otro cambio simultáneo sigue chocando. Avisa "PedidoCambio" actualizado a los tableros.
+@pedidoId = 00000000-0000-0000-0000-000000000000
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/preparacion
+Authorization: Bearer {{token}}
+
+### Cocina: marcar lista para entregar (017/RF-07, RF-08).
+# Mismos roles y errores. En preparación → Lista para entregar; no escribe nada al cliente.
+# Un pedido Nuevo responde 400 "El pedido no se puede pasar de Nuevo a Lista para entregar".
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/lista
+Authorization: Bearer {{token}}
+
+### Caja: marcar pagado (017/RF-13, RF-11).
+# Roles: administrador general, administrador de sucursal y cajero; el cocinero recibe 403.
+# Fija pagado y pagadoEn (hora del servidor); repetirlo responde 200 con la hora del primer cobro.
+# Un pedido Entregada, Cancelada o Expirada responde 400 "Este pedido ya no se puede cobrar".
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/pago
+Authorization: Bearer {{token}}
+
+### Caja: entregar (017/RF-14, RF-15).
+# Lista para entregar y pagado → Entregada; repetirlo responde 200. Sin pagar responde 400
+# "Cobra el pedido antes de entregarlo"; en otro estado, 400 "El pedido no se puede pasar de {desde} a Entregada".
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/entrega
+Authorization: Bearer {{token}}
