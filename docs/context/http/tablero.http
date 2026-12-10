@@ -1,0 +1,37 @@
+@baseUrl = http://localhost:5000
+@slug = la-esquina
+@sucursal = centro
+# Autocontenido: la petición "login" de abajo produce @token. Ejecútala primero, con las credenciales de un
+# administrador general, administrador de sucursal, cocinero o cajero (según el tablero). Sustituir los marcadores
+# sólo en local; no commitear datos reales.
+
+### Iniciar sesión. Produce el token de este archivo.
+# @name login
+POST {{baseUrl}}/api/r/{{slug}}/auth/login
+Content-Type: application/json
+
+{
+  "nombreUsuario": "<NOMBRE_USUARIO>",
+  "contrasena": "<CONTRASENA>"
+}
+
+### Token capturado para las peticiones siguientes
+@token = {{login.response.body.$.token}}
+
+### Tablero de Cocina (017/RF-01, RF-02, RF-03).
+# Roles: administrador general, administrador de sucursal y cocinero; el cajero recibe 403, sin sesión 401.
+# Responde 200 con { zonaHoraria, pedidos: [{ id, numero, canal, estado, creadoEn,
+#   lineas: [{ cantidad, nombrePlatillo, nombreVariante, opciones: [{ nombreGrupo, nombreOpcion }] }] }] }.
+# Sólo pedidos Confirmada y EnPreparacion de la sucursal, de cualquier día, por creadoEn ascendente. No incluye
+# cliente, teléfono ni importes. `canal` y `estado` salen como nombre del enum ("Web", "Confirmada").
+# Una sucursal no asignada al personal, inactiva o de otro restaurante recibe 404 "Sucursal no disponible".
+GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/cocina
+Authorization: Bearer {{token}}
+
+### Tablero de Caja (017/RF-10, RF-11, RF-03).
+# Roles: administrador general, administrador de sucursal y cajero; el cocinero recibe 403, sin sesión 401.
+# Responde 200 con { zonaHoraria, pedidos: [{ id, numero, canal, estado, creadoEn, nombreCliente, telefonoCliente,
+#   total, pagado, pagadoEn }] }. Pedidos Confirmada, EnPreparacion y ListaParaEntrega de la sucursal, de cualquier
+# día, por creadoEn ascendente. No incluye líneas. Mismo 404 por sucursal que Cocina.
+GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/caja
+Authorization: Bearer {{token}}

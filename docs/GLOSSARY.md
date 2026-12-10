@@ -828,3 +828,16 @@ Expiración del pedido (016/RF-12): `ExpirarPedidosPendientesCommand → int` (s
 con `CreadoEn` estrictamente anterior al límite, de todos los restaurantes. Lo envía `ServicioExpiracionPedidos` (WebApi, `BackgroundService`) cada
 `ServicioExpiracionPedidos.Periodo` = 60 s, con `PeriodicTimer` sobre `TimeProvider` y un ámbito de DI por vuelta; una vuelta que falla se registra
 como error y el servicio sigue.
+
+## TableroCocinaDto y TableroCajaDto
+
+Consultas del tablero de una sucursal (017/RF-01, RF-02, RF-03, RF-10, RF-11), ambas con `zonaHoraria` (IANA de la sucursal) y `pedidos` por
+`creadoEn` ascendente, de cualquier día (un pedido activo de ayer sigue en el tablero). `GET /api/r/{slug}/s/{sucursal}/tablero/cocina` →
+`TableroCocinaDto(ZonaHoraria, Pedidos: PedidoCocinaDto(Id, Numero, Canal, Estado, CreadoEn, Lineas: LineaCocinaDto(Cantidad, NombrePlatillo,
+NombreVariante, Opciones: OpcionCocinaDto(NombreGrupo, NombreOpcion))))` con los pedidos `Confirmada` y `EnPreparacion`, sin cliente ni importes
+(`administrador_general`, `administrador_sucursal`, `cocinero`; el cajero recibe 403). `GET …/tablero/caja` → `TableroCajaDto(ZonaHoraria, Pedidos:
+PedidoCajaDto(Id, Numero, Canal, Estado, CreadoEn, NombreCliente, TelefonoCliente, Total, Pagado, PagadoEn))` con `Confirmada`, `EnPreparacion` y
+`ListaParaEntrega`, sin líneas (`administrador_general`, `administrador_sucursal`, `cajero`; el cocinero recibe 403). `Canal` y `Estado` salen
+como nombre del enum. Sin token 401; sucursal no asignada, inactiva o de otro restaurante 404 `Sucursal no disponible`. Query/handler:
+`ObtenerTableroCocinaQuery`/`ObtenerTableroCocinaHandler` y `ObtenerTableroCajaQuery`/`ObtenerTableroCajaHandler` (`Application/Features/Tablero/`),
+sobre `IPedidoRepository.ListarActivosAsync` y `ObtenerZonaHorariaSucursalAsync`; `TableroController` (acciones de pago y estado en T-05).

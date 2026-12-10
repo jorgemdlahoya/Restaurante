@@ -340,3 +340,9 @@ generan código; apagado, `PedidoRegistradoRespuesta` (WebApi) lo omite del JSON
 Expiración (RF-12): `ExpirarPedidosPendientesCommand → int` → `ExpirarPendientesAsync(ahora − Pedido.PlazoConfirmacion)` (sólo `Web` pendientes,
 `CreadoEn < límite`, todos los restaurantes); `ServicioExpiracionPedidos` (WebApi, `BackgroundService`, `Periodo` = 60 s, ámbito por vuelta, el
 fallo de una vuelta se registra y no lo detiene).
+- **TableroCocinaDto / TableroCajaDto** (017/RF-01, RF-02, RF-03, RF-10, RF-11): `GET /api/r/{slug}/s/{sucursal}/tablero/cocina` →
+  `{ zonaHoraria, pedidos: [{ id, numero, canal, estado, creadoEn, lineas: [{ cantidad, nombrePlatillo, nombreVariante, opciones: [{ nombreGrupo,
+  nombreOpcion }] }] }] }` (pedidos `Confirmada` y `EnPreparacion`; administradores y cocinero, cajero 403) y `GET …/tablero/caja` →
+  `{ zonaHoraria, pedidos: [{ id, numero, canal, estado, creadoEn, nombreCliente, telefonoCliente, total, pagado, pagadoEn }] }` (`Confirmada`,
+  `EnPreparacion`, `ListaParaEntrega`; administradores y cajero, cocinero 403). Orden por `creadoEn` ascendente y sin acotar por día; `canal` y
+  `estado` como nombre del enum; 401 sin token y 404 `Sucursal no disponible` si la sucursal no es del personal.

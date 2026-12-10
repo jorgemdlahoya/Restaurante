@@ -121,9 +121,15 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
     /// <summary>Zona que devuelve <see cref="ObtenerZonaHorariaSucursalAsync"/>.</summary>
     public string ZonaHoraria { get; set; } = "America/Mexico_City";
 
-    public Task<IReadOnlyList<Pedido>> ListarActivosAsync(IReadOnlyCollection<EstadoPedido> estados, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<Pedido>>(
+    /// <summary>Estados pedidos en la última llamada a <see cref="ListarActivosAsync"/>.</summary>
+    public IReadOnlyCollection<EstadoPedido> EstadosSolicitados { get; private set; } = [];
+
+    public Task<IReadOnlyList<Pedido>> ListarActivosAsync(IReadOnlyCollection<EstadoPedido> estados, CancellationToken ct)
+    {
+        EstadosSolicitados = [.. estados];
+        return Task.FromResult<IReadOnlyList<Pedido>>(
             [.. almacen.Pedidos.Where(p => estados.Contains(p.Estado)).OrderBy(p => p.CreadoEn)]);
+    }
 
     public Task<string> ObtenerZonaHorariaSucursalAsync(CancellationToken ct) => Task.FromResult(ZonaHoraria);
 

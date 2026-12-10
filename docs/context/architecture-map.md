@@ -632,3 +632,11 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   (`MenuPublicoGrupoDto`, `MenuPublicoOpcionDto`, `MenuPublicoVarianteDto`; nulos en los `simple`). El handler reordena en memoria grupos
   (nombre ordinal, id) y opciones (orden, nombre ordinal, id) para no depender de la colación de Postgres, y no repite en una variante un
   grupo ya vinculado al platillo.
+
+## Consultas del tablero (feature 017, T-03)
+
+- `Application/Features/Tablero/ObtenerTableroCocina` y `ObtenerTableroCaja`: query + handler + DTO por tablero. Cada handler hace dos lecturas
+  (`IPedidoRepository.ListarActivosAsync(estados)` y `ObtenerZonaHorariaSucursalAsync`): Cocina pide `Confirmada` y `EnPreparacion`; Caja
+  suma `ListaParaEntrega`. Los DTO de Cocina no llevan cliente ni importes; los de Caja no llevan líneas. `Canal`/`Estado` salen con `ToString()`.
+- `TableroController` (`api/r/{slug}/s/{sucursal}/tablero`): `GET cocina` (`RequiereRol` administradores y cocinero) y `GET caja` (administradores
+  y cajero). El aislamiento por restaurante y sucursal lo dan los middlewares (404) y los filtros globales del repositorio.
