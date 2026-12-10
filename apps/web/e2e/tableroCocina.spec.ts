@@ -37,7 +37,10 @@ async function entrar(page: Page, rol: string, sucursales: { slug: string; nombr
   await page.getByLabel('Usuario').fill('ana');
   await page.getByLabel('Contraseña').fill('Clave-123');
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-  await expect(page).toHaveURL(/\/r\/la-esquina\/inicio$/);
+  // Con varias sucursales el login lleva primero a elegir sucursal (feature 004).
+  await expect(page).toHaveURL(
+    sucursales.length > 1 ? /\/r\/la-esquina\/elegir-sucursal$/ : /\/r\/la-esquina\/inicio$/,
+  );
 }
 
 async function abrirCocina(page: Page, pedidos: PedidoTableroSimulado[], acciones = [] as { status: number; title: string; detail: string }[]) {
