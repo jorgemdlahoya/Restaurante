@@ -150,6 +150,23 @@ npm run build    # tsc --noEmit && vite build
 `VITE_API_URL` (opcional) fija la URL base de la API; sin ella se usan rutas relativas con el proxy.
 Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de Vite en el puerto 5173.
 
+### Probar el tablero de Caja y Cocina en local (017)
+
+1. Levanta la base de datos y la API (compose o `dotnet run`, ver arriba) con `WHATSAPP_MODO_PRUEBAS=true`
+   para poder confirmar pedidos sin leer los logs de WhatsApp, y `npm run dev` en `apps/web`.
+2. Como administrador de plataforma crea un restaurante; entra como su administrador, crea una sucursal con
+   horario abierto, categorías y platillos.
+3. Abre en dos pestañas `http://localhost:5173/r/<slug>/tablero/cocina` y `.../tablero/caja` (con una sola
+   sucursal entran directo; con varias aparece el selector `Sucursal`). Cada pestaña mantiene su propia sesión
+   (`sessionStorage`): inicia sesión en ambas. También hay enlaces `Cocina` y `Caja` en el inicio.
+4. En una ventana sin sesión abre `http://localhost:5173/r/<slug>/s/<sucursal>`, arma un pedido, envíalo y
+   confírmalo con el código que muestra la página. El pedido aparece solo en ambas pestañas.
+5. En Cocina pulsa `Iniciar preparación` y `Lista`; en Caja cobra con `Pagado` → `Sí, cobrado` y entrega con
+   `Entregada`. Para ver la reconexión, detén la API: aparece `Sin conexión en tiempo real. Reconectando…` y,
+   al volver, el tablero se recarga solo. `Activar sonido` avisa con un tono cada pedido nuevo.
+
+Peticiones de ejemplo en `docs/context/http/tablero.http`.
+
 ## Ejecutar las pruebas
 
 - **Suite habitual** (`comando_test` de `harness.config.json`; no necesita Docker):
@@ -251,6 +268,12 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
     distinto y ve `Código incorrecto. Te quedan 2 intentos`; con el correcto ve `¡Pedido #1 confirmado!`. Comparte
     el arranque con `registroPedido.spec.ts` (`e2e-stack/arranquePedido.ts`). **Requiere `WHATSAPP_MODO_PRUEBAS=true`
     en el entorno de la API**; si no, falla con «Activa WHATSAPP_MODO_PRUEBAS=true en la API».
+  - `tablero.spec.ts` (017/RF-18, RF-21, RNF-01): el administrador general (una sola sucursal, entra directo)
+    abre `Cocina` y `Caja` en dos páginas con la misma sesión; el cliente envía su pedido y lo confirma con el
+    código del modo de pruebas (`confirmarPedidoConCodigo`, en `arranquePedido.ts`). El pedido aparece en Cocina
+    sin recargar en menos de 2 s tras confirmar; Cocina lo pasa a `En preparación` y a `Lista` y Caja lo refleja
+    sin recargar (`Lista para entregar`); en Caja `Entregada` está deshabilitado hasta cobrar con `Pagado` →
+    `Sí, cobrado`, y al entregar el pedido sale de ambos tableros. **Requiere `WHATSAPP_MODO_PRUEBAS=true`.**
 
   **La aceptación final (suite `e2e-stack`) necesita el modo de pruebas de WhatsApp encendido en la API del
   servidor donde corre.** En el `.env` de ese servidor pon `WHATSAPP_MODO_PRUEBAS=true` y recrea la API para que lo

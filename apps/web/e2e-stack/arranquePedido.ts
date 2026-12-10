@@ -118,3 +118,20 @@ export async function enviarPedido(cliente: Page, nombre: string, whatsApp: stri
   await cliente.getByRole('checkbox', { name: TEXTO_CONSENTIMIENTO }).check();
   await cliente.getByRole('button', { name: 'Enviar pedido' }).click();
 }
+
+const AVISO_MODO_PRUEBAS = /Modo de pruebas: tu código es (\d{4})/;
+
+/**
+ * En la página `Pedido #N registrado`, el cliente lee el código que el modo de pruebas muestra (necesita
+ * WHATSAPP_MODO_PRUEBAS=true en la API), lo escribe y confirma el pedido.
+ */
+export async function confirmarPedidoConCodigo(cliente: Page, numero: number) {
+  const aviso = cliente.getByText(AVISO_MODO_PRUEBAS);
+  if ((await aviso.count()) === 0) {
+    throw new Error('Activa WHATSAPP_MODO_PRUEBAS=true en la API');
+  }
+  const codigo = AVISO_MODO_PRUEBAS.exec((await aviso.textContent()) ?? '')![1];
+  await cliente.getByRole('textbox', { name: 'Código', exact: true }).fill(codigo);
+  await cliente.getByRole('button', { name: 'Confirmar pedido' }).click();
+  await expect(cliente.getByRole('heading', { level: 1, name: `¡Pedido #${numero} confirmado!` })).toBeVisible();
+}
