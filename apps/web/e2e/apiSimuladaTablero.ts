@@ -38,9 +38,11 @@ export type OpcionesTablero = {
   /** Cola de respuestas de error para las acciones; vacía = la acción se aplica al estado. */
   acciones?: RespuestaAccionSimulada[];
   zonaHoraria?: string;
+  /** Resultado del aviso por WhatsApp de la cancelación (018); por defecto `true`. */
+  avisoEnviado?: boolean;
 };
 
-export type PeticionTablero = { metodo: string; ruta: string };
+export type PeticionTablero = { metodo: string; ruta: string; cuerpo?: unknown };
 
 const ACTIVOS_COCINA: EstadoPedidoSimulado[] = ['Confirmada', 'EnPreparacion'];
 const ACTIVOS_CAJA: EstadoPedidoSimulado[] = ['Confirmada', 'EnPreparacion', 'ListaParaEntrega'];
@@ -104,11 +106,15 @@ async function simularTablero(page: Page, slug: string, sucursal: string, opcion
     });
   });
 
-  await page.route(new RegExp(`${base}/pedidos/([^/]+)/(preparacion|lista|pago|entrega)$`), async (route) => {
+  await page.route(new RegExp(`${base}/pedidos/([^/]+)/(preparacion|lista|pago|entrega|cancelacion)$`), async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     const partes = new URL(route.request().url()).pathname.split('/');
     const [id, accion] = [partes.at(-2)!, partes.at(-1)!];
-    peticiones.push({ metodo: 'POST', ruta: `${id}/${accion}` });
+    if (accion === 'cancelacion') {
+      peticiones.push({ metodo: 'POST', ruta: `${id}/${accion}`, cuerpo: route.request().postDataJSON() });
+    } else {
+      peticiones.push({ metodo: 'POST', ruta: `${id}/${accion}` });
+    }
     const error = errores.shift();
     if (error) {
       return route.fulfill({
@@ -126,6 +132,10 @@ async function simularTablero(page: Page, slug: string, sucursal: string, opcion
       pedido.pagadoEn = '2026-12-10T19:45:00Z';
     }
     if (accion === 'entrega') pedido.estado = 'Entregada';
+    if (accion === 'cancelacion') {
+      pedido.estado = 'Cancelada';
+      return json(route, 200, { id, estado: pedido.estado, pagado: pedido.pagado, avisoEnviado: opciones.avisoEnviado ?? true });
+    }
     return json(route, 200, { id, estado: pedido.estado, pagado: pedido.pagado, pagadoEn: pedido.pagadoEn });
   });
 
