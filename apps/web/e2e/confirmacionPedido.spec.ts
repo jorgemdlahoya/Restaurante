@@ -213,6 +213,7 @@ test('016/RF-17: sin reenvíos restantes no se ofrece reenviar', async ({ page }
 
   await expect(campoCodigo(page)).toBeVisible();
   await expect(reenviar(page)).toHaveCount(0);
+  await expect(page.getByText('Ya no puedes pedir más códigos para este pedido')).toBeVisible();
 });
 
 test('016/RF-17: si el envío falló se ofrece pedir otro', async ({ page }) => {
@@ -276,4 +277,73 @@ test('016/RF-17: un error de red no pierde lo escrito', async ({ page }) => {
   await expect(campoCodigo(page)).toHaveValue('4821');
   await botonConfirmar(page).click();
   await expect(page.getByRole('heading', { name: '¡Pedido #7 confirmado!' })).toBeVisible();
+});
+
+// Revisión final: sin reenvíos, modo de pruebas al recargar y estados posteriores a la confirmación.
+
+test('016/RF-17: sin reenvíos restantes se explica que no hay más códigos', async ({ page }) => {
+  await abrirConfirmacion(page, {
+    consulta: [
+      consultaDe(
+        pedidoPublico({
+          verificacion: { ...pedidoPublico().verificacion!, intentosRestantes: 0, reenviosRestantes: 0 },
+        }),
+      ),
+    ],
+  });
+
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Ya no puedes pedir más códigos para este pedido' }),
+  ).toBeVisible();
+  await expect(reenviar(page)).toHaveCount(0);
+  await expect(page.getByText('¿Tienes prisa? Escríbenos')).toBeVisible();
+});
+
+test('016/RF-18: tras reenviar en modo de pruebas, recargar no muestra un código viejo', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('__precargado')) {
+      sessionStorage.setItem(
+        'carrito:la-esquina:centro',
+        JSON.stringify({ v: 2, lineas: [{ varianteId: 'v-p-agua', opcionIds: [], cantidad: 2 }] }),
+      );
+      sessionStorage.setItem('__precargado', '1');
+    }
+  });
+  await simularBase(page, { reenvios: [{ tipo: 'reenviado', reenviosRestantes: 2, codigoPrueba: '1234' }] });
+  await simularRegistroPedido(page, 'la-esquina', 'centro', [
+    { tipo: 'registrado', pedido: pedidoRegistrado({ codigoPrueba: '4821' }) },
+  ]);
+  await page.goto('/r/la-esquina/s/centro/pedido');
+  await page.getByRole('textbox', { name: 'Nombre completo' }).fill('José Ñúñez');
+  await page.getByRole('textbox', { name: 'Número de WhatsApp' }).fill('55 1234 5678');
+  await page.getByRole('checkbox', { name: aviso().textoConsentimiento }).check();
+  await page.getByRole('button', { name: /Enviar pedido/ }).click();
+
+  await expect(page.getByText('Modo de pruebas: tu código es 4821')).toBeVisible();
+  await reenviar(page).click();
+  await expect(page.getByText('Modo de pruebas: tu código es 1234')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText('Pedido #7 registrado')).toBeVisible();
+  await expect(page.getByText('Modo de pruebas: tu código es 4821')).toHaveCount(0);
+});
+
+for (const estado of ['EnPreparacion', 'ListaParaEntrega', 'Entregada']) {
+  test(`016/RF-18: un pedido en ${estado} muestra la vista de confirmado`, async ({ page }) => {
+    await abrirConfirmacion(page, { consulta: [consultaDe(pedidoPublico({ estado, verificacion: null }))] });
+
+    await expect(page.getByRole('heading', { name: '¡Pedido #7 confirmado!' })).toBeVisible();
+    await expect(page.getByText('Este pedido ya no se puede confirmar')).toHaveCount(0);
+    await expect(campoCodigo(page)).toHaveCount(0);
+  });
+}
+
+test('016/RF-18: un pedido cancelado explica que ya no se puede confirmar', async ({ page }) => {
+  await abrirConfirmacion(page, {
+    consulta: [consultaDe(pedidoPublico({ estado: 'Cancelada', verificacion: null }))],
+  });
+
+  await expect(page.getByText('Este pedido ya no se puede confirmar')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /confirmado/ })).toHaveCount(0);
+  await expect(campoCodigo(page)).toHaveCount(0);
 });

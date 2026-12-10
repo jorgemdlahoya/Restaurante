@@ -218,6 +218,36 @@ public partial class RegistrarPedidoWebCodigoTests
         });
     }
 
+    [Fact(DisplayName = "016/RF-03: si el enviador agota su tiempo, el pedido queda registrado y el envío anotado como fallido")]
+    public async Task Envio_con_tiempo_agotado_conserva_el_pedido()
+    {
+        var clave = Guid.NewGuid();
+        _whatsApp.AgotarTiempo = true;
+
+        var resultado = await RegistrarAsync(clave, modoPruebas: true);
+
+        Assert.True(resultado.Creado);
+        Assert.False(resultado.Pedido.CodigoEnviado);
+        Assert.Equal(resultado.Pedido.Id, Assert.Single(_almacen.Pedidos).Id);
+        var verificacion = Assert.Single(_almacen.Verificaciones);
+        Assert.True(verificacion.UltimoEnvioFallido);
+        Assert.False(Assert.Single(_almacen.Envios).Exito);
+
+        var codigo = resultado.Pedido.CodigoPrueba!;
+        Assert.Single(_log.Entradas, e => e.Nivel == LogLevel.Error);
+        Assert.All(_log.Entradas, e =>
+        {
+            Assert.Null(e.Excepcion);
+            Assert.DoesNotContain(codigo, RegexGuid().Replace(e.Mensaje, string.Empty));
+        });
+
+        // El reintento idempotente refleja que el envío falló.
+        _whatsApp.AgotarTiempo = false;
+        var repetido = await RegistrarAsync(clave);
+        Assert.False(repetido.Creado);
+        Assert.False(repetido.Pedido.CodigoEnviado);
+    }
+
     [Fact(DisplayName = "016/RF-03: un conflicto al anotar el envío se registra y no deshace el registro")]
     public async Task Conflicto_al_anotar_el_envio_se_ignora()
     {

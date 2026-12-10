@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type FormEvent } from 'react';
-import { Link, useLocation, useOutletContext, useParams } from 'react-router';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
 import { ErrorApi } from '../api/cliente';
 import { formatearPrecio } from '../menu/precio';
 import type { Identidad } from '../restaurante/api';
@@ -25,6 +25,10 @@ export const PEDIDO_EXPIRADO = 'Tu pedido expiró. Vuelve a hacerlo';
 export const AVISO_LISTO = 'Te avisaremos por WhatsApp cuando esté listo para recoger';
 export const TIENES_PRISA = '¿Tienes prisa? Escríbenos';
 export const PEDIDO_NO_ENCONTRADO = 'Pedido no encontrado';
+export const SIN_REENVIOS = 'Ya no puedes pedir más códigos para este pedido';
+
+/** Estados en que el pedido ya fue confirmado (016/RF-18): se muestra la vista de confirmado. */
+const ESTADOS_CONFIRMADOS = new Set(['Confirmada', 'EnPreparacion', 'ListaParaEntrega', 'Entregada']);
 
 /** Estado con que `PedidoPagina` llega aquí tras registrar (016/RF-16): sólo para la primera vista. */
 export type EstadoNavegacionConfirmacion = { codigoEnviado?: boolean; codigoPrueba?: string };
@@ -40,7 +44,14 @@ export function ConfirmarPedidoPagina() {
   const identidad = useOutletContext<Identidad>();
   const { sucursal: slugSucursal = '', pedido: id = '' } = useParams();
   const slug = identidad.slug;
-  const estadoInicial = (useLocation().state ?? {}) as EstadoNavegacionConfirmacion;
+  const ubicacion = useLocation();
+  const navegar = useNavigate();
+  // El estado de navegación se lee una sola vez y se borra del historial: al recargar nunca reaparece un código de
+  // pruebas viejo (016/RF-17).
+  const [estadoInicial] = useState(() => (ubicacion.state ?? {}) as EstadoNavegacionConfirmacion);
+  useEffect(() => {
+    if (ubicacion.state) void navegar(ubicacion.pathname, { replace: true, state: null });
+  }, [ubicacion.state, ubicacion.pathname, navegar]);
   const consultas = useQueryClient();
   const clave = claveConsultaPedido(slug, slugSucursal, id);
 
@@ -124,6 +135,7 @@ export function ConfirmarPedidoPagina() {
   const datos = pedido.data;
   const verificacion = datos?.verificacion ?? null;
   const envioFallido = verificacion ? verificacion.ultimoEnvioFallido : estadoInicial.codigoEnviado === false;
+  const sinReenvios = verificacion !== null && verificacion.reenviosRestantes === 0;
 
   return (
     <div className={estilos.pagina}>
@@ -143,7 +155,7 @@ export function ConfirmarPedidoPagina() {
           </div>
         )}
 
-        {datos?.estado === 'Confirmada' && (
+        {datos && ESTADOS_CONFIRMADOS.has(datos.estado) && (
           <section className={estilos.tarjeta} aria-live="polite">
             <h1 className={estilos.titulo}>¡Pedido #{datos.numero} confirmado!</h1>
             <p className={estilos.total}>
@@ -153,7 +165,7 @@ export function ConfirmarPedidoPagina() {
           </section>
         )}
 
-        {datos && datos.estado !== 'Confirmada' && datos.estado !== 'PendienteConfirmacion' && (
+        {datos && !ESTADOS_CONFIRMADOS.has(datos.estado) && datos.estado !== 'PendienteConfirmacion' && (
           <section className={estilos.tarjeta} aria-live="polite">
             <h1 className={estilos.titulo}>Pedido #{datos.numero}</h1>
             <p className={estilos.aviso}>{datos.estado === 'Expirada' ? PEDIDO_EXPIRADO : 'Este pedido ya no se puede confirmar'}</p>
@@ -209,7 +221,12 @@ export function ConfirmarPedidoPagina() {
               </button>
             </form>
 
-            {(verificacion === null || verificacion.reenviosRestantes > 0) && (
+            {sinReenvios ? (
+              // 016/RF-17: sin reenvíos se explica el motivo (RF-10) en lugar de ofrecer el botón.
+              <p role="status" className={estilos.error}>
+                {SIN_REENVIOS}
+              </p>
+            ) : (
               <button
                 type="button"
                 className={estilos.reenviar}
@@ -219,7 +236,7 @@ export function ConfirmarPedidoPagina() {
                 {verificacion ? `Reenviar código (te quedan ${verificacion.reenviosRestantes})` : 'Reenviar código'}
               </button>
             )}
-            {errorReenvio && (
+            {errorReenvio && !(sinReenvios && errorReenvio === SIN_REENVIOS) && (
               <p role="alert" className={estilos.error}>
                 {errorReenvio}
               </p>

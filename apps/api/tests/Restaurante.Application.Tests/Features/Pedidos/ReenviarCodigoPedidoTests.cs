@@ -186,6 +186,31 @@ public partial class ReenviarCodigoPedidoTests
         Assert.DoesNotContain(_log.Entradas, e => e.Mensaje.Contains("Tu código", StringComparison.Ordinal));
     }
 
+    [Fact(DisplayName = "016/RF-10: si el enviador agota su tiempo, el reenvío responde codigoEnviado false y no se descuenta")]
+    public async Task Reenvio_con_tiempo_agotado_no_se_descuenta()
+    {
+        _whatsApp.AgotarTiempo = true;
+
+        var reenviado = await ReenviarAsync(modoPruebas: true);
+
+        Assert.False(reenviado.CodigoEnviado);
+        Assert.Equal(VerificacionPedido.Reenvios, reenviado.ReenviosRestantes);
+        Assert.True(_verificacion.UltimoEnvioFallido);
+        Assert.False(Assert.Single(_almacen.Envios).Exito);
+
+        var codigo = reenviado.CodigoPrueba!;
+        Assert.Single(_log.Entradas, e => e.Nivel == Microsoft.Extensions.Logging.LogLevel.Error);
+        Assert.All(_log.Entradas, e =>
+        {
+            Assert.Null(e.Excepcion);
+            Assert.DoesNotContain("Tu código", e.Mensaje, StringComparison.Ordinal);
+            Assert.DoesNotContain(codigo, RegexGuid().Replace(e.Mensaje, string.Empty));
+        });
+    }
+
+    [GeneratedRegex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")]
+    private static partial Regex RegexGuid();
+
     [Fact(DisplayName = "016/RF-11: el reenvío respeta el límite por teléfono")]
     public async Task Reenvio_respeta_limite_por_telefono()
     {

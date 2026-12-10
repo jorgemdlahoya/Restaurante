@@ -88,4 +88,6 @@ GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/pedidos/{{registrarPedido.response
 #     "Inténtalo de nuevo" (la concurrencia no cedió tras 3 recargas; no se envió nada).
 # 429 title "Demasiadas solicitudes", detail "Demasiados códigos para este número. Inténtalo más tarde": ya hubo 5
 #     envíos con éxito a ese teléfono en la última hora en el restaurante; no escribe ni envía nada (RF-11).
+#     El límite por teléfono se comprueba antes que los reenvíos del pedido: si ya no quedan reenvíos y el teléfono
+#     también llegó a su límite, la respuesta es este 429, no el 409 "Ya no puedes pedir más códigos…".
 POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/pedidos/{{registrarPedido.response.body.id}}/codigo

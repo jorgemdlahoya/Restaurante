@@ -76,8 +76,10 @@ public sealed class ServicioCodigoPedido(
 
             motivo = "el enviador no lo aceptó";
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
+            // Una OperationCanceledException sin cancelación pedida (p. ej. el timeout de un HttpClient) es un envío
+            // fallido: el pedido ya está guardado y el fallo debe quedar anotado (RF-03, RF-10).
             // Sólo el tipo: el mensaje de la excepción podría incluir el texto con el código (Art. 1.5).
             motivo = ex.GetType().Name;
         }

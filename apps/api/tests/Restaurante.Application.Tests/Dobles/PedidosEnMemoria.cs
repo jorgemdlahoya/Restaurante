@@ -244,6 +244,9 @@ public sealed class EnviadorWhatsAppPrueba : IEnviadorWhatsApp
 
     public bool Lanzar { get; set; }
 
+    /// <summary>Lanza <see cref="TaskCanceledException"/>, como un <c>HttpClient</c> que agota su tiempo.</summary>
+    public bool AgotarTiempo { get; set; }
+
     public Task<bool> EnviarAsync(string numeroSucursal, string telefonoCliente, string texto, CancellationToken ct)
     {
         // Como un cliente HTTP real: un token cancelado aborta el envío.
@@ -251,6 +254,11 @@ public sealed class EnviadorWhatsAppPrueba : IEnviadorWhatsApp
         if (Lanzar)
         {
             throw new InvalidOperationException("Fallo simulado al enviar: " + texto);
+        }
+
+        if (AgotarTiempo)
+        {
+            throw new TaskCanceledException("Tiempo agotado al enviar: " + texto);
         }
 
         if (Fallar)

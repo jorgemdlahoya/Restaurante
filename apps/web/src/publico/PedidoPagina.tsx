@@ -55,7 +55,8 @@ export function PedidoPagina() {
   const slug = identidad.slug;
   const [carrito, setCarrito] = useState<LineaCarrito[]>(() => leerCarrito(slug, slugSucursal));
   const [hayQuitados, setHayQuitados] = useState(false);
-  const [registrado, setRegistrado] = useState<PedidoRegistrado | null>(null);
+  // Oculta el formulario y el carrito vacío mientras se navega a la confirmación (016/RF-16).
+  const [registrado, setRegistrado] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
   const [cambios, setCambios] = useState<string[] | null>(null);
   const consultas = useQueryClient();
@@ -107,7 +108,7 @@ export function PedidoPagina() {
     actualizar([]);
     setErrorEnvio(null);
     setCambios(null);
-    setRegistrado(pedido);
+    setRegistrado(true);
     const estado: EstadoNavegacionConfirmacion = {
       codigoEnviado: pedido.codigoEnviado,
       codigoPrueba: pedido.codigoPrueba,
