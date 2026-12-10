@@ -34,6 +34,11 @@
       "estado": "hecha",
       "fecha": "2026-12-10T08:13:56",
       "commit": "67e8f26158ac82be50f0d839771239da9544bb34"
+    },
+    "T-08": {
+      "estado": "hecha",
+      "fecha": "2026-12-10T12:20:32",
+      "commit": "839c349384f7010dc3cf16e71a3aebf871f2434a"
     }
   },
   "aceptadas": {}
