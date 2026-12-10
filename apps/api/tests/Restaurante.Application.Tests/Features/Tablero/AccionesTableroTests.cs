@@ -1,4 +1,5 @@
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
+using Restaurante.Application.Tests.Comun;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Application.Features.Tablero.Acciones;
@@ -15,14 +16,14 @@ public sealed class AccionesTableroTests
     private readonly AlmacenPedidos _almacen = new();
     private readonly PedidoRepositoryEnMemoria _repo;
     private readonly NotificadorTableroEspia _notificador = new();
-    private readonly EnviadorWhatsAppPrueba _whatsApp = new();
+    private readonly LoggerGrabador<AccionTablero> _log = new();
     private readonly RelojFijoProveedor _tiempo = new(Ahora);
     private readonly AccionTablero _accion;
 
     public AccionesTableroTests()
     {
         _repo = new PedidoRepositoryEnMemoria(_almacen);
-        _accion = new AccionTablero(_repo, _notificador, NullLogger<AccionTablero>.Instance);
+        _accion = new AccionTablero(_repo, _notificador, _log);
     }
 
     private Pedido Sembrar(EstadoPedido estado, bool pagado = false)
@@ -59,8 +60,8 @@ public sealed class AccionesTableroTests
             aviso);
     }
 
-    [Fact(DisplayName = "017/RF-07: marcar lista guarda, notifica y no envía nada al cliente")]
-    public async Task Marcar_lista_guarda_notifica_y_no_envia_nada_al_cliente()
+    [Fact(DisplayName = "017/RF-07: marcar lista guarda y notifica")]
+    public async Task Marcar_lista_guarda_y_notifica()
     {
         var pedido = Sembrar(EstadoPedido.EnPreparacion);
 
@@ -70,7 +71,6 @@ public sealed class AccionesTableroTests
         Assert.Equal("ListaParaEntrega", dto.Estado);
         Assert.Equal(1, _repo.Guardados);
         Assert.Single(_notificador.Avisos);
-        Assert.Empty(_whatsApp.Mensajes);
     }
 
     [Fact(DisplayName = "017/RF-13: cobrar usa la hora del TimeProvider y repetirlo no guarda ni notifica")]
@@ -164,6 +164,12 @@ public sealed class AccionesTableroTests
         Assert.Equal("EnPreparacion", dto.Estado);
         Assert.Equal(1, _repo.Guardados);
         Assert.Single(_notificador.Avisos);
+        var (nivel, mensaje, _) = Assert.Single(_log.Entradas);
+        Assert.Equal(LogLevel.Warning, nivel);
+        Assert.Contains(pedido.Id.ToString(), mensaje);
+        Assert.DoesNotContain("Ana", mensaje);
+        Assert.DoesNotContain("López", mensaje);
+        Assert.DoesNotContain("+525512345678", mensaje);
     }
 
     [Fact(DisplayName = "017/RF-06: el validador rechaza un id vacío")]
