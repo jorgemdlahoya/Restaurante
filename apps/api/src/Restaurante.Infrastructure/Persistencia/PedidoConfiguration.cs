@@ -35,6 +35,11 @@ public sealed class PedidoConfiguration : IEntityTypeConfiguration<Pedido>
         builder.Property(p => p.PagadoEn).HasColumnName("pagado_en");
         builder.HasIndex(p => new { p.SucursalId, p.Estado }).HasDatabaseName("ix_pedidos_sucursal_estado");
 
+        // 018: cancelación; el usuario no lleva clave foránea (nulo cuando cancela el cliente).
+        builder.Property(p => p.CanceladoEn).HasColumnName("cancelado_en");
+        builder.Property(p => p.CanceladoPorUsuarioId).HasColumnName("cancelado_por_usuario_id");
+        builder.Property(p => p.MotivoCancelacion).HasColumnName("motivo_cancelacion").HasMaxLength(Pedido.MaxMotivoCancelacion);
+
         // 016: la carrera confirmar/expirar se resuelve con concurrencia optimista sobre xmin (columna de sistema).
         builder.Property<uint>("xmin").IsRowVersion();
 
