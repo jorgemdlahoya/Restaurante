@@ -21,19 +21,21 @@ public static class PedidoPorConfirmar
     /// <summary>
     /// Exige un pedido en <c>PendienteConfirmacion</c> dentro de su plazo. <c>Expirada</c> responde «Tu pedido expiró»;
     /// cualquier otro estado (también <c>Confirmada</c>: quien lo admita lo trata antes), «Este pedido ya no se puede
-    /// confirmar»; un pendiente vencido se expira, se guarda y responde «Tu pedido expiró».
+    /// confirmar» (o <paramref name="mensajeOtroEstado"/>, p. ej. «Este pedido ya no se puede cancelar» en 018); un
+    /// pendiente vencido se expira, se guarda y responde «Tu pedido expiró».
     /// </summary>
     /// <exception cref="ConflictoException">El pedido no admite confirmación ni códigos nuevos.</exception>
     /// <exception cref="ConflictoConcurrenciaException">Otro proceso cambió el pedido mientras se expiraba.</exception>
     public static async Task ExigirPendienteAsync(
-        Pedido pedido, DateTimeOffset ahora, IVerificacionPedidoRepository verificaciones, CancellationToken ct)
+        Pedido pedido, DateTimeOffset ahora, IVerificacionPedidoRepository verificaciones, CancellationToken ct,
+        string mensajeOtroEstado = MensajesVerificacion.NoSePuedeConfirmar)
     {
         switch (pedido.Estado)
         {
             case EstadoPedido.Expirada:
                 throw new ConflictoException(MensajesVerificacion.PedidoExpirado);
             case not EstadoPedido.PendienteConfirmacion:
-                throw new ConflictoException(MensajesVerificacion.NoSePuedeConfirmar);
+                throw new ConflictoException(mensajeOtroEstado);
         }
 
         if (pedido.VencioConfirmacion(ahora))

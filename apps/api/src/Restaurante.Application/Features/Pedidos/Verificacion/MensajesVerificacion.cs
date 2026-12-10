@@ -11,6 +11,7 @@ public static class MensajesVerificacion
     public const string PideCodigoNuevo = "Pide un código nuevo";
     public const string PedidoExpirado = "Tu pedido expiró. Vuelve a hacerlo";
     public const string NoSePuedeConfirmar = "Este pedido ya no se puede confirmar";
+    public const string NoSePuedeCancelar = "Este pedido ya no se puede cancelar";
     public const string IntentaloDeNuevo = "Inténtalo de nuevo";
 
     public static string CodigoIncorrecto(int intentosRestantes) =>
