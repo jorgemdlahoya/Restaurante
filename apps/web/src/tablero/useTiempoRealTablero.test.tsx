@@ -13,10 +13,16 @@ type Doble = {
   manejadores: Record<string, (...a: unknown[]) => void>;
   reconectando: (() => void)[];
   reconectado: (() => void)[];
-  cerrado: (() => void)[];
+  cerrado: ((error?: Error) => void)[];
   start: ReturnType<typeof vi.fn>;
   stop: ReturnType<typeof vi.fn>;
 };
+/** Lo que lanza el cliente real: sin `statusCode`, con el 401 sólo en el texto. */
+function errorNegociacion401() {
+  const e = new Error("Failed to complete negotiation with the server: Error: Unauthorized: Status code '401'");
+  (e as Error & { errorType: string }).errorType = 'FailedToNegotiateWithServerError';
+  return e;
+}
 const conexiones: Doble[] = [];
 let fallosDeInicio: unknown[] = [];
 
@@ -44,7 +50,7 @@ vi.mock('@microsoft/signalr', () => {
         on: (n: string, f: (...a: unknown[]) => void) => (d.manejadores[n] = f),
         onreconnecting: (f: () => void) => d.reconectando.push(f),
         onreconnected: (f: () => void) => d.reconectado.push(f),
-        onclose: (f: () => void) => d.cerrado.push(f),
+        onclose: (f: (error?: Error) => void) => d.cerrado.push(f),
         start: d.start,
         stop: d.stop,
       };
@@ -132,7 +138,7 @@ describe('useTiempoRealTablero', () => {
   it('017/RF-21: un 401 en la negociación marca la sesión como inválida', async () => {
     const aviso = vi.fn();
     const cancelar = alSesionInvalida(aviso);
-    fallosDeInicio = [{ statusCode: 401 }];
+    fallosDeInicio = [errorNegociacion401()];
     montar();
     await vaciar();
     expect(aviso).toHaveBeenCalledTimes(1);
@@ -140,6 +146,35 @@ describe('useTiempoRealTablero', () => {
       await vi.advanceTimersByTimeAsync(60000);
     });
     expect(conexiones[0].start).toHaveBeenCalledTimes(1);
+    cancelar();
+  });
+
+  it('017/RF-21: un 401 al reconectar marca la sesión como inválida y deja de reintentar', async () => {
+    const aviso = vi.fn();
+    const cancelar = alSesionInvalida(aviso);
+    montar();
+    await vaciar();
+    // Cierre con 401 (la reconexión automática se rindió).
+    await act(async () => conexiones[0].cerrado.forEach((f) => f(errorNegociacion401())));
+    expect(aviso).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60000);
+    });
+    expect(conexiones[0].start).toHaveBeenCalledTimes(1);
+
+    // Reinicio tras un cierre normal que falla con 401.
+    aviso.mockClear();
+    const otra = montar('norte');
+    await vaciar();
+    const n = conexiones.length - 1;
+    fallosDeInicio = [errorNegociacion401()];
+    await act(async () => conexiones[n].cerrado.forEach((f) => f(undefined)));
+    expect(aviso).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60000);
+    });
+    expect(conexiones[n].start).toHaveBeenCalledTimes(2);
+    otra.unmount();
     cancelar();
   });
 

@@ -19,7 +19,13 @@ const PAUTA_MS = [0, 2_000, 5_000, 10_000];
 const RETARDO_FINAL_MS = 30_000;
 const retardo = (intento: number) => PAUTA_MS[intento] ?? RETARDO_FINAL_MS;
 
-const esNoAutorizado = (error: unknown) => (error as { statusCode?: number } | null)?.statusCode === 401;
+// El cliente real envuelve el HttpError de la negociación en FailedToNegotiateWithServerError, sin
+// `statusCode`: el 401 sólo sobrevive en el texto ("...: Status code '401'").
+const esNoAutorizado = (error: unknown) => {
+  if (!error || typeof error !== 'object') return false;
+  const { statusCode, message } = error as { statusCode?: number; message?: unknown };
+  return statusCode === 401 || (typeof message === 'string' && /Status code '401'/.test(message));
+};
 
 /**
  * Conexión SignalR al tablero de una sucursal (RF-21). Cada aviso `PedidoCambio` invalida la consulta de la
@@ -69,10 +75,15 @@ export function useTiempoRealTablero({ slug, sucursal, vista, alAvisar }: Opcion
       invalidar();
     });
     // Si la reconexión automática se agotara o la conexión se cerrara, se reinicia con la misma pauta.
-    conexion.onclose(() => {
+    conexion.onclose((error) => {
       if (!activo) return;
       huboCaida = true;
       setConectado(false);
+      if (esNoAutorizado(error)) {
+        activo = false;
+        notificarSesionInvalida();
+        return;
+      }
       void iniciar(0);
     });
 
@@ -83,6 +94,7 @@ export function useTiempoRealTablero({ slug, sucursal, vista, alAvisar }: Opcion
       } catch (error) {
         if (!activo) return;
         if (esNoAutorizado(error)) {
+          activo = false;
           notificarSesionInvalida();
           return;
         }
