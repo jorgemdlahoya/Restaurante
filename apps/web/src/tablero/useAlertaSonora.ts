@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const CLAVE = 'tablero.sonido';
 
@@ -39,6 +39,23 @@ export function useAlertaSonora(): { activado: boolean; alternar: () => void; so
       return null;
     }
   }, []);
+
+  // Tras recargar con el sonido activado no hubo gesto: el contexto queda suspendido hasta el primer toque
+  // o tecla, que lo crea y lo reanuda (RF-22).
+  useEffect(() => {
+    if (!activado) return;
+    const alGesto = () => {
+      obtenerContexto();
+      quitar();
+    };
+    const quitar = () => {
+      document.removeEventListener('pointerdown', alGesto);
+      document.removeEventListener('keydown', alGesto);
+    };
+    document.addEventListener('pointerdown', alGesto);
+    document.addEventListener('keydown', alGesto);
+    return quitar;
+  }, [activado, obtenerContexto]);
 
   const alternar = useCallback(() => {
     const nuevo = !activadoRef.current;

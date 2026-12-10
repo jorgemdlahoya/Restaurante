@@ -46,6 +46,30 @@ describe('useAlertaSonora', () => {
     expect(sessionStorage.getItem('tablero.sonido')).toBeNull();
   });
 
+  it('017/RF-22: tras recargar con el sonido activado, el primer gesto reanuda el audio', () => {
+    sessionStorage.setItem('tablero.sonido', '1');
+    const { unmount } = renderHook(() => useAlertaSonora());
+    expect(resume).not.toHaveBeenCalled();
+    act(() => {
+      document.dispatchEvent(new Event('pointerdown'));
+    });
+    expect(resume).toHaveBeenCalledTimes(1);
+    // El oyente es de un solo uso.
+    act(() => {
+      document.dispatchEvent(new Event('keydown'));
+    });
+    expect(resume).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
+  it('017/RF-22: el oyente del primer gesto se retira al desmontar', () => {
+    sessionStorage.setItem('tablero.sonido', '1');
+    const { unmount } = renderHook(() => useAlertaSonora());
+    unmount();
+    document.dispatchEvent(new Event('pointerdown'));
+    expect(resume).not.toHaveBeenCalled();
+  });
+
   it('017/RF-22: sonar no reproduce nada con el sonido desactivado', () => {
     const { result } = renderHook(() => useAlertaSonora());
     act(() => result.current.sonar());
