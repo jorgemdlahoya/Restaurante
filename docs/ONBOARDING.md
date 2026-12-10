@@ -41,7 +41,10 @@ ejecutar las pruebas. Todos los comandos se ejecutan desde la **raíz del reposi
    (017) reciben los avisos en tiempo real por un WebSocket de SignalR
    (`/api/r/{slug}/s/{sucursal}/tablero/tiempo-real`) a través del mismo proxy: `nginx.conf` reenvía
    `Upgrade`/`Connection` en `/api/` (HTTP/1.1, `proxy_read_timeout 1h`). Si pones otro proxy delante,
-   también debe dejar pasar WebSocket; si no, SignalR cae a LongPolling.
+   también debe dejar pasar WebSocket; si no, SignalR cae a LongPolling. El WebSocket lleva el JWT en la query
+   (`?access_token=`): `nginx.conf` lo sustituye por `[redactado]` en su access log (`log_format sin_token`) y
+   cualquier proxy delante debe hacer lo mismo. El error log de nginx, con el nivel `error`, sí cita la URL
+   completa de las peticiones que fallan contra la API: no lo envíes a un agregador compartido.
 
 4. Comprueba que está viva:
 
