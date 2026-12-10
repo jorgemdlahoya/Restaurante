@@ -21,6 +21,7 @@ import { RutaProtegida } from './rutas/RutaProtegida';
 import { DetalleSucursalPagina } from './sucursales/DetalleSucursalPagina';
 import { ElegirSucursalPagina } from './sucursales/ElegirSucursalPagina';
 import { SucursalesPagina } from './sucursales/SucursalesPagina';
+import { TableroCajaPagina } from './tablero/TableroCajaPagina';
 import { TableroCocinaPagina } from './tablero/TableroCocinaPagina';
 import { UsuariosPagina } from './usuarios/UsuariosPagina';
 
@@ -55,6 +56,7 @@ export const rutas: RouteObject[] = [
       { path: 'menu/modificadores/:grupoId/opciones', element: <OpcionesPagina /> },
       { path: 'disponibilidad', element: <DisponibilidadPagina /> },
       { path: 'tablero/cocina', element: <TableroCocinaPagina /> },
+      { path: 'tablero/caja', element: <TableroCajaPagina /> },
       { path: 'menu/platillos/:platilloId/modificadores', element: <ModificadoresPlatilloPagina /> },
       { path: 'menu/categorias/:categoriaId/platillos', element: <PlatillosPagina /> },
       { path: 'menu/platillos/:platilloId/variantes', element: <VariantesPagina /> },

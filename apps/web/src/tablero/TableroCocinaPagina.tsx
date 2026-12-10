@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router';
 import type { Rol } from '../api/auth';
 import { mensajeDeError } from '../menu/mensajeError';
@@ -8,15 +8,11 @@ import { MarcoRestaurante } from '../restaurante/MarcoRestaurante';
 import { RutaProtegida } from '../rutas/RutaProtegida';
 import { useSesion } from '../sesion/ProveedorSesion';
 import { claveTablero, iniciarPreparacion, marcarLista, obtenerCocina } from './apiTablero';
-import { BarraTablero } from './BarraTablero';
 import { mensajeDeAccion } from './presentacion';
-import { SelectorSucursalTablero } from './SelectorSucursalTablero';
 import estilos from './TableroPagina.module.css';
 import { TarjetaCocina, type AccionCocina } from './TarjetaCocina';
-import { useAlertaSonora } from './useAlertaSonora';
-import { useSucursalTablero } from './useSucursalTablero';
-import { useTiempoRealTablero } from './useTiempoRealTablero';
 import { useReloj } from './useReloj';
+import { VistaTablero } from './VistaTablero';
 
 export const ROLES_COCINA: Rol[] = ['administrador_general', 'administrador_sucursal', 'cocinero'];
 export const VACIO_COCINA = 'No hay pedidos por preparar';
@@ -27,56 +23,11 @@ export function TableroCocinaPagina() {
   return (
     <RutaProtegida roles={ROLES_COCINA} slug={identidad.slug}>
       <MarcoRestaurante identidad={identidad} sinSelectorSucursal>
-        <Cocina slugRestaurante={identidad.slug} />
+        <VistaTablero slugRestaurante={identidad.slug} titulo="Cocina" vista="cocina">
+          {(sucursal) => <PedidosCocina slugRestaurante={identidad.slug} sucursal={sucursal} />}
+        </VistaTablero>
       </MarcoRestaurante>
     </RutaProtegida>
-  );
-}
-
-function Cocina({ slugRestaurante }: { slugRestaurante: string }) {
-  const { sucursales, sucursal, elegir, error } = useSucursalTablero(slugRestaurante);
-  if (!sucursal) {
-    return (
-      <>
-        <h1 className={estilos.titulo}>Cocina</h1>
-        {error && <p role="alert">{mensajeDeError(error, 'No se pudieron cargar las sucursales.')}</p>}
-        {sucursales && sucursales.length === 0 ? <p>No tienes sucursales activas.</p> : !error && <p>Cargando…</p>}
-      </>
-    );
-  }
-  // Cambiar de sucursal monta de nuevo la vista: cierra la conexión anterior y abre la de la nueva.
-  return (
-    <VistaCocina
-      key={sucursal.slug}
-      slugRestaurante={slugRestaurante}
-      sucursal={sucursal.slug}
-      selector={<SelectorSucursalTablero sucursales={sucursales ?? []} valor={sucursal.slug} onCambiar={elegir} />}
-    />
-  );
-}
-
-function VistaCocina({ slugRestaurante, sucursal, selector }: { slugRestaurante: string; sucursal: string; selector: ReactNode }) {
-  const sonido = useAlertaSonora();
-  // Un pedido nuevo suena si el sonido está activado (RF-22).
-  const { conectado } = useTiempoRealTablero({
-    slug: slugRestaurante,
-    sucursal,
-    vista: 'cocina',
-    alAvisar: (tipo) => {
-      if (tipo === 'nuevo') sonido.sonar();
-    },
-  });
-  return (
-    <>
-      <BarraTablero
-        titulo="Cocina"
-        selector={selector}
-        sonidoActivado={sonido.activado}
-        onAlternarSonido={sonido.alternar}
-        conectado={conectado}
-      />
-      <PedidosCocina slugRestaurante={slugRestaurante} sucursal={sucursal} />
-    </>
   );
 }
 

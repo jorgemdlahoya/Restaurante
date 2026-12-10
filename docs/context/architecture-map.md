@@ -494,7 +494,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `src/App.tsx`: enrutador (`react-router`; exporta `rutas`). Rutas: `/` (redirige a `/plataforma/login`),
   `/plataforma/login`, `/plataforma/restaurantes` (`RutaProtegida`, rol `administrador_plataforma`),
   `/r/:slug` con índice `DirectorioPagina` (portada pública, sin `RutaProtegida`), `s/:sucursal` (`SucursalPublicaPagina`, pública) e hijas `login`, `inicio`, `elegir-sucursal`, `sucursales`, `sucursales/:sucursal`, `usuarios`, `menu/categorias` y
-  `menu/categorias/:categoriaId/platillos`, `menu/platillos/:platilloId/variantes`, `menu/platillos/:platilloId/modificadores`, `menu/modificadores` y `disponibilidad` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
+  `menu/categorias/:categoriaId/platillos`, `menu/platillos/:platilloId/variantes`, `menu/platillos/:platilloId/modificadores`, `menu/modificadores`, `disponibilidad`, `tablero/cocina` y `tablero/caja` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
 - `src/api/`: `cliente.ts` (`pedirApi`, `ErrorApi`, `urlApi`; el token se pasa en cada llamada, nunca
   implícito; `TITULO_SESION_INVALIDA` y `alSesionInvalida`, que avisa a los suscritos cuando una petición con
   token recibe 401 "Sesión no válida") y `auth.ts` (login de plataforma y de restaurante).
@@ -669,3 +669,19 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   Se detiene al desmontar o al cambiar de sucursal; devuelve `{ conectado }`.
 - `apps/web/src/tablero/useAlertaSonora.ts`: `{ activado, alternar, sonar }`; `sessionStorage` `tablero.sonido`; `alternar` crea/reanuda el
   `AudioContext` (requiere gesto) y `sonar` emite dos tonos con `OscillatorNode` sólo si está activado. Todo acceso al almacenamiento y al audio va en `try/catch`.
+
+## Pantallas de Cocina y Caja (feature 017, T-08 y T-09)
+
+- Rutas `/r/{slug}/tablero/cocina` (`TableroCocinaPagina`, `ROLES_COCINA`: administradores y cocinero) y `/r/{slug}/tablero/caja`
+  (`TableroCajaPagina`, `ROLES_CAJA`: administradores y cajero); `InicioRestaurante` enlaza "Cocina" y "Caja" según esos roles (RF-23).
+- `VistaTablero`: parte común de las dos vistas. `useSucursalTablero` elige la sucursal (el general, todas las activas; el resto, las de
+  `mi-sesion`) y la recuerda en `sessionStorage` `tablero.sucursal.{slug}`; `SelectorSucursalTablero` sólo aparece con más de una. La vista de
+  la sucursal se monta con `key` = sucursal, así que cambiarla cierra la conexión anterior. Abre `useTiempoRealTablero` y `useAlertaSonora`
+  (un aviso `nuevo` llama a `sonar()`); `BarraTablero` muestra título, selector, "Activar sonido" / "Silenciar" y el aviso de conexión.
+- Cocina: `TarjetaCocina` (número, hora `HH:mm` en la zona recibida, canal, `hace {n} min` con `useReloj(30 s)`, estado, líneas y
+  opciones; "Iniciar preparación" / "Lista"). Caja: `PedidoCaja` (cliente, teléfono, total con `formatearPrecio`, "Por cobrar" / "Pagado";
+  "Entregada" deshabilitado con "Cobra antes de entregar" mientras no esté cobrado) y `DialogoCobro` (confirmación del cobro).
+- Acciones con `useMutation`: el botón se deshabilita mientras espera, el `detail` del servidor se muestra en la tarjeta del pedido y siempre
+  se invalida la consulta de la vista (`claveTablero`). Textos visibles comunes en `presentacion.ts` (`NOMBRES_ESTADO`, `NOMBRES_CANAL`).
+- Pruebas simuladas: `e2e/apiSimuladaTablero.ts` (estado en memoria compartido por las dos vistas, cola de errores de las acciones) y
+  `e2e/hubSimulado.ts` (negociación con `page.route`, servidor SignalR con `page.routeWebSocket`, protocolo JSON con separador `\x1e`).

@@ -1,0 +1,68 @@
+import { formatearPrecio } from '../menu/precio';
+import type { PedidoCaja as Pedido } from './apiTablero';
+import estilos from './PedidoCaja.module.css';
+import { horaEnZona, NOMBRES_CANAL, NOMBRES_ESTADO } from './presentacion';
+
+export const AVISO_COBRA_ANTES = 'Cobra antes de entregar';
+
+type Props = {
+  pedido: Pedido;
+  zonaHoraria: string;
+  ocupado: boolean;
+  error?: string;
+  /** Abre la confirmación de cobro (RF-16). */
+  onCobrar: () => void;
+  onEntregar: () => void;
+};
+
+/** Un pedido en la vista Caja (RF-12, RF-16, RF-17). */
+export function PedidoCaja({ pedido, zonaHoraria, ocupado, error, onCobrar, onEntregar }: Props) {
+  const lista = pedido.estado === 'ListaParaEntrega';
+  const idAviso = `cobra-antes-${pedido.id}`;
+  return (
+    <article aria-label={`Pedido #${pedido.numero}`} className={estilos.pedido}>
+      <header className={estilos.cabecera}>
+        <span className={estilos.numero}>#{pedido.numero}</span>
+        <span className={estilos.estado}>{NOMBRES_ESTADO[pedido.estado]}</span>
+        <span className={pedido.pagado ? estilos.pagado : estilos.porCobrar}>{pedido.pagado ? 'Pagado' : 'Por cobrar'}</span>
+      </header>
+      <p className={estilos.datos}>
+        <span>{horaEnZona(pedido.creadoEn, zonaHoraria)}</span>
+        <span>{NOMBRES_CANAL[pedido.canal]}</span>
+      </p>
+      <p className={estilos.cliente}>
+        <span>{pedido.nombreCliente}</span>
+        <span>{pedido.telefonoCliente}</span>
+      </p>
+      <p className={estilos.total}>{formatearPrecio(pedido.total)}</p>
+      {error && (
+        <p role="alert" className={estilos.error}>
+          {error}
+        </p>
+      )}
+      <div className={estilos.acciones}>
+        {!pedido.pagado && (
+          <button type="button" className={estilos.accion} disabled={ocupado} onClick={onCobrar}>
+            Pagado
+          </button>
+        )}
+        {lista && (
+          <button
+            type="button"
+            className={estilos.accion}
+            disabled={ocupado || !pedido.pagado}
+            aria-describedby={pedido.pagado ? undefined : idAviso}
+            onClick={onEntregar}
+          >
+            Entregada
+          </button>
+        )}
+      </div>
+      {lista && !pedido.pagado && (
+        <p id={idAviso} className={estilos.aviso}>
+          {AVISO_COBRA_ANTES}
+        </p>
+      )}
+    </article>
+  );
+}

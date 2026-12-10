@@ -1,0 +1,105 @@
+.pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--color-oscuro) 20%, transparent);
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  overflow-wrap: anywhere;
+}
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.numero {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--color-oscuro);
+}
+
+.estado {
+  font-weight: 700;
+  color: var(--color-principal);
+}
+
+.pagado,
+.porCobrar {
+  margin-left: auto;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.pagado {
+  background: var(--color-principal);
+  color: var(--color-fondo);
+}
+
+.porCobrar {
+  background: var(--color-acento);
+  color: var(--color-fondo);
+}
+
+.datos,
+.cliente {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.datos {
+  color: color-mix(in srgb, var(--color-texto) 75%, transparent);
+}
+
+.total {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--color-oscuro);
+}
+
+.error {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-acento);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.accion {
+  flex: 1 1 8rem;
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: var(--color-principal);
+  color: var(--color-fondo);
+  cursor: pointer;
+}
+
+.accion:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.aviso {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-acento);
+}
