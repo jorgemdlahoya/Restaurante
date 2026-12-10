@@ -179,7 +179,7 @@ public sealed class ConsultasTableroTests : IDisposable
         var sinAsignar = await ClienteDe(rol, _centro).GetAsync($"/api/r/la-esquina/s/norte/tablero/{tablero}");
         var propia = await LeerAsync(await ClienteDe(rol, _centro).GetAsync($"/api/r/la-esquina/s/centro/tablero/{tablero}"));
 
-        Assert.True(deOtroRestaurante.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden);
+        Assert.Equal(HttpStatusCode.NotFound, deOtroRestaurante.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, sinAsignar.StatusCode);
         Assert.Equal(0, propia.GetProperty("pedidos").GetArrayLength());
     }
