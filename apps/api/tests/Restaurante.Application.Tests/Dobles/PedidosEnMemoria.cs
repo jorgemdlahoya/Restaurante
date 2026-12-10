@@ -107,8 +107,25 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
         return Task.FromResult(siguiente);
     }
 
-    public Task<Pedido?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
-        Task.FromResult(almacen.Pedidos.FirstOrDefault(p => p.Id == id));
+    public Task<Pedido?> ObtenerPorIdAsync(Guid id, CancellationToken ct)
+    {
+        var pedido = almacen.Pedidos.FirstOrDefault(p => p.Id == id);
+        if (pedido is not null)
+        {
+            // Como el seguimiento de EF: recuerda lo leído para poder revertirlo con DescartarCambios.
+            _leidos[pedido] = (pedido.Estado, pedido.Pagado, pedido.PagadoEn);
+        }
+
+        return Task.FromResult(pedido);
+    }
+
+    private readonly Dictionary<Pedido, (EstadoPedido Estado, bool Pagado, DateTimeOffset? PagadoEn)> _leidos = new();
+
+    /// <summary>Guardados que chocarán seguidos con <see cref="ConflictoConcurrenciaException"/> (017/RNF-05).</summary>
+    public int ChoquesPendientes { get; set; }
+
+    /// <summary>Guardados que se hicieron con éxito.</summary>
+    public int Guardados { get; private set; }
 
     public Task<int> ExpirarPendientesAsync(DateTimeOffset limite, CancellationToken ct)
     {
@@ -117,6 +134,38 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
         vencidos.ForEach(p => p.Expirar());
         return Task.FromResult(vencidos.Count);
     }
+
+    /// <summary>Zona que devuelve <see cref="ObtenerZonaHorariaSucursalAsync"/>.</summary>
+    public string ZonaHoraria { get; set; } = "America/Mexico_City";
+
+    /// <summary>Estados pedidos en la última llamada a <see cref="ListarActivosAsync"/>.</summary>
+    public IReadOnlyCollection<EstadoPedido> EstadosSolicitados { get; private set; } = [];
+
+    public Task<IReadOnlyList<Pedido>> ListarActivosAsync(IReadOnlyCollection<EstadoPedido> estados, CancellationToken ct)
+    {
+        EstadosSolicitados = [.. estados];
+        return Task.FromResult<IReadOnlyList<Pedido>>(
+            [.. almacen.Pedidos.Where(p => estados.Contains(p.Estado)).OrderBy(p => p.CreadoEn)]);
+    }
+
+    public Task<string> ObtenerZonaHorariaSucursalAsync(CancellationToken ct) => Task.FromResult(ZonaHoraria);
+
+    public void DescartarCambios()
+    {
+        foreach (var (pedido, (estado, pagado, pagadoEn)) in _leidos)
+        {
+            typeof(Pedido).GetProperty(nameof(Pedido.Estado))!.SetValue(pedido, estado);
+            typeof(Pedido).GetProperty(nameof(Pedido.Pagado))!.SetValue(pedido, pagado);
+            typeof(Pedido).GetProperty(nameof(Pedido.PagadoEn))!.SetValue(pedido, pagadoEn);
+        }
+
+        _leidos.Clear();
+        AlDescartar?.Invoke();
+        AlDescartar = null;
+    }
+
+    /// <summary>Se ejecuta (una vez) tras descartar los cambios: emula lo que otro proceso guardó entre tanto.</summary>
+    public Action? AlDescartar { get; set; }
 
     public void Agregar(Pedido pedido) => almacen.PedidosPendientes.Add(pedido);
 
@@ -144,6 +193,12 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
 
     public Task GuardarCambiosAsync(CancellationToken ct)
     {
+        if (ChoquesPendientes > 0)
+        {
+            ChoquesPendientes--;
+            throw new ConflictoConcurrenciaException(new InvalidOperationException("conflicto simulado"));
+        }
+
         if (almacen.PedidosPendientes.Any(nuevo => almacen.Pedidos.Any(
                 p => p.SucursalId == nuevo.SucursalId && p.ClaveIdempotencia == nuevo.ClaveIdempotencia)))
         {
@@ -152,6 +207,8 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
         }
 
         almacen.Confirmar();
+        Guardados++;
+        _leidos.Clear();
         AlGuardar?.Invoke();
         return Task.CompletedTask;
     }

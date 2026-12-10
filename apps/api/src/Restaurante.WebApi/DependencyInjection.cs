@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.IdentityModel.Tokens;
@@ -10,10 +11,11 @@ using Restaurante.WebApi.Directorio;
 using Restaurante.WebApi.Filtros;
 using Restaurante.WebApi.Seguridad;
 using Restaurante.WebApi.Servicios;
+using Restaurante.WebApi.TiempoReal;
 
 namespace Restaurante.WebApi;
 
-public static class DependencyInjection
+public static partial class DependencyInjection
 {
     public const string PoliticaCors = "OrigenesPermitidos";
     public const string NombreSaludBase = "base-de-datos";
@@ -54,6 +56,11 @@ public static class DependencyInjection
         services.AddScoped<IEstadoAtencionPorSucursal, EstadoAtencionPorSucursal>();
         // Expira cada 60 s los pedidos web sin confirmar a los 15 minutos (016/RF-12); un ámbito de DI por vuelta.
         services.AddHostedService<ServicioExpiracionPedidos>();
+        // Avisos en tiempo real de los tableros (017/RF-18): TableroHub + notificador que nunca lanza (RF-20).
+        services.AddSignalR();
+        services.AddSingleton<INotificadorTablero, NotificadorTableroSignalR>();
+        // [Authorize] del hub (sólo lo usa TableroHub; los controllers siguen con [RequiereRol]).
+        services.AddAuthorization();
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -74,10 +81,34 @@ public static class DependencyInjection
                     RoleClaimType = "role",
                     NameClaimType = "unique_name",
                 };
+                // El cliente de SignalR del navegador no puede poner cabeceras en el WebSocket: manda el token en
+                // ?access_token=. Sólo se acepta en la ruta del hub (y su /negotiate), nunca en el resto (RNF-02).
+                o.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = contexto =>
+                    {
+                        var token = contexto.Request.Query["access_token"];
+                        if (!string.IsNullOrEmpty(token) && EsRutaDelHub(contexto.Request.Path))
+                        {
+                            contexto.Token = token;
+                        }
+
+                        return Task.CompletedTask;
+                    },
+                };
             });
 
         return services;
     }
+
+    /// <summary>
+    /// <c>true</c> si la ruta es la del <see cref="TableroHub"/> (<c>/api/r/{slug}/s/{sucursal}/tablero/tiempo-real</c>)
+    /// o una de sus subrutas de transporte (<c>/negotiate</c>).
+    /// </summary>
+    internal static bool EsRutaDelHub(PathString ruta) => RutaHub().IsMatch(ruta.Value ?? string.Empty);
+
+    [GeneratedRegex("^/api/r/[^/]+/s/[^/]+/tablero/tiempo-real(/negotiate)?/?$", RegexOptions.IgnoreCase)]
+    private static partial Regex RutaHub();
 
     /// <summary>Swagger con el esquema Bearer. Sólo se invoca en el entorno Development (RF-25).</summary>
     public static IServiceCollection AddSwaggerConBearer(this IServiceCollection services)

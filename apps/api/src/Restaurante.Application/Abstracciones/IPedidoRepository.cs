@@ -19,11 +19,26 @@ public interface IPedidoRepository
     /// </summary>
     Task<int> ExpirarPendientesAsync(DateTimeOffset limite, CancellationToken ct);
 
+    /// <summary>
+    /// Pedidos de la sucursal del contexto en alguno de los estados, con líneas y opciones (por <c>Orden</c>), sin
+    /// seguimiento y por <c>CreadoEn</c> ascendente. No se acota por día: un pedido activo de ayer sigue en el tablero (017/RF-01).
+    /// </summary>
+    Task<IReadOnlyList<Pedido>> ListarActivosAsync(IReadOnlyCollection<EstadoPedido> estados, CancellationToken ct);
+
+    /// <summary>Zona horaria (IANA) de la sucursal del contexto.</summary>
+    Task<string> ObtenerZonaHorariaSucursalAsync(CancellationToken ct);
+
+    /// <summary>Descarta el seguimiento de cambios: las siguientes lecturas traen la versión vigente de la base (017/RNF-05).</summary>
+    void DescartarCambios();
+
     void Agregar(Pedido pedido);
 
     /// <summary>Ejecuta el trabajo en una transacción; si lanza, se revierte.</summary>
     Task<T> EnTransaccionAsync<T>(Func<CancellationToken, Task<T>> trabajo, CancellationToken ct);
 
-    /// <summary>Guarda; lanza <c>PedidoDuplicadoException</c> si la clave de idempotencia ya existe en la sucursal.</summary>
+    /// <summary>
+    /// Guarda; lanza <c>PedidoDuplicadoException</c> si la clave de idempotencia ya existe en la sucursal y
+    /// <c>ConflictoConcurrenciaException</c> si otro proceso cambió el pedido (017/RNF-05).
+    /// </summary>
     Task GuardarCambiosAsync(CancellationToken ct);
 }

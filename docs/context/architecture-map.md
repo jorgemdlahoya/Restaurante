@@ -494,7 +494,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `src/App.tsx`: enrutador (`react-router`; exporta `rutas`). Rutas: `/` (redirige a `/plataforma/login`),
   `/plataforma/login`, `/plataforma/restaurantes` (`RutaProtegida`, rol `administrador_plataforma`),
   `/r/:slug` con índice `DirectorioPagina` (portada pública, sin `RutaProtegida`), `s/:sucursal` (`SucursalPublicaPagina`, pública) e hijas `login`, `inicio`, `elegir-sucursal`, `sucursales`, `sucursales/:sucursal`, `usuarios`, `menu/categorias` y
-  `menu/categorias/:categoriaId/platillos`, `menu/platillos/:platilloId/variantes`, `menu/platillos/:platilloId/modificadores`, `menu/modificadores` y `disponibilidad` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
+  `menu/categorias/:categoriaId/platillos`, `menu/platillos/:platilloId/variantes`, `menu/platillos/:platilloId/modificadores`, `menu/modificadores`, `disponibilidad`, `tablero/cocina` y `tablero/caja` (dentro de `DisenoRestaurante`) y una ruta `*` (también bajo `/r/:slug`) que muestra `PaginaNoEncontrada`.
 - `src/api/`: `cliente.ts` (`pedirApi`, `ErrorApi`, `urlApi`; el token se pasa en cada llamada, nunca
   implícito; `TITULO_SESION_INVALIDA` y `alSesionInvalida`, que avisa a los suscritos cuando una petición con
   token recibe 401 "Sesión no válida") y `auth.ts` (login de plataforma y de restaurante).
@@ -632,3 +632,56 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   (`MenuPublicoGrupoDto`, `MenuPublicoOpcionDto`, `MenuPublicoVarianteDto`; nulos en los `simple`). El handler reordena en memoria grupos
   (nombre ordinal, id) y opciones (orden, nombre ordinal, id) para no depender de la colación de Postgres, y no repite en una variante un
   grupo ya vinculado al platillo.
+
+## Consultas del tablero (feature 017, T-03)
+
+- `Application/Features/Tablero/ObtenerTableroCocina` y `ObtenerTableroCaja`: query + handler + DTO por tablero. Cada handler hace dos lecturas
+  (`IPedidoRepository.ListarActivosAsync(estados)` y `ObtenerZonaHorariaSucursalAsync`): Cocina pide `Confirmada` y `EnPreparacion`; Caja
+  suma `ListaParaEntrega`. Los DTO de Cocina no llevan cliente ni importes; los de Caja no llevan líneas. `Canal`/`Estado` salen con `ToString()`.
+- `TableroController` (`api/r/{slug}/s/{sucursal}/tablero`): `GET cocina` (`RequiereRol` administradores y cocinero) y `GET caja` (administradores
+  y cajero). El aislamiento por restaurante y sucursal lo dan los middlewares (404) y los filtros globales del repositorio.
+
+## Tiempo real del tablero (feature 017, T-04)
+
+- `Application/Abstracciones/INotificadorTablero` (`PedidoCambioAsync(restauranteId, sucursalId, pedidoId, TipoCambioTablero, ct)`,
+  `TipoCambioTablero { Nuevo, Actualizado }`): las implementaciones nunca lanzan (RF-20). `ConfirmarPedidoWebHandler` (016) avisa `Nuevo`
+  tras guardar la confirmación que pasa de `PendienteConfirmacion` a `Confirmada` (la repetida no avisa) y, por defensa, si el aviso lanza lo registra como `Warning` (sólo el id del pedido) y responde igual.
+- `WebApi/TiempoReal/TableroHub` (`MapHub` en `TableroHub.Ruta` = `/api/r/{slug}/s/{sucursal}/tablero/tiempo-real`, `[Authorize(Roles =
+  administrador_general, administrador_sucursal, cocinero, cajero)]`, con `UseAuthorization()` después de los middlewares de contexto): sin
+  métodos públicos; `OnConnectedAsync` une la conexión al grupo `"{restauranteId}:{sucursalId}"`. La sucursal la lee de `SucursalFijada`
+  (`HttpContext.Items`, que escribe `MiddlewareContextoSucursal` junto con `ContextoSucursal`): SignalR conserva los `Items` de la petición de
+  conexión pero le da al hub otro ámbito de DI, donde `ContextoSucursal` llega vacío. Sin sucursal fijada o con rol ajeno → `Context.Abort()`.
+  Orden de rechazo: sucursal no asignada o de otro restaurante 404 (middlewares) → sin token 401 → rol de otro tipo 403.
+- `WebApi/TiempoReal/NotificadorTableroSignalR` (singleton, `IHubContext<TableroHub>`): envía `PedidoCambio` `{ pedidoId, tipo }` (`"nuevo"` /
+  `"actualizado"`, RNF-03) al grupo; captura cualquier excepción y la registra (`Warning`, sólo el id del pedido).
+- JWT (`AddJwtBearer` → `OnMessageReceived`): acepta `?access_token=` sólo si la ruta es la del hub o su `/negotiate` (RNF-02); en cualquier
+  otra ruta se ignora y la petición sin cabecera responde 401.
+- nginx (`apps/web/nginx.conf`): `map $http_upgrade $connection_upgrade` y, en `location /api/`, `proxy_http_version 1.1`, `Upgrade`,
+  `Connection` y `proxy_read_timeout 1h`. Vite: `'/api': { target, ws: true }`.
+
+## Tiempo real y alerta sonora en el cliente (feature 017, T-07)
+
+- `apps/web/src/tablero/useTiempoRealTablero.ts`: conexión SignalR (`@microsoft/signalr` 8.x) a `/api/r/{slug}/s/{sucursal}/tablero/tiempo-real`
+  con `accessTokenFactory` (token de la sesión, enviado como `access_token`). `PedidoCambio` invalida `claveTablero(vista, slug, sucursal)` y
+  llama a `alAvisar(tipo)`. Reintentos 0/2/5/10 s y luego cada 30 s sin límite (`withAutomaticReconnect` nunca devuelve `null`; `onclose` y un
+  `start()` fallido reinician con la misma pauta); tras reconectar o un `start()` posterior a una caída se invalida para recuperar lo ocurrido
+  sin conexión. Un 401 en la negociación llama a `notificarSesionInvalida()` (`api/cliente.ts`, mismos manejadores que `alSesionInvalida`).
+  Se detiene al desmontar o al cambiar de sucursal; devuelve `{ conectado }`.
+- `apps/web/src/tablero/useAlertaSonora.ts`: `{ activado, alternar, sonar }`; `sessionStorage` `tablero.sonido`; `alternar` crea/reanuda el
+  `AudioContext` (requiere gesto) y `sonar` emite dos tonos con `OscillatorNode` sólo si está activado. Todo acceso al almacenamiento y al audio va en `try/catch`.
+
+## Pantallas de Cocina y Caja (feature 017, T-08 y T-09)
+
+- Rutas `/r/{slug}/tablero/cocina` (`TableroCocinaPagina`, `ROLES_COCINA`: administradores y cocinero) y `/r/{slug}/tablero/caja`
+  (`TableroCajaPagina`, `ROLES_CAJA`: administradores y cajero); `InicioRestaurante` enlaza "Cocina" y "Caja" según esos roles (RF-23).
+- `VistaTablero`: parte común de las dos vistas. `useSucursalTablero` elige la sucursal (el general, todas las activas; el resto, las de
+  `mi-sesion`) y la recuerda en `sessionStorage` `tablero.sucursal.{slug}`; `SelectorSucursalTablero` sólo aparece con más de una. La vista de
+  la sucursal se monta con `key` = sucursal, así que cambiarla cierra la conexión anterior. Abre `useTiempoRealTablero` y `useAlertaSonora`
+  (un aviso `nuevo` llama a `sonar()`); `BarraTablero` muestra título, selector, "Activar sonido" / "Silenciar" y el aviso de conexión.
+- Cocina: `TarjetaCocina` (número, hora `HH:mm` en la zona recibida, canal, `hace {n} min` con `useReloj(30 s)`, estado, líneas y
+  opciones; "Iniciar preparación" / "Lista"). Caja: `PedidoCaja` (cliente, teléfono, total con `formatearPrecio`, "Por cobrar" / "Pagado";
+  "Entregada" deshabilitado con "Cobra antes de entregar" mientras no esté cobrado) y `DialogoCobro` (confirmación del cobro).
+- Acciones con `useMutation`: el botón se deshabilita mientras espera, el `detail` del servidor se muestra en la tarjeta del pedido y siempre
+  se invalida la consulta de la vista (`claveTablero`). Textos visibles comunes en `presentacion.ts` (`NOMBRES_ESTADO`, `NOMBRES_CANAL`).
+- Pruebas simuladas: `e2e/apiSimuladaTablero.ts` (estado en memoria compartido por las dos vistas, cola de errores de las acciones) y
+  `e2e/hubSimulado.ts` (negociación con `page.route`, servidor SignalR con `page.routeWebSocket`, protocolo JSON con separador `\x1e`).

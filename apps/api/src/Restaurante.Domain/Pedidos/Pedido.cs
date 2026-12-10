@@ -50,6 +50,8 @@ public sealed class Pedido : IEntidadDeSucursal
     public decimal Total { get; private set; }
     public DateTimeOffset CreadoEn { get; private set; }
     public Guid ClaveIdempotencia { get; private set; }
+    public bool Pagado { get; private set; }
+    public DateTimeOffset? PagadoEn { get; private set; }
     public IReadOnlyList<LineaPedido> Lineas => _lineas;
 
     /// <summary>Tiempo que el cliente tiene para confirmar el pedido con su código (016/RF-13).</summary>
@@ -85,6 +87,76 @@ public sealed class Pedido : IEntidadDeSucursal
         }
 
         Estado = EstadoPedido.Expirada;
+    }
+
+    /// <summary>Confirmada → EnPreparacion; repetirlo no cambia nada (017/RF-06).</summary>
+    public void IniciarPreparacion()
+    {
+        if (Estado == EstadoPedido.EnPreparacion)
+        {
+            return;
+        }
+
+        if (Estado != EstadoPedido.Confirmada)
+        {
+            throw new TransicionInvalidaException(Estado, EstadoPedido.EnPreparacion);
+        }
+
+        Estado = EstadoPedido.EnPreparacion;
+    }
+
+    /// <summary>EnPreparacion → ListaParaEntrega; repetirlo no cambia nada (017/RF-07).</summary>
+    public void MarcarLista()
+    {
+        if (Estado == EstadoPedido.ListaParaEntrega)
+        {
+            return;
+        }
+
+        if (Estado != EstadoPedido.EnPreparacion)
+        {
+            throw new TransicionInvalidaException(Estado, EstadoPedido.ListaParaEntrega);
+        }
+
+        Estado = EstadoPedido.ListaParaEntrega;
+    }
+
+    /// <summary>Cobra un pedido activo; si ya estaba pagado conserva la primera fecha (017/RF-13).</summary>
+    public void MarcarPagado(DateTimeOffset ahora)
+    {
+        if (Estado is not (EstadoPedido.Confirmada or EstadoPedido.EnPreparacion or EstadoPedido.ListaParaEntrega))
+        {
+            throw new PedidoNoCobrableException();
+        }
+
+        if (Pagado)
+        {
+            return;
+        }
+
+        Pagado = true;
+        PagadoEn = ahora;
+    }
+
+    /// <summary>ListaParaEntrega pagado → Entregada; sin pagar lanza <see cref="PedidoSinPagarException"/> (017/RF-14, RF-15).</summary>
+    public void Entregar()
+    {
+        if (Estado == EstadoPedido.Entregada)
+        {
+            return;
+        }
+
+        if (Estado != EstadoPedido.ListaParaEntrega)
+        {
+            throw new TransicionInvalidaException(Estado, EstadoPedido.Entregada);
+        }
+
+        if (!Pagado)
+        {
+            throw new PedidoSinPagarException();
+        }
+
+        Estado = EstadoPedido.Entregada;
     }
 
     /// <summary>Estado a mostrar: un pendiente vencido cuenta como Expirada aunque aún no se haya persistido (016/RF-13).</summary>

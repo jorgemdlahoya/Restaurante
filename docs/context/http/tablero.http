@@ -1,0 +1,75 @@
+@baseUrl = http://localhost:5000
+@slug = la-esquina
+@sucursal = centro
+# Autocontenido: la petición "login" de abajo produce @token. Ejecútala primero, con las credenciales de un
+# administrador general, administrador de sucursal, cocinero o cajero (según el tablero). Sustituir los marcadores
+# sólo en local; no commitear datos reales.
+
+### Iniciar sesión. Produce el token de este archivo.
+# @name login
+POST {{baseUrl}}/api/r/{{slug}}/auth/login
+Content-Type: application/json
+
+{
+  "nombreUsuario": "<NOMBRE_USUARIO>",
+  "contrasena": "<CONTRASENA>"
+}
+
+### Token capturado para las peticiones siguientes
+@token = {{login.response.body.$.token}}
+
+### Tablero de Cocina (017/RF-01, RF-02, RF-03).
+# Roles: administrador general, administrador de sucursal y cocinero; el cajero recibe 403, sin sesión 401.
+# Responde 200 con { zonaHoraria, pedidos: [{ id, numero, canal, estado, creadoEn,
+#   lineas: [{ cantidad, nombrePlatillo, nombreVariante, opciones: [{ nombreGrupo, nombreOpcion }] }] }] }.
+# Sólo pedidos Confirmada y EnPreparacion de la sucursal, de cualquier día, por creadoEn ascendente. No incluye
+# cliente, teléfono ni importes. `canal` y `estado` salen como nombre del enum ("Web", "Confirmada").
+# Una sucursal no asignada al personal, inactiva o de otro restaurante recibe 404 "Sucursal no disponible".
+GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/cocina
+Authorization: Bearer {{token}}
+
+### Tablero de Caja (017/RF-10, RF-11, RF-03).
+# Roles: administrador general, administrador de sucursal y cajero; el cocinero recibe 403, sin sesión 401.
+# Responde 200 con { zonaHoraria, pedidos: [{ id, numero, canal, estado, creadoEn, nombreCliente, telefonoCliente,
+#   total, pagado, pagadoEn }] }. Pedidos Confirmada, EnPreparacion y ListaParaEntrega de la sucursal, de cualquier
+# día, por creadoEn ascendente. No incluye líneas. Mismo 404 por sucursal que Cocina.
+GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/caja
+Authorization: Bearer {{token}}
+
+### Negociación del hub de tiempo real (017/RF-18, RF-19, RNF-02).
+# El cliente de SignalR (@microsoft/signalr) la hace solo; aquí sirve para comprobar acceso. Roles: administrador
+# general, administrador de sucursal, cocinero y cajero; sin token 401, administrador de plataforma 404 (no se une), sucursal no
+# asignada 404 "Sucursal no disponible". Después el cliente abre el WebSocket en la misma ruta (sin /negotiate) con
+# ?id=...&access_token=... y recibe el evento "PedidoCambio" { pedidoId, tipo: "nuevo" | "actualizado" } de los
+# pedidos de esta sucursal. `access_token` en la query sólo vale en esta ruta; en las demás se ignora (401).
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/tiempo-real/negotiate?negotiateVersion=1
+Authorization: Bearer {{token}}
+
+### Cocina: iniciar preparación (017/RF-06, RF-02).
+# Roles: administrador general, administrador de sucursal y cocinero; el cajero recibe 403.
+# Nuevo → En preparación; repetirlo no cambia nada. Responde 200 { id, estado, pagado, pagadoEn }.
+# 400 "Solicitud inválida" con detail "El pedido no se puede pasar de {desde} a {hacia}" si el estado no lo admite.
+# 404 si el pedido no es de esta sucursal y restaurante. 409 "Conflicto" "El pedido cambió. Actualiza el tablero"
+# si, tras un reintento, otro cambio simultáneo sigue chocando. Avisa "PedidoCambio" actualizado a los tableros.
+@pedidoId = 00000000-0000-0000-0000-000000000000
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/preparacion
+Authorization: Bearer {{token}}
+
+### Cocina: marcar lista para entregar (017/RF-07, RF-08).
+# Mismos roles y errores. En preparación → Lista para entregar; no escribe nada al cliente.
+# Un pedido Nuevo responde 400 "El pedido no se puede pasar de Nuevo a Lista para entregar".
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/lista
+Authorization: Bearer {{token}}
+
+### Caja: marcar pagado (017/RF-13, RF-11).
+# Roles: administrador general, administrador de sucursal y cajero; el cocinero recibe 403.
+# Fija pagado y pagadoEn (hora del servidor); repetirlo responde 200 con la hora del primer cobro.
+# Un pedido Entregada, Cancelada o Expirada responde 400 "Este pedido ya no se puede cobrar".
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/pago
+Authorization: Bearer {{token}}
+
+### Caja: entregar (017/RF-14, RF-15).
+# Lista para entregar y pagado → Entregada; repetirlo responde 200. Sin pagar responde 400
+# "Cobra el pedido antes de entregarlo"; en otro estado, 400 "El pedido no se puede pasar de {desde} a Entregada".
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/entrega
+Authorization: Bearer {{token}}

@@ -1,0 +1,19 @@
+.titulo {
+  margin: 0 0 1rem;
+  color: var(--color-oscuro);
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.vacio {
+  margin: 2rem 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: center;
+  color: color-mix(in srgb, var(--color-texto) 70%, transparent);
+}

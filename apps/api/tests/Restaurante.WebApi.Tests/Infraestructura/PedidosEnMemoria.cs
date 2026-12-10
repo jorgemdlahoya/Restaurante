@@ -123,6 +123,22 @@ public sealed class PedidoRepositoryEnMemoria(
         return Task.FromResult(vencidos.Count);
     }
 
+    /// <summary>Zona que devuelve <see cref="ObtenerZonaHorariaSucursalAsync"/>.</summary>
+    public string ZonaHoraria { get; set; } = "America/Mexico_City";
+
+    public Task<IReadOnlyList<Pedido>> ListarActivosAsync(IReadOnlyCollection<EstadoPedido> estados, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Pedido>>(
+            [.. almacen.Pedidos
+                .Where(p => p.RestauranteId == restaurante.RestauranteId && p.SucursalId == sucursal.SucursalId
+                    && estados.Contains(p.Estado))
+                .OrderBy(p => p.CreadoEn)]);
+
+    public Task<string> ObtenerZonaHorariaSucursalAsync(CancellationToken ct) => Task.FromResult(ZonaHoraria);
+
+    public void DescartarCambios()
+    {
+    }
+
     public void Agregar(Pedido pedido) => almacen.PedidosPendientes.Add(pedido);
 
     public async Task<T> EnTransaccionAsync<T>(Func<CancellationToken, Task<T>> trabajo, CancellationToken ct)

@@ -37,7 +37,14 @@ ejecutar las pruebas. Todos los comandos se ejecutan desde la **raíz del reposi
    La API aplica las migraciones al arrancar (`APPLY_MIGRATIONS=true`) y crea el administrador
    inicial. Escucha en `http://localhost:5000`. El servicio `web` (nginx con la interfaz
    compilada, `apps/web/Dockerfile`) escucha en `http://localhost:8080` y reenvía `/api/` y
-   `/health` a la API; úsalo con `docker compose up -d --build`.
+   `/health` a la API; úsalo con `docker compose up -d --build`. Los tableros de Cocina y Caja
+   (017) reciben los avisos en tiempo real por un WebSocket de SignalR
+   (`/api/r/{slug}/s/{sucursal}/tablero/tiempo-real`) a través del mismo proxy: `nginx.conf` reenvía
+   `Upgrade`/`Connection` en `/api/` (HTTP/1.1, `proxy_read_timeout 1h`). Si pones otro proxy delante,
+   también debe dejar pasar WebSocket; si no, SignalR cae a LongPolling. El WebSocket lleva el JWT en la query
+   (`?access_token=`): `nginx.conf` lo sustituye por `[redactado]` en su access log (`log_format sin_token`) y
+   cualquier proxy delante debe hacer lo mismo. El error log de nginx, con el nivel `error`, sí cita la URL
+   completa de las peticiones que fallan contra la API: no lo envíes a un agregador compartido.
 
 4. Comprueba que está viva:
 
@@ -139,12 +146,29 @@ El frontend (React + TypeScript + Vite) vive en `apps/web`. Con la API en `http:
 ```bash
 cd apps/web
 npm install
-npm run dev      # http://localhost:5173 (proxy de /api y /health hacia http://localhost:5000)
+npm run dev      # http://localhost:5173 (proxy de /api, con WebSocket, y /health hacia http://localhost:5000)
 npm run build    # tsc --noEmit && vite build
 ```
 
 `VITE_API_URL` (opcional) fija la URL base de la API; sin ella se usan rutas relativas con el proxy.
 Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de Vite en el puerto 5173.
+
+### Probar el tablero de Caja y Cocina en local (017)
+
+1. Levanta la base de datos y la API (compose o `dotnet run`, ver arriba) con `WHATSAPP_MODO_PRUEBAS=true`
+   para poder confirmar pedidos sin leer los logs de WhatsApp, y `npm run dev` en `apps/web`.
+2. Como administrador de plataforma crea un restaurante; entra como su administrador, crea una sucursal con
+   horario abierto, categorías y platillos.
+3. Abre en dos pestañas `http://localhost:5173/r/<slug>/tablero/cocina` y `.../tablero/caja` (con una sola
+   sucursal entran directo; con varias aparece el selector `Sucursal`). Cada pestaña mantiene su propia sesión
+   (`sessionStorage`): inicia sesión en ambas. También hay enlaces `Cocina` y `Caja` en el inicio.
+4. En una ventana sin sesión abre `http://localhost:5173/r/<slug>/s/<sucursal>`, arma un pedido, envíalo y
+   confírmalo con el código que muestra la página. El pedido aparece solo en ambas pestañas.
+5. En Cocina pulsa `Iniciar preparación` y `Lista`; en Caja cobra con `Pagado` → `Sí, cobrado` y entrega con
+   `Entregada`. Para ver la reconexión, detén la API: aparece `Sin conexión en tiempo real. Reconectando…` y,
+   al volver, el tablero se recarga solo. `Activar sonido` avisa con un tono cada pedido nuevo.
+
+Peticiones de ejemplo en `docs/context/http/tablero.http`.
 
 ## Ejecutar las pruebas
 
@@ -247,6 +271,12 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
     distinto y ve `Código incorrecto. Te quedan 2 intentos`; con el correcto ve `¡Pedido #1 confirmado!`. Comparte
     el arranque con `registroPedido.spec.ts` (`e2e-stack/arranquePedido.ts`). **Requiere `WHATSAPP_MODO_PRUEBAS=true`
     en el entorno de la API**; si no, falla con «Activa WHATSAPP_MODO_PRUEBAS=true en la API».
+  - `tablero.spec.ts` (017/RF-18, RF-21, RNF-01): el administrador general (una sola sucursal, entra directo)
+    abre `Cocina` y `Caja` en dos páginas con la misma sesión; el cliente envía su pedido y lo confirma con el
+    código del modo de pruebas (`confirmarPedidoConCodigo`, en `arranquePedido.ts`). El pedido aparece en Cocina
+    sin recargar en menos de 2 s tras confirmar; Cocina lo pasa a `En preparación` y a `Lista` y Caja lo refleja
+    sin recargar (`Lista para entregar`); en Caja `Entregada` está deshabilitado hasta cobrar con `Pagado` →
+    `Sí, cobrado`, y al entregar el pedido sale de ambos tableros. **Requiere `WHATSAPP_MODO_PRUEBAS=true`.**
 
   **La aceptación final (suite `e2e-stack`) necesita el modo de pruebas de WhatsApp encendido en la API del
   servidor donde corre.** En el `.env` de ese servidor pon `WHATSAPP_MODO_PRUEBAS=true` y recrea la API para que lo

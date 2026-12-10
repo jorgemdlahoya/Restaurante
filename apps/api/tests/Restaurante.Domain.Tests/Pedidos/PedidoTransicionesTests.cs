@@ -79,7 +79,7 @@ public class PedidoTransicionesTests
         else
         {
             var ex = Assert.Throws<TransicionInvalidaException>(pedido.Expirar);
-            Assert.Contains(estado.ToString(), ex.Message);
+            Assert.Contains(NombresEstado.Visible(estado), ex.Message);
             Assert.Equal(estado, pedido.Estado);
         }
     }

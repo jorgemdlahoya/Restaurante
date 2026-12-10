@@ -49,6 +49,10 @@ public sealed partial class MiddlewareContextoSucursal(RequestDelegate siguiente
             }
 
             contextoSucursal.Establecer(sucursal.Id);
+            // También en Items: SignalR conserva los Items de la petición de conexión, pero no su ámbito de DI
+            // (con LongPolling el hub ve un ámbito nuevo, sin contexto fijado). Lo lee TableroHub (017/RF-19).
+            contexto.Items[SucursalFijada.Clave] =
+                new SucursalFijada(contextoRestaurante.RestauranteId.Value, sucursal.Id);
         }
 
         await siguiente(contexto);

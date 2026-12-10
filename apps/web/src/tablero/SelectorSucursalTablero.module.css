@@ -1,0 +1,20 @@
+.selector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  color: var(--color-oscuro);
+}
+
+.selector select {
+  font: inherit;
+  font-weight: 400;
+  min-height: 44px;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--color-oscuro) 30%, transparent);
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  min-width: 10rem;
+}

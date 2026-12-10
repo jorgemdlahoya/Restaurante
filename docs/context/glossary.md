@@ -340,3 +340,15 @@ generan código; apagado, `PedidoRegistradoRespuesta` (WebApi) lo omite del JSON
 Expiración (RF-12): `ExpirarPedidosPendientesCommand → int` → `ExpirarPendientesAsync(ahora − Pedido.PlazoConfirmacion)` (sólo `Web` pendientes,
 `CreadoEn < límite`, todos los restaurantes); `ServicioExpiracionPedidos` (WebApi, `BackgroundService`, `Periodo` = 60 s, ámbito por vuelta, el
 fallo de una vuelta se registra y no lo detiene).
+- **TableroCocinaDto / TableroCajaDto** (017/RF-01, RF-02, RF-03, RF-10, RF-11): `GET /api/r/{slug}/s/{sucursal}/tablero/cocina` →
+  `{ zonaHoraria, pedidos: [{ id, numero, canal, estado, creadoEn, lineas: [{ cantidad, nombrePlatillo, nombreVariante, opciones: [{ nombreGrupo,
+  nombreOpcion }] }] }] }` (pedidos `Confirmada` y `EnPreparacion`; administradores y cocinero, cajero 403) y `GET …/tablero/caja` →
+  `{ zonaHoraria, pedidos: [{ id, numero, canal, estado, creadoEn, nombreCliente, telefonoCliente, total, pagado, pagadoEn }] }` (`Confirmada`,
+  `EnPreparacion`, `ListaParaEntrega`; administradores y cajero, cocinero 403). Orden por `creadoEn` ascendente y sin acotar por día; `canal` y
+  `estado` como nombre del enum; 401 sin token y 404 `Sucursal no disponible` si la sucursal no es del personal.
+- **TableroHub / PedidoCambio** (017/RF-18, RF-19, RF-20, RNF-02, RNF-03): hub SignalR en `/api/r/{slug}/s/{sucursal}/tablero/tiempo-real`
+  (roles `administrador_general`, `administrador_sucursal`, `cocinero`, `cajero`; 401 sin token, 403 otro rol, 404 sucursal ajena), grupo
+  `"{restauranteId}:{sucursalId}"`, sin métodos de cliente. Evento `PedidoCambio` `{ pedidoId, tipo: "nuevo" | "actualizado" }`, sin datos del
+  pedido. `INotificadorTablero` (`TipoCambioTablero { Nuevo, Actualizado }`) → `NotificadorTableroSignalR`, nunca lanza (registra el id del pedido).
+  Confirmar un pedido web pendiente avisa `nuevo`. `?access_token=` sólo vale en la ruta del hub. `SucursalFijada` lleva la sucursal al hub por
+  `HttpContext.Items`.

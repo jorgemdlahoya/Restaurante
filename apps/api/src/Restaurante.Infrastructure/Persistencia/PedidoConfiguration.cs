@@ -30,6 +30,11 @@ public sealed class PedidoConfiguration : IEntityTypeConfiguration<Pedido>
         builder.Property(p => p.CreadoEn).HasColumnName("creado_en").IsRequired();
         builder.Property(p => p.ClaveIdempotencia).HasColumnName("clave_idempotencia").IsRequired();
 
+        // 017: pago en caja; el índice sirve al tablero (pedidos activos por sucursal y estado).
+        builder.Property(p => p.Pagado).HasColumnName("pagado").HasDefaultValue(false).IsRequired();
+        builder.Property(p => p.PagadoEn).HasColumnName("pagado_en");
+        builder.HasIndex(p => new { p.SucursalId, p.Estado }).HasDatabaseName("ix_pedidos_sucursal_estado");
+
         // 016: la carrera confirmar/expirar se resuelve con concurrencia optimista sobre xmin (columna de sistema).
         builder.Property<uint>("xmin").IsRowVersion();
 
@@ -59,6 +64,7 @@ public sealed class PedidoConfiguration : IEntityTypeConfiguration<Pedido>
                 opciones.WithOwner().HasForeignKey("linea_id");
                 opciones.Property<Guid>("id").HasColumnName("id").ValueGeneratedOnAdd();
                 opciones.HasKey("id");
+                opciones.Property(o => o.Orden).HasColumnName("orden").IsRequired();
                 opciones.Property(o => o.OpcionId).HasColumnName("opcion_id").IsRequired();
                 opciones.Property(o => o.NombreGrupo).HasColumnName("nombre_grupo").IsRequired();
                 opciones.Property(o => o.NombreOpcion).HasColumnName("nombre_opcion").IsRequired();

@@ -6,6 +6,7 @@ using Restaurante.WebApi;
 using Restaurante.WebApi.Arranque;
 using Restaurante.WebApi.Configuracion;
 using Restaurante.WebApi.Seguridad;
+using Restaurante.WebApi.TiempoReal;
 
 // 1. Configuración desde el entorno; si es inválida no se construye la API.
 var entorno = Environment.GetEnvironmentVariables()
@@ -60,7 +61,11 @@ app.UseMiddleware<MiddlewareSesionUsuario>();
 app.UseMiddleware<MiddlewareContextoRestaurante>();
 // Tras el restaurante: en /api/r/{slug}/s/{sucursal}… fija la sucursal (dentro de ese restaurante) o responde 404.
 app.UseMiddleware<MiddlewareContextoSucursal>();
+// Tras los contextos (una sucursal ajena ya respondió 404): aplica el [Authorize] del TableroHub (401/403).
+app.UseAuthorization();
 app.MapControllers();
+// Avisos en tiempo real del tablero de la sucursal (017/RF-18); el token también en ?access_token= (RNF-02).
+app.MapHub<TableroHub>(TableroHub.Ruta);
 app.MapHealthChecks("/health"); // anónimo (RF-07): no es una acción de controller.
 
 // 3. Migraciones (opcionales) y administrador inicial.

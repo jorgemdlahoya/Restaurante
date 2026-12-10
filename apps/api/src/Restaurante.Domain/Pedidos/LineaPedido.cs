@@ -22,7 +22,7 @@ public sealed class LineaPedido
         PrecioUnitario = linea.PrecioUnitario;
         Cantidad = linea.Cantidad;
         Subtotal = linea.PrecioUnitario * linea.Cantidad;
-        _opciones.AddRange(linea.Opciones.Select(OpcionLineaPedido.Desde));
+        _opciones.AddRange(linea.Opciones.Select((o, i) => OpcionLineaPedido.Desde(o, i)));
     }
 
     public int Orden { get; private set; }

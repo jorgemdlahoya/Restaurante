@@ -5,7 +5,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': 'http://localhost:5000',
+      // ws: el tablero (017) abre un WebSocket de SignalR por el mismo proxy.
+      '/api': { target: 'http://localhost:5000', ws: true },
       '/health': 'http://localhost:5000',
     },
   },
