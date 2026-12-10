@@ -635,6 +635,16 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("integer")
                         .HasColumnName("numero");
 
+                    b.Property<bool>("Pagado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("pagado");
+
+                    b.Property<DateTimeOffset?>("PagadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pagado_en");
+
                     b.Property<Guid>("RestauranteId")
                         .HasColumnType("uuid")
                         .HasColumnName("restaurante_id");
@@ -666,6 +676,9 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("SucursalId", "ClaveIdempotencia")
                         .IsUnique()
                         .HasDatabaseName("ix_pedidos_sucursal_clave");
+
+                    b.HasIndex("SucursalId", "Estado")
+                        .HasDatabaseName("ix_pedidos_sucursal_estado");
 
                     b.HasIndex("SucursalId", "FechaLocal", "Numero")
                         .IsUnique()

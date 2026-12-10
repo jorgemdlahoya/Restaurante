@@ -43,6 +43,8 @@ public sealed class RestauranteDbContext(
     internal Guid? RestauranteActualId => contexto.RestauranteId;
 
     /// <summary>Igual que <see cref="RestauranteActualId"/>, para la sucursal (filtro de <c>IEntidadDeSucursal</c>).</summary>
+    internal Guid? SucursalContextoId => contextoSucursal.SucursalId;
+
     private Guid? SucursalActualId => contextoSucursal.SucursalId;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -53,6 +53,27 @@ public sealed class PedidoRepository(RestauranteDbContext contexto) : IPedidoRep
             .Where(p => p.Estado == EstadoPedido.PendienteConfirmacion && p.Canal == CanalPedido.Web && p.CreadoEn < limite)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.Estado, EstadoPedido.Expirada), ct);
 
+    public async Task<IReadOnlyList<Pedido>> ListarActivosAsync(IReadOnlyCollection<EstadoPedido> estados, CancellationToken ct)
+    {
+        // Los filtros globales acotan restaurante y sucursal del contexto; no se filtra por día a propósito (017/RF-01).
+        var lista = estados.ToList();
+        return await contexto.Pedidos.AsNoTracking()
+            .Include(p => p.Lineas.OrderBy(l => l.Orden)).ThenInclude(l => l.Opciones)
+            .AsSplitQuery()
+            .Where(p => lista.Contains(p.Estado))
+            .OrderBy(p => p.CreadoEn)
+            .ToListAsync(ct);
+    }
+
+    public Task<string> ObtenerZonaHorariaSucursalAsync(CancellationToken ct) =>
+        // Sucursal sólo se filtra por restaurante: la sucursal del contexto se acota por id.
+        contexto.Sucursales.AsNoTracking()
+            .Where(s => s.Id == contexto.SucursalContextoId)
+            .Select(s => s.ZonaHoraria)
+            .SingleAsync(ct);
+
+    public void DescartarCambios() => contexto.ChangeTracker.Clear();
+
     public void Agregar(Pedido pedido) => contexto.Pedidos.Add(pedido);
 
     public Task<T> EnTransaccionAsync<T>(Func<CancellationToken, Task<T>> trabajo, CancellationToken ct) =>
@@ -72,6 +93,10 @@ public sealed class PedidoRepository(RestauranteDbContext contexto) : IPedidoRep
         try
         {
             await contexto.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ConflictoConcurrenciaException(ex);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
         {
