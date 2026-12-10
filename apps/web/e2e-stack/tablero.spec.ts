@@ -41,8 +41,12 @@ test('017/RF-18: un pedido confirmado aparece en Cocina abierta sin recargar en 
   await caja.goto(`/r/${slug}/tablero/caja`);
   await expect(caja.getByRole('heading', { level: 1, name: 'Caja' })).toBeVisible();
   await expect(caja.getByText('No hay pedidos activos')).toBeVisible();
-  await expect(cocina.getByText('Sin conexión en tiempo real. Reconectando…')).toHaveCount(0);
-  await expect(caja.getByText('Sin conexión en tiempo real. Reconectando…')).toHaveCount(0);
+  // El aviso se muestra mientras no hay conexión, también al inicio: antes de comprobar que desapareció,
+  // la página debe estar montada del todo (si no, la ausencia sería trivial).
+  for (const tablero of [cocina, caja]) {
+    await expect(tablero.getByRole('button', { name: 'Activar sonido' })).toBeVisible();
+    await expect(tablero.getByText('Sin conexión en tiempo real. Reconectando…')).toHaveCount(0);
+  }
 
   // El cliente (contexto nuevo, sin sesión) pide un agua, envía el pedido y todavía no lo confirma.
   const contexto = await browser.newContext();
@@ -59,9 +63,12 @@ test('017/RF-18: un pedido confirmado aparece en Cocina abierta sin recargar en 
     await expect(cocina.getByRole('article', { name: 'Pedido #1', exact: true })).toHaveCount(0);
 
     // RNF-01: el pedido aparece en la Cocina ya abierta, sin recargar, en menos de 2 s tras confirmar.
-    await confirmarPedidoConCodigo(cliente, 1);
+    const inicio = await confirmarPedidoConCodigo(cliente, 1);
     const tarjetaCocina = cocina.getByRole('article', { name: 'Pedido #1', exact: true });
-    await expect(tarjetaCocina).toBeVisible({ timeout: 2000 });
+    await expect(tarjetaCocina).toBeVisible({ timeout: 10_000 });
+    const transcurrido = Date.now() - inicio;
+    console.log(`RNF-01: el pedido apareció en Cocina ${transcurrido} ms después de confirmar`);
+    expect(transcurrido).toBeLessThan(2000);
     await expect(tarjetaCocina).toContainText('Agua de jamaica');
 
     // En Caja también aparece, por cobrar.

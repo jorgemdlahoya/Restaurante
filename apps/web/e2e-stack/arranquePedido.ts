@@ -132,6 +132,9 @@ export async function confirmarPedidoConCodigo(cliente: Page, numero: number) {
   }
   const codigo = AVISO_MODO_PRUEBAS.exec((await aviso.textContent()) ?? '')![1];
   await cliente.getByRole('textbox', { name: 'Código', exact: true }).fill(codigo);
+  // Instante de la confirmación: se toma justo antes de pulsar, para medir RNF-01 desde ahí.
+  const inicio = Date.now();
   await cliente.getByRole('button', { name: 'Confirmar pedido' }).click();
   await expect(cliente.getByRole('heading', { level: 1, name: `¡Pedido #${numero} confirmado!` })).toBeVisible();
+  return inicio;
 }
