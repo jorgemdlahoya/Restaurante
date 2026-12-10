@@ -92,7 +92,21 @@
   cursor: pointer;
 }
 
-.accion:disabled {
+.cancelar {
+  flex: 1 1 8rem;
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--color-acento);
+  border-radius: 0.5rem;
+  background: var(--color-fondo);
+  color: var(--color-acento);
+  cursor: pointer;
+}
+
+.accion:disabled,
+.cancelar:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }

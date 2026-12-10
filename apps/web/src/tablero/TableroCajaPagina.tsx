@@ -7,7 +7,16 @@ import type { Identidad } from '../restaurante/api';
 import { MarcoRestaurante } from '../restaurante/MarcoRestaurante';
 import { RutaProtegida } from '../rutas/RutaProtegida';
 import { useSesion } from '../sesion/ProveedorSesion';
-import { claveTablero, entregar, marcarPagado, obtenerCaja, type PedidoCaja as Pedido } from './apiTablero';
+import {
+  cancelarPedido,
+  claveTablero,
+  entregar,
+  marcarPagado,
+  obtenerCaja,
+  type MotivoCancelacion,
+  type PedidoCaja as Pedido,
+} from './apiTablero';
+import { DialogoCancelacion } from './DialogoCancelacion';
 import { DialogoCobro } from './DialogoCobro';
 import { PedidoCaja } from './PedidoCaja';
 import { mensajeDeAccion } from './presentacion';
@@ -18,6 +27,15 @@ export const ROLES_CAJA: Rol[] = ['administrador_general', 'administrador_sucurs
 export const VACIO_CAJA = 'No hay pedidos activos';
 
 type AccionCaja = 'pago' | 'entrega';
+
+type AvisoCancelacion = { numero: number; telefono: string; avisoEnviado: boolean };
+
+/** Texto del aviso tras cancelar (018/RF-12). */
+export function textoAvisoCancelacion({ numero, telefono, avisoEnviado }: AvisoCancelacion) {
+  return avisoEnviado
+    ? `Pedido #${numero} cancelado. Se avisó al cliente.`
+    : `Pedido #${numero} cancelado. No se pudo avisar al cliente: llámale al ${telefono}.`;
+}
 
 /** `/r/{slug}/tablero/caja`: pedidos activos de una sucursal para cobrar y entregar (RF-12, RF-16, RF-17). */
 export function TableroCajaPagina() {
@@ -41,6 +59,9 @@ function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: string; s
   const [errorAccion, setErrorAccion] = useState<{ id: string; mensaje: string } | null>(null);
   const [porCobrar, setPorCobrar] = useState<Pedido | null>(null);
   const cancelarCobro = useCallback(() => setPorCobrar(null), []);
+  const [porCancelar, setPorCancelar] = useState<Pedido | null>(null);
+  const [aviso, setAviso] = useState<AvisoCancelacion | null>(null);
+  const volverDeCancelar = useCallback(() => setPorCancelar(null), []);
 
   const tablero = useQuery({ queryKey: clave, queryFn: () => obtenerCaja(token, slugRestaurante, sucursal) });
 
@@ -52,30 +73,74 @@ function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: string; s
     onSettled: () => consultas.invalidateQueries({ queryKey: clave }),
   });
 
+  const cancelacion = useMutation({
+    mutationFn: ({ pedido, motivo, detalle }: { pedido: Pedido; motivo: MotivoCancelacion; detalle: string | null }) =>
+      cancelarPedido(token, slugRestaurante, sucursal, pedido.id, { motivo, detalle }),
+    onMutate: () => setErrorAccion(null),
+    onSuccess: (respuesta, { pedido }) =>
+      setAviso({ numero: pedido.numero, telefono: pedido.telefonoCliente, avisoEnviado: respuesta.avisoEnviado }),
+    onError: (e, { pedido }) => setErrorAccion({ id: pedido.id, mensaje: mensajeDeAccion(e) }),
+    onSettled: () => {
+      setPorCancelar(null);
+      return consultas.invalidateQueries({ queryKey: clave });
+    },
+  });
+
   const pedidos = tablero.data?.pedidos;
   useEffect(() => {
     if (errorAccion && pedidos && !pedidos.some((p) => p.id === errorAccion.id)) setErrorAccion(null);
   }, [pedidos, errorAccion]);
 
+  const avisoCancelacion = aviso && (
+    <div role="status" className={estilos.avisoCancelacion}>
+      <span>{textoAvisoCancelacion(aviso)}</span>
+      <button type="button" className={estilos.cerrarAviso} aria-label="Cerrar aviso" onClick={() => setAviso(null)}>
+        ✕
+      </button>
+    </div>
+  );
+
   if (tablero.isPending) return <p>Cargando…</p>;
   if (tablero.isError) return <p role="alert">{mensajeDeError(tablero.error, 'No se pudo cargar el tablero.')}</p>;
-  if (tablero.data.pedidos.length === 0) return <p className={estilos.vacio}>{VACIO_CAJA}</p>;
+  if (tablero.data.pedidos.length === 0) {
+    return (
+      <>
+        {avisoCancelacion}
+        <p className={estilos.vacio}>{VACIO_CAJA}</p>
+      </>
+    );
+  }
 
   return (
     <>
+      {avisoCancelacion}
       <div className={estilos.rejilla}>
         {tablero.data.pedidos.map((pedido) => (
           <PedidoCaja
             key={pedido.id}
             pedido={pedido}
             zonaHoraria={tablero.data.zonaHoraria}
-            ocupado={accion.isPending && accion.variables?.id === pedido.id}
+            ocupado={
+              (accion.isPending && accion.variables?.id === pedido.id) ||
+              (cancelacion.isPending && cancelacion.variables?.pedido.id === pedido.id)
+            }
             error={errorAccion?.id === pedido.id ? errorAccion.mensaje : undefined}
             onCobrar={() => setPorCobrar(pedido)}
             onEntregar={() => accion.mutate({ id: pedido.id, tipo: 'entrega' })}
+            onCancelar={() => setPorCancelar(pedido)}
           />
         ))}
       </div>
+      {porCancelar && (
+        <DialogoCancelacion
+          numero={porCancelar.numero}
+          total={porCancelar.total}
+          pagado={porCancelar.pagado}
+          enviando={cancelacion.isPending}
+          onVolver={volverDeCancelar}
+          onConfirmar={(motivo, detalle) => cancelacion.mutate({ pedido: porCancelar, motivo, detalle })}
+        />
+      )}
       {porCobrar && (
         <DialogoCobro
           numero={porCobrar.numero}

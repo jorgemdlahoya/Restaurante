@@ -1,0 +1,91 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { DialogoCancelacion } from './DialogoCancelacion';
+
+function dibujar(extra: { pagado?: boolean; enviando?: boolean } = {}) {
+  const onConfirmar = vi.fn();
+  const onVolver = vi.fn();
+  render(
+    <DialogoCancelacion
+      numero={41}
+      total={1234.5}
+      pagado={extra.pagado ?? false}
+      enviando={extra.enviando ?? false}
+      onConfirmar={onConfirmar}
+      onVolver={onVolver}
+    />,
+  );
+  return { onConfirmar, onVolver, confirmar: () => screen.getByRole('button', { name: 'Sí, cancelar pedido' }) };
+}
+
+describe('DialogoCancelacion', () => {
+  it('018/RF-02: título, cinco motivos en orden y el primero con el foco', () => {
+    dibujar();
+
+    expect(screen.getByRole('heading', { name: 'Cancelar el pedido #41' })).toBeInTheDocument();
+    expect(screen.getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual([
+      'Se agotó un ingrediente',
+      'El cliente lo pidió',
+      'Pedido duplicado',
+      'La sucursal no puede atenderlo',
+      'Otro',
+    ]);
+    expect(screen.getByRole('radio', { name: 'Se agotó un ingrediente' })).toHaveFocus();
+  });
+
+  it('018/RF-02: se habilita con un motivo de lista y lo confirma sin detalle', async () => {
+    const { onConfirmar, confirmar } = dibujar();
+    expect(confirmar()).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Pedido duplicado' }));
+    await userEvent.click(confirmar());
+
+    expect(onConfirmar).toHaveBeenCalledWith('Duplicado', null);
+  });
+
+  it('018/RF-02: con Otro pide texto, lo recorta y lo limita a 200 caracteres', async () => {
+    const { onConfirmar, confirmar } = dibujar();
+    expect(screen.queryByRole('textbox', { name: 'Escribe el motivo' })).toBeNull();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Otro' }));
+    const texto = screen.getByRole('textbox', { name: 'Escribe el motivo' });
+    expect(texto).toHaveAttribute('maxLength', '200');
+    expect(confirmar()).toBeDisabled();
+
+    await userEvent.type(texto, '   ');
+    expect(confirmar()).toBeDisabled();
+
+    await userEvent.type(texto, 'Se fue la luz  ');
+    await userEvent.click(confirmar());
+    expect(onConfirmar).toHaveBeenCalledWith('Otro', 'Se fue la luz');
+  });
+
+  it('018/RF-03: con el pedido pagado avisa de la devolución con el total; sin pagar no', () => {
+    const { unmount } = render(
+      <DialogoCancelacion numero={41} total={1234.5} pagado enviando={false} onConfirmar={vi.fn()} onVolver={vi.fn()} />,
+    );
+    expect(screen.getByRole('dialog')).toHaveTextContent('⚠ Este pedido ya se cobró: devuelve $1,234.50 al cliente.');
+    unmount();
+
+    dibujar();
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('Este pedido ya se cobró');
+  });
+
+  it('018/RF-02: Volver o Escape vuelven sin confirmar', async () => {
+    const { onConfirmar, onVolver } = dibujar();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Volver' }));
+    await userEvent.keyboard('{Escape}');
+
+    expect(onVolver).toHaveBeenCalledTimes(2);
+    expect(onConfirmar).not.toHaveBeenCalled();
+  });
+
+  it('018/RF-02: mientras se envía muestra Cancelando… y deshabilita los botones', () => {
+    dibujar({ enviando: true });
+
+    expect(screen.getByRole('button', { name: 'Cancelando…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Volver' })).toBeDisabled();
+  });
+});
