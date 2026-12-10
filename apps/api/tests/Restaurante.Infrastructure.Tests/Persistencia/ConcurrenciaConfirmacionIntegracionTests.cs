@@ -114,7 +114,7 @@ public sealed class ConcurrenciaConfirmacionIntegracionTests(PostgresFixture pos
 
     private static Task<PedidoConfirmadoDto> Confirmar(
         RestauranteDbContext ctx, DateTimeOffset ahora, IVerificacionPedidoRepository verificaciones, Guid pedidoId, string codigo) =>
-        new ConfirmarPedidoWebHandler(new PedidoRepository(ctx), verificaciones, new RelojFijo(ahora))
+        new ConfirmarPedidoWebHandler(new PedidoRepository(ctx), verificaciones, new RelojFijo(ahora), new NotificadorNulo())
             .Handle(new ConfirmarPedidoWebCommand(pedidoId, codigo), CancellationToken.None);
 
     private static Task<int> Expirar(RestauranteDbContext ctx, DateTimeOffset ahora) =>
@@ -170,5 +170,13 @@ public sealed class ConcurrenciaConfirmacionIntegracionTests(PostgresFixture pos
             real.ContarEnviosRecientesAsync(telefono, desde, ct);
 
         public void Recargar() => real.Recargar();
+    }
+
+    /// <summary>Notificador del tablero (017) que no hace nada: estas pruebas miden sólo la concurrencia.</summary>
+    private sealed class NotificadorNulo : INotificadorTablero
+    {
+        public Task PedidoCambioAsync(
+            Guid restauranteId, Guid sucursalId, Guid pedidoId, TipoCambioTablero tipo, CancellationToken ct) =>
+            Task.CompletedTask;
     }
 }

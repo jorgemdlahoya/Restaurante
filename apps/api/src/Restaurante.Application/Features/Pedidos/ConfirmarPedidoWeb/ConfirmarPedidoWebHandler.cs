@@ -11,6 +11,8 @@ namespace Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 /// <c>Expirada</c> u otro estado (409) → vencido (lo expira, guarda y 409) → sin verificación o código agotado
 /// (409 «Pide un código nuevo») → verificar: correcto confirma y guarda pedido y verificación juntos (200); incorrecto
 /// guarda el intento y responde 400; vencido responde 409 sin descontar (016/RF-05..RF-08, RF-13, RF-14).
+/// Sólo la confirmación que pasa de <c>PendienteConfirmacion</c> a <c>Confirmada</c>, ya guardada, avisa
+/// <see cref="TipoCambioTablero.Nuevo"/> a los tableros de la sucursal del pedido (017/RF-18).
 /// Ante un conflicto de concurrencia recarga y repite todo hasta <see cref="MaxRecargas"/> veces; después, 409
 /// «Inténtalo de nuevo» (016/RNF-02). Si al repetir el pedido ya está <c>Expirada</c> o <c>Confirmada</c>, el orden de
 /// arriba da la respuesta coherente con lo que quedó guardado.
@@ -26,7 +28,8 @@ namespace Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 public sealed class ConfirmarPedidoWebHandler(
     IPedidoRepository pedidos,
     IVerificacionPedidoRepository verificaciones,
-    IReloj reloj)
+    IReloj reloj,
+    INotificadorTablero notificador)
     : IRequestHandler<ConfirmarPedidoWebCommand, PedidoConfirmadoDto>
 {
     public const int MaxRecargas = PedidoPorConfirmar.MaxRecargas;
@@ -59,6 +62,7 @@ public sealed class ConfirmarPedidoWebHandler(
             case TipoResultadoVerificacion.Correcto:
                 pedido.Confirmar();
                 await verificaciones.GuardarCambiosAsync(ct);
+                await AvisarTableroAsync(pedido);
                 return Dto(pedido);
             case TipoResultadoVerificacion.Incorrecto:
                 await verificaciones.GuardarCambiosAsync(ct);
@@ -72,6 +76,25 @@ public sealed class ConfirmarPedidoWebHandler(
                 throw new ConflictoException(MensajesVerificacion.CodigoVencido);
             default:
                 throw new System.Diagnostics.UnreachableException($"Resultado de verificación no previsto: {resultado.Tipo}");
+        }
+    }
+
+    /// <summary>
+    /// Avisa <see cref="TipoCambioTablero.Nuevo"/> a los tableros de la sucursal del pedido, ya guardado (017/RF-18).
+    /// Sin el token de la petición: el pedido ya está confirmado y los tableros deben saberlo aunque el cliente se
+    /// haya ido. Un fallo del aviso no cambia la respuesta (RF-20): el notificador lo registra y no debería lanzar;
+    /// si aun así lanza, se ignora aquí para no responder error sobre una confirmación ya guardada.
+    /// </summary>
+    private async Task AvisarTableroAsync(Pedido pedido)
+    {
+        try
+        {
+            await notificador.PedidoCambioAsync(
+                pedido.RestauranteId, pedido.SucursalId, pedido.Id, TipoCambioTablero.Nuevo, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // Defensa: el contrato de INotificadorTablero es no lanzar y registrar él mismo el fallo.
         }
     }
 

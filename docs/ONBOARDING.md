@@ -37,7 +37,11 @@ ejecutar las pruebas. Todos los comandos se ejecutan desde la **raíz del reposi
    La API aplica las migraciones al arrancar (`APPLY_MIGRATIONS=true`) y crea el administrador
    inicial. Escucha en `http://localhost:5000`. El servicio `web` (nginx con la interfaz
    compilada, `apps/web/Dockerfile`) escucha en `http://localhost:8080` y reenvía `/api/` y
-   `/health` a la API; úsalo con `docker compose up -d --build`.
+   `/health` a la API; úsalo con `docker compose up -d --build`. Los tableros de Cocina y Caja
+   (017) reciben los avisos en tiempo real por un WebSocket de SignalR
+   (`/api/r/{slug}/s/{sucursal}/tablero/tiempo-real`) a través del mismo proxy: `nginx.conf` reenvía
+   `Upgrade`/`Connection` en `/api/` (HTTP/1.1, `proxy_read_timeout 1h`). Si pones otro proxy delante,
+   también debe dejar pasar WebSocket; si no, SignalR cae a LongPolling.
 
 4. Comprueba que está viva:
 
@@ -139,7 +143,7 @@ El frontend (React + TypeScript + Vite) vive en `apps/web`. Con la API en `http:
 ```bash
 cd apps/web
 npm install
-npm run dev      # http://localhost:5173 (proxy de /api y /health hacia http://localhost:5000)
+npm run dev      # http://localhost:5173 (proxy de /api, con WebSocket, y /health hacia http://localhost:5000)
 npm run build    # tsc --noEmit && vite build
 ```
 

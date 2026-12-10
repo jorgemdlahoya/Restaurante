@@ -841,3 +841,15 @@ PedidoCajaDto(Id, Numero, Canal, Estado, CreadoEn, NombreCliente, TelefonoClient
 como nombre del enum. Sin token 401; sucursal no asignada, inactiva o de otro restaurante 404 `Sucursal no disponible`. Query/handler:
 `ObtenerTableroCocinaQuery`/`ObtenerTableroCocinaHandler` y `ObtenerTableroCajaQuery`/`ObtenerTableroCajaHandler` (`Application/Features/Tablero/`),
 sobre `IPedidoRepository.ListarActivosAsync` y `ObtenerZonaHorariaSucursalAsync`; `TableroController` (acciones de pago y estado en T-05).
+
+## TableroHub y PedidoCambio
+
+Avisos en tiempo real de los tableros (017/RF-18, RF-19, RF-20, RNF-02, RNF-03). `TableroHub` (SignalR, WebApi) se publica en
+`/api/r/{slug}/s/{sucursal}/tablero/tiempo-real`; sólo admite `administrador_general`, `administrador_sucursal`, `cocinero` y `cajero` (sin token
+401, otro rol 403, sucursal no asignada o de otro restaurante 404 `Sucursal no disponible`) y une cada conexión al grupo
+`"{restauranteId}:{sucursalId}"` de su sucursal; no tiene métodos para el cliente. `PedidoCambio` es el único evento al cliente: `{ pedidoId, tipo }`
+con `tipo` `"nuevo"` (pedido confirmado, entra al tablero) o `"actualizado"` (cambió estado o pago); no lleva datos del pedido, el tablero recarga su
+lista por HTTP. Lo envía `INotificadorTablero.PedidoCambioAsync(restauranteId, sucursalId, pedidoId, TipoCambioTablero, ct)` (Application;
+`TipoCambioTablero { Nuevo, Actualizado }`), implementado por `NotificadorTableroSignalR`, que nunca lanza: registra el fallo con el id del pedido y
+la operación ya guardada responde igual. El token JWT puede ir en `?access_token=` sólo en la ruta del hub (el WebSocket del navegador no admite
+cabeceras). `SucursalFijada` (WebApi): restaurante y sucursal validados por `MiddlewareContextoSucursal`, en `HttpContext.Items` para el hub.

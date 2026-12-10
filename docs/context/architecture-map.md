@@ -640,3 +640,21 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   suma `ListaParaEntrega`. Los DTO de Cocina no llevan cliente ni importes; los de Caja no llevan líneas. `Canal`/`Estado` salen con `ToString()`.
 - `TableroController` (`api/r/{slug}/s/{sucursal}/tablero`): `GET cocina` (`RequiereRol` administradores y cocinero) y `GET caja` (administradores
   y cajero). El aislamiento por restaurante y sucursal lo dan los middlewares (404) y los filtros globales del repositorio.
+
+## Tiempo real del tablero (feature 017, T-04)
+
+- `Application/Abstracciones/INotificadorTablero` (`PedidoCambioAsync(restauranteId, sucursalId, pedidoId, TipoCambioTablero, ct)`,
+  `TipoCambioTablero { Nuevo, Actualizado }`): las implementaciones nunca lanzan (RF-20). `ConfirmarPedidoWebHandler` (016) avisa `Nuevo`
+  tras guardar la confirmación que pasa de `PendienteConfirmacion` a `Confirmada` (la repetida no avisa) y, por defensa, ignora un fallo del aviso.
+- `WebApi/TiempoReal/TableroHub` (`MapHub` en `TableroHub.Ruta` = `/api/r/{slug}/s/{sucursal}/tablero/tiempo-real`, `[Authorize(Roles =
+  administrador_general, administrador_sucursal, cocinero, cajero)]`, con `UseAuthorization()` después de los middlewares de contexto): sin
+  métodos públicos; `OnConnectedAsync` une la conexión al grupo `"{restauranteId}:{sucursalId}"`. La sucursal la lee de `SucursalFijada`
+  (`HttpContext.Items`, que escribe `MiddlewareContextoSucursal` junto con `ContextoSucursal`): SignalR conserva los `Items` de la petición de
+  conexión pero le da al hub otro ámbito de DI, donde `ContextoSucursal` llega vacío. Sin sucursal fijada o con rol ajeno → `Context.Abort()`.
+  Orden de rechazo: sucursal no asignada o de otro restaurante 404 (middlewares) → sin token 401 → rol de otro tipo 403.
+- `WebApi/TiempoReal/NotificadorTableroSignalR` (singleton, `IHubContext<TableroHub>`): envía `PedidoCambio` `{ pedidoId, tipo }` (`"nuevo"` /
+  `"actualizado"`, RNF-03) al grupo; captura cualquier excepción y la registra (`Warning`, sólo el id del pedido).
+- JWT (`AddJwtBearer` → `OnMessageReceived`): acepta `?access_token=` sólo si la ruta es la del hub o su `/negotiate` (RNF-02); en cualquier
+  otra ruta se ignora y la petición sin cabecera responde 401.
+- nginx (`apps/web/nginx.conf`): `map $http_upgrade $connection_upgrade` y, en `location /api/`, `proxy_http_version 1.1`, `Upgrade`,
+  `Connection` y `proxy_read_timeout 1h`. Vite: `'/api': { target, ws: true }`.

@@ -38,7 +38,7 @@ public class ConfirmarPedidoWebTests
             "José Ñúñez", "+525512345678", [linea], Guid.NewGuid(), Ahora);
     }
 
-    private ConfirmarPedidoWebHandler Handler() => new(_pedidos, _verificaciones, _reloj);
+    private ConfirmarPedidoWebHandler Handler() => new(_pedidos, _verificaciones, _reloj, new NotificadorTableroEspia());
 
     private Task<PedidoConfirmadoDto> ConfirmarAsync(string codigo, Guid? pedidoId = null) =>
         Handler().Handle(new ConfirmarPedidoWebCommand(pedidoId ?? _pedido.Id, codigo), CancellationToken.None);
