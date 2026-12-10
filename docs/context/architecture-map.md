@@ -397,7 +397,7 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 
 - `POST /api/r/{slug}/s/{sucursal}/pedidos` (`PedidosPublicosController`, `[EndpointAnonimo]`, sin token): cuerpo
   `PedidoPeticion` (`cantidad`, `precioUnitario` y `totalVisto` con `JsonNumberHandling.Strict`). 201 con
-  `PedidoRegistradoDto { id, numero, estado, total }` (016 añade `codigoEnviado` y `codigoPrueba?`; sin `Location`), 200 si la clave de
+  `PedidoRegistradoDto { id, numero, estado, total }` (016 añade `codigoEnviado`, `codigoPrueba?` y la cabecera `Location` a `GET …/pedidos/{id}`), 200 si la clave de
   idempotencia ya registró el pedido, 400 (`ValidadorRegistrarPedidoWeb`), 404 (restaurante o sucursal no disponible,
   incluida la inactiva) y 409.
 - `RegistrarPedidoWebHandler` (`Application/Features/Pedidos/RegistrarPedidoWeb/`): sucursal activa → idempotencia →
@@ -473,6 +473,14 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   (también dos códigos incorrectos simultáneos → queda 1 intento) y `PedidoRepositoryExpiracionTests`.
 - Pruebas del API: `FabricaApi` quita el `IHostedService` de la expiración; las pruebas envían el comando a mano con
   el reloj de prueba.
+- Frontend (T-09 a T-11): `publico/apiPedidos.ts` añade `obtenerPedido`, `confirmarPedido`, `reenviarCodigo` e
+  `intentosRestantes` (sin token). Al registrar, `PedidoPagina` vacía el pedido y navega (con `replace`) a
+  `/r/{slug}/s/{sucursal}/pedido/{id}/confirmar` pasando `codigoEnviado` y `codigoPrueba` en el estado de navegación.
+  `ConfirmarPedidoPagina` lee el pedido con `GET …/pedidos/{id}` (clave `claveConsultaPedido`), así que una recarga
+  conserva el estado: pendiente (campo `Código` numérico con `one-time-code`, `Confirmar pedido`, `Reenviar código (te
+  quedan n)` o `Reenviar código` si aún no hay verificación, aviso de envío fallido y de modo de pruebas), confirmado o
+  expirado (`Ver el menú`). Los 400 se muestran junto al campo; un 409 vuelve a consultar el pedido; un error de red
+  conserva lo escrito.
 
 ## Frontend (`apps/web`)
 
