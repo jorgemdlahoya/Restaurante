@@ -23,6 +23,19 @@ public sealed class AccionTablero(
 
     public async Task<AccionTableroDto> EjecutarAsync(Guid pedidoId, Action<Pedido> transicion, CancellationToken ct)
     {
+        var (pedido, _) = await AplicarAsync(pedidoId, transicion, ct);
+        return Dto(pedido);
+    }
+
+    /// <summary>
+    /// Carga, transición, guardado con un reintento y aviso <see cref="TipoCambioTablero.Actualizado"/>, como
+    /// <see cref="EjecutarAsync"/>, pero devuelve el pedido y si cambió (se guardó y avisó) para que el llamador haga
+    /// lo suyo sólo tras un cambio real (018/RF-10). Una transición que lanza en la recarga (p. ej. otro cajero ya
+    /// canceló) propaga su excepción (018/RNF-05).
+    /// </summary>
+    public async Task<(Pedido Pedido, bool Cambio)> AplicarAsync(
+        Guid pedidoId, Action<Pedido> transicion, CancellationToken ct)
+    {
         for (var intento = 1; ; intento++)
         {
             var pedido = await pedidos.ObtenerPorIdAsync(pedidoId, ct)
@@ -33,7 +46,7 @@ public sealed class AccionTablero(
 
             if (pedido.Estado == estado && pedido.Pagado == pagado)
             {
-                return Dto(pedido);
+                return (pedido, false);
             }
 
             try
@@ -52,7 +65,7 @@ public sealed class AccionTablero(
             }
 
             await AvisarAsync(pedido);
-            return Dto(pedido);
+            return (pedido, true);
         }
     }
 
