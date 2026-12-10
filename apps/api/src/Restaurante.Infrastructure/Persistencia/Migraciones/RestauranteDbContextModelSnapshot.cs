@@ -1412,6 +1412,10 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                                         .HasColumnType("uuid")
                                         .HasColumnName("opcion_id");
 
+                                    b2.Property<int>("Orden")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("orden");
+
                                     b2.Property<decimal>("PrecioExtra")
                                         .HasColumnType("numeric(10,2)")
                                         .HasColumnName("precio_extra");

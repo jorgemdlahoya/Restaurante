@@ -64,6 +64,7 @@ public sealed class PedidoConfiguration : IEntityTypeConfiguration<Pedido>
                 opciones.WithOwner().HasForeignKey("linea_id");
                 opciones.Property<Guid>("id").HasColumnName("id").ValueGeneratedOnAdd();
                 opciones.HasKey("id");
+                opciones.Property(o => o.Orden).HasColumnName("orden").IsRequired();
                 opciones.Property(o => o.OpcionId).HasColumnName("opcion_id").IsRequired();
                 opciones.Property(o => o.NombreGrupo).HasColumnName("nombre_grupo").IsRequired();
                 opciones.Property(o => o.NombreOpcion).HasColumnName("nombre_opcion").IsRequired();

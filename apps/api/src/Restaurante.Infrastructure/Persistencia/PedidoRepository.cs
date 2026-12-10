@@ -58,7 +58,7 @@ public sealed class PedidoRepository(RestauranteDbContext contexto) : IPedidoRep
         // Los filtros globales acotan restaurante y sucursal del contexto; no se filtra por día a propósito (017/RF-01).
         var lista = estados.ToList();
         return await contexto.Pedidos.AsNoTracking()
-            .Include(p => p.Lineas.OrderBy(l => l.Orden)).ThenInclude(l => l.Opciones)
+            .Include(p => p.Lineas.OrderBy(l => l.Orden)).ThenInclude(l => l.Opciones.OrderBy(o => o.Orden))
             .AsSplitQuery()
             .Where(p => lista.Contains(p.Estado))
             .OrderBy(p => p.CreadoEn)
