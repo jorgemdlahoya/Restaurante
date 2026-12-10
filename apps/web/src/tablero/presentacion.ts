@@ -1,8 +1,17 @@
 import { ErrorApi } from '../api/cliente';
 import { mensajeDeError } from '../menu/mensajeError';
-import type { CanalPedido, EstadoPedido } from './apiTablero';
+import type { CanalPedido, EstadoPedido, MotivoCancelacion } from './apiTablero';
 
 // Textos visibles del tablero (feature 017), compartidos por Cocina y Caja.
+
+/** Motivos de cancelación de Caja, en el orden en que se muestran (018/RF-02). */
+export const MOTIVOS_CANCELACION: { valor: MotivoCancelacion; texto: string }[] = [
+  { valor: 'IngredienteAgotado', texto: 'Se agotó un ingrediente' },
+  { valor: 'PedidoCliente', texto: 'El cliente lo pidió' },
+  { valor: 'Duplicado', texto: 'Pedido duplicado' },
+  { valor: 'SucursalNoAtiende', texto: 'La sucursal no puede atenderlo' },
+  { valor: 'Otro', texto: 'Otro' },
+];
 
 /** Nombre visible de cada estado (`NombresEstado` del dominio). */
 export const NOMBRES_ESTADO: Record<EstadoPedido, string> = {

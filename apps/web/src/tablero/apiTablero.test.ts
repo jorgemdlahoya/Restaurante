@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  cancelarPedido,
   claveTablero,
   entregar,
   iniciarPreparacion,
@@ -64,6 +65,17 @@ describe('apiTablero', () => {
     const f = simular(accion);
     await entregar('tok', 'r', 's', 'p1');
     verificar(f, '/api/r/r/s/s/tablero/pedidos/p1/entrega', 'POST');
+  });
+
+  it('018/RF-04: cancelarPedido del tablero hace POST a …/tablero/pedidos/{id}/cancelacion con el token y el cuerpo', async () => {
+    const respuesta = { id: 'p 1', estado: 'Cancelada', pagado: false, avisoEnviado: true };
+    const f = simular(respuesta);
+    const resultado = await cancelarPedido('tok', 'r', 's', 'p 1', { motivo: 'Otro', detalle: 'Cliente se fue' });
+    expect(resultado).toEqual(respuesta);
+    verificar(f, '/api/r/r/s/s/tablero/pedidos/p%201/cancelacion', 'POST');
+    const [, init] = f.mock.calls[0] as [string, RequestInit];
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
+    expect(JSON.parse(init.body as string)).toEqual({ motivo: 'Otro', detalle: 'Cliente se fue' });
   });
 
   it('017/RF-01: claveTablero identifica vista, restaurante y sucursal', () => {

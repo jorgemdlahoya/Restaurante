@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErrorApi } from '../api/cliente';
 import {
   ErrorCambiosPedido,
+  cancelarPedido,
   confirmarPedido,
   intentosRestantes,
   obtenerPedido,
@@ -155,6 +156,21 @@ describe('apiPedidos', () => {
 
     const otro = await confirmarPedido('s', 'c', 'id-1', '0000').catch((e: unknown) => e);
     expect(intentosRestantes(otro as ErrorApi)).toBeNull();
+  });
+
+  it('018/RF-15: cancelarPedido del cliente hace POST a …/pedidos/{id}/cancelacion sin token y devuelve el pedido', async () => {
+    const cuerpo = { numero: 7, estado: 'Cancelada', total: 271, telefonoTerminacion: '5678' };
+    const fetchMock = vi.fn().mockResolvedValue(respuesta(200, cuerpo));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pedido = await cancelarPedido('la esquina', 'centro/1', 'id/1');
+
+    expect(pedido).toEqual(cuerpo);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/r/la%20esquina/s/centro%2F1/pedidos/id%2F1/cancelacion');
+    expect(init.method).toBe('POST');
+    expect(init.body).toBeUndefined();
+    expect(new Headers(init.headers).get('Authorization')).toBeNull();
   });
 
   it('016/RF-17: reenviarCodigo devuelve codigoPrueba si viene', async () => {
