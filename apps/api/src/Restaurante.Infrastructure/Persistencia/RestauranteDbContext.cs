@@ -32,12 +32,15 @@ public sealed class RestauranteDbContext(
     public DbSet<VarianteAgotada> VariantesAgotadas => Set<VarianteAgotada>();
     public DbSet<Pedido> Pedidos => Set<Pedido>();
     public DbSet<Consentimiento> Consentimientos => Set<Consentimiento>();
+    public DbSet<VerificacionPedido> VerificacionesPedido => Set<VerificacionPedido>();
+    public DbSet<EnvioCodigo> EnviosCodigo => Set<EnvioCodigo>();
 
     /// <summary>
     /// Propiedad de instancia: EF la parametriza en cada consulta con el valor de este contexto,
-    /// así el modelo cacheado sirve para todos los restaurantes.
+    /// así el modelo cacheado sirve para todos los restaurantes. Interna para las consultas que quitan el filtro
+    /// de sucursal pero siguen acotadas al restaurante (016/RF-11).
     /// </summary>
-    private Guid? RestauranteActualId => contexto.RestauranteId;
+    internal Guid? RestauranteActualId => contexto.RestauranteId;
 
     /// <summary>Igual que <see cref="RestauranteActualId"/>, para la sucursal (filtro de <c>IEntidadDeSucursal</c>).</summary>
     private Guid? SucursalActualId => contextoSucursal.SucursalId;

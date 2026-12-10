@@ -4,6 +4,7 @@ import { aviso, simularAviso } from './apiSimuladaAviso';
 import { simularDirectorio, sucursalDirectorio } from './apiSimuladaDirectorio';
 import { platilloSimple, simularMenu, type MenuPublicoSimulado } from './apiSimuladaMenu';
 import { pedidoRegistrado, simularRegistroPedido, type RespuestaPedidoSimulada } from './apiSimuladaPedidos';
+import { consultaDe, pedidoPublico, simularConfirmacion, type PedidoPublicoSimulado } from './apiSimuladaConfirmacion';
 
 // Feature 015: formulario de datos del cliente y envío del pedido desde "Tu pedido".
 
@@ -20,8 +21,8 @@ const LINEAS = [
 ];
 
 const TEXTO_CONSENTIMIENTO = aviso().textoConsentimiento;
-const AVISO_WHATSAPP =
-  'Muy pronto te enviaremos un código por WhatsApp para confirmarlo. Mientras tanto, si tienes prisa, escríbenos';
+// 016: tras registrar, la página de confirmación avisa del código enviado por WhatsApp.
+const AVISO_WHATSAPP = 'Te enviamos un código de 4 dígitos al WhatsApp terminado en 5678';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Deja el pedido guardado antes de la primera carga, sólo una vez (una recarga ya no lo repone). */
@@ -44,6 +45,7 @@ async function abrir(page: Page, respuestas: RespuestaPedidoSimulada[] = [{ tipo
   await simularMenu(page, 'la-esquina', 'centro', MENU);
   await simularAviso(page, 'la-esquina', aviso());
   const api = await simularRegistroPedido(page, 'la-esquina', 'centro', respuestas);
+  await simularConfirmacion(page, 'la-esquina', 'centro', 'ped-1', { consulta: [consultaDe(pedidoPublico())] });
   await page.goto('/r/la-esquina/s/centro/pedido');
   await expect(page.getByRole('heading', { level: 1, name: 'Tu pedido' })).toBeVisible();
   return api;
@@ -156,7 +158,8 @@ test('015/RF-16: al registrar muestra el número, el aviso de WhatsApp y vacía 
   expect(String(cuerpo.claveIdempotencia)).toMatch(UUID);
 
   expect(await page.evaluate(() => sessionStorage.getItem('carrito:la-esquina:centro'))).toBeNull();
-  await page.reload();
+  await expect(page).toHaveURL(/\/r\/la-esquina\/s\/centro\/pedido\/ped-1\/confirmar$/);
+  await page.goto('/r/la-esquina/s/centro/pedido');
   await expect(page.getByText('Tu pedido está vacío')).toBeVisible();
 });
 
@@ -185,7 +188,12 @@ test('015/RF-16: un doble clic envía una sola vez y un reintento usa la misma c
 
 async function abrirCon(
   page: Page,
-  opciones: { sucursal?: typeof CENTRO; respuestas: RespuestaPedidoSimulada[]; lineas?: unknown[] },
+  opciones: {
+    sucursal?: typeof CENTRO;
+    respuestas: RespuestaPedidoSimulada[];
+    lineas?: unknown[];
+    consulta?: PedidoPublicoSimulado;
+  },
 ) {
   await precargar(page, opciones.lineas ?? LINEAS);
   await simularIdentidad(page, LA_ESQUINA);
@@ -193,6 +201,9 @@ async function abrirCon(
   const menu = await simularMenu(page, 'la-esquina', 'centro', MENU);
   await simularAviso(page, 'la-esquina', aviso());
   const api = await simularRegistroPedido(page, 'la-esquina', 'centro', opciones.respuestas);
+  await simularConfirmacion(page, 'la-esquina', 'centro', 'ped-1', {
+    consulta: [consultaDe(opciones.consulta ?? pedidoPublico())],
+  });
   await page.goto('/r/la-esquina/s/centro/pedido');
   await expect(page.getByRole('heading', { level: 1, name: 'Tu pedido' })).toBeVisible();
   return { api, menu };
@@ -213,6 +224,7 @@ test('015/RF-15: un 409 de cambios muestra la lista, actualiza el pedido y el re
       },
       { tipo: 'registrado', pedido: pedidoRegistrado({ numero: 8, total: 70 }) },
     ],
+    consulta: pedidoPublico({ numero: 8, total: 70 }),
   });
   // El navegador ya cargó el menú original; después el servidor cambia: el agua sube a $35.00 y el taco ya no se vende.
   await expect(fila(page, 'Taco de pastor')).toBeVisible();

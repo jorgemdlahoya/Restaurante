@@ -7,6 +7,7 @@ public static class ConfiguracionEntorno
     public const string VariableOrigenesCors = "CORS_ALLOWED_ORIGINS";
     public const string VariableAplicarMigraciones = "APPLY_MIGRATIONS";
     public const string VariableAvisosPrivacidad = "AVISOS_PRIVACIDAD_DIR";
+    public const string VariableModoPruebasWhatsApp = "WHATSAPP_MODO_PRUEBAS";
     public const int LongitudMinimaClaveJwt = 32;
 
     public static ResultadoConfiguracion Cargar(IReadOnlyDictionary<string, string?> entorno)
@@ -45,7 +46,12 @@ public static class ConfiguracionEntorno
             ? Path.Combine(AppContext.BaseDirectory, "avisos")
             : carpetaAvisos.Trim();
 
-        return ResultadoConfiguracion.Valida(cadenaConexion!, claveJwt!, listaOrigenes, aplicarMigraciones, carpeta);
+        // Opcional (016/RF-04): sólo "true" enciende el modo de pruebas; cualquier otro valor o su ausencia lo apaga.
+        entorno.TryGetValue(VariableModoPruebasWhatsApp, out var modoPruebas);
+        var modoPruebasWhatsApp = string.Equals(modoPruebas?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+
+        return ResultadoConfiguracion.Valida(
+            cadenaConexion!, claveJwt!, listaOrigenes, aplicarMigraciones, carpeta, modoPruebasWhatsApp);
     }
 
     // Art. 1.4: nunca AllowAnyOrigin. Cada entrada debe ser un origen http(s) absoluto

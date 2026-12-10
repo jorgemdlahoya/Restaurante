@@ -397,7 +397,7 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 
 - `POST /api/r/{slug}/s/{sucursal}/pedidos` (`PedidosPublicosController`, `[EndpointAnonimo]`, sin token): cuerpo
   `PedidoPeticion` (`cantidad`, `precioUnitario` y `totalVisto` con `JsonNumberHandling.Strict`). 201 con
-  `PedidoRegistradoDto { id, numero, estado, total }` (sin `Location`: no hay GET público), 200 si la clave de
+  `PedidoRegistradoDto { id, numero, estado, total }` (016 añade `codigoEnviado`, `codigoPrueba?` y la cabecera `Location` a `GET …/pedidos/{id}`), 200 si la clave de
   idempotencia ya registró el pedido, 400 (`ValidadorRegistrarPedidoWeb`), 404 (restaurante o sucursal no disponible,
   incluida la inactiva) y 409.
 - `RegistrarPedidoWebHandler` (`Application/Features/Pedidos/RegistrarPedidoWeb/`): sucursal activa → idempotencia →
@@ -427,6 +427,60 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   (`textosCambios`, índices de las líneas enviadas), `aplicarCambios` sobre el carrito e invalidación del menú para
   tomar los precios nuevos; otros 409 y errores de red → mensaje sin vaciar; sucursal cerrada según el directorio →
   aviso "La sucursal acaba de cerrar; puedes terminar tu pedido" y envío permitido (el servidor decide el margen).
+
+## Pedidos web: envío del código al registrar (feature 016, T-04)
+
+- `RegistrarPedidoWebHandler` ampliado: sucursal (404) → idempotencia (200, sin generar ni enviar código, sin 429) →
+  margen (409) → aviso (409) → `ServicioCodigoPedido.ComprobarLimiteAsync` (429, no escribe nada) → `ValidadorPedido`
+  (409) → transacción (número, pedido, consentimiento y `VerificacionPedido` con el código generado una vez antes) →
+  `ServicioCodigoPedido.EnviarAsync` tras guardar. La respuesta lleva `CodigoEnviado` y, con
+  `OpcionesVerificacion.ModoPruebas`, `CodigoPrueba`; la repetida (y la carrera con `PedidoDuplicadoException`) lleva
+  `CodigoEnviado = !UltimoEnvioFallido` (o `false` sin verificación) y nunca `CodigoPrueba`.
+- `ServicioCodigoPedido` (Application, scoped): lee sucursal (`WhatsApp`) y restaurante (`Nombre`), compone
+  `MensajeCodigo.Texto`, llama a `IEnviadorWhatsApp` (excepción → `false`, log de error con pedido, sucursal y tipo de
+  excepción, sin el código), agrega `EnvioCodigo`, `RegistrarEnvio(exito)` y guarda con
+  `IVerificacionPedidoRepository.GuardarCambiosAsync` (conflicto → log `Warning` y se ignora).
+- `IEnviadorWhatsApp` → `EnviadorWhatsAppRegistro` (Infrastructure/WhatsApp, singleton; log `Information` con el texto).
+- Configuración: `WHATSAPP_MODO_PRUEBAS` → `ConfiguracionEntorno` → `ResultadoConfiguracion.ModoPruebasWhatsApp` →
+  `AddApplicationServices(new OpcionesVerificacion(...))` (singleton); `.env.example` y `docker-compose.yml`
+  (`${WHATSAPP_MODO_PRUEBAS:-false}`).
+- WebApi: `PedidosPublicosController` responde `PedidoRegistradoRespuesta` (omite `codigoPrueba` nulo);
+  `FiltroExcepciones`: `DemasiadasSolicitudesException` → 429 `Demasiadas solicitudes`.
+- Pruebas: `AlmacenPedidos` guarda también verificaciones y envíos; `VerificacionPedidoRepositoryEnMemoria`,
+  `EnviadorWhatsAppPrueba` (`FabricaApi.WhatsApp`: guarda mensajes, `Fallar`, `Lanzar`) y
+  `FabricaApi.AjustarModoPruebas`.
+
+## Pedidos web: verificación, confirmación y expiración (feature 016, T-03 a T-08)
+
+- Persistencia (T-03, migración `VerificacionPedidos`): tablas `verificaciones_pedido` (`IEntidadDeSucursal`, FK única
+  a `pedidos`, hash y sal del código, vencimiento, intentos y reenvíos restantes, último envío fallido) y
+  `envios_codigo` (envíos por teléfono para el límite de RF-11). `pedidos` y `verificaciones_pedido` usan `xmin` como
+  token de concurrencia: `VerificacionPedidoRepository.GuardarCambiosAsync` guarda todo el contexto (también el pedido)
+  y traduce los choques a `ConflictoConcurrenciaException`; `Recargar()` = `ChangeTracker.Clear()`.
+  `PedidoRepository.ExpirarPendientesAsync(limite)` es un `ExecuteUpdate` que ignora los filtros globales.
+- Flujo: registro (T-04, ver arriba) → `POST …/pedidos/{id}/confirmacion` (`ConfirmarPedidoWebHandler`, T-05),
+  `POST …/pedidos/{id}/codigo` (`ReenviarCodigoPedidoHandler`, T-06), `GET …/pedidos/{id}`
+  (`ObtenerPedidoPublicoHandler`, T-07, estado efectivo sin escribir). Confirmar y reenviar comparten
+  `PedidoPorConfirmar` (pedido del contexto, pendiente y vigente, y `ConRecargasAsync`: ante un conflicto recarga y
+  repite hasta 3 veces; después, 409 `Inténtalo de nuevo`).
+- Expiración (T-08): `ServicioExpiracionPedidos` (`WebApi/Servicios/`, `BackgroundService` registrado en
+  `AddWebApiServices`) usa `PeriodicTimer` de 60 s sobre el `TimeProvider` de DI; en cada vuelta crea un ámbito y
+  envía `ExpirarPedidosPendientesCommand` (Application, `limite = reloj.Ahora − Pedido.PlazoConfirmacion`); registra
+  cuántos expiró (`Information` si hubo, `Debug` si no) y un fallo se registra como error sin detener el servicio.
+- Carrera confirmar/expirar: la expiración sólo toca pendientes y cambia `xmin`; una confirmación que leyó antes choca
+  al guardar, recarga, ve `Expirada` y responde 409 `Tu pedido expiró. Vuelve a hacerlo`; si la confirmación guardó
+  antes, la expiración ya no lo toca. Lo cubren con PostgreSQL real `ConcurrenciaConfirmacionIntegracionTests`
+  (también dos códigos incorrectos simultáneos → queda 1 intento) y `PedidoRepositoryExpiracionTests`.
+- Pruebas del API: `FabricaApi` quita el `IHostedService` de la expiración; las pruebas envían el comando a mano con
+  el reloj de prueba.
+- Frontend (T-09 a T-11): `publico/apiPedidos.ts` añade `obtenerPedido`, `confirmarPedido`, `reenviarCodigo` e
+  `intentosRestantes` (sin token). Al registrar, `PedidoPagina` vacía el pedido y navega (con `replace`) a
+  `/r/{slug}/s/{sucursal}/pedido/{id}/confirmar` pasando `codigoEnviado` y `codigoPrueba` en el estado de navegación.
+  `ConfirmarPedidoPagina` lee el pedido con `GET …/pedidos/{id}` (clave `claveConsultaPedido`), así que una recarga
+  conserva el estado: pendiente (campo `Código` numérico con `one-time-code`, `Confirmar pedido`, `Reenviar código (te
+  quedan n)` o `Reenviar código` si aún no hay verificación, aviso de envío fallido y de modo de pruebas), confirmado o
+  expirado (`Ver el menú`). Los 400 se muestran junto al campo; un 409 vuelve a consultar el pedido; un error de red
+  conserva lo escrito.
 
 ## Frontend (`apps/web`)
 

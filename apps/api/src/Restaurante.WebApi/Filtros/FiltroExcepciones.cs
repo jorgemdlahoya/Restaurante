@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
+using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.WebApi.Filtros;
 
@@ -16,6 +17,7 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
         context.Result = context.Exception switch
         {
             ValidationException validacion => Validacion(validacion),
+            CodigoIncorrectoException e => Validacion(e),
             CredencialesInvalidasException e => Problema(StatusCodes.Status401Unauthorized, "No autenticado", e.Message),
             SucursalNoDisponibleException => Problema(
                 StatusCodes.Status404NotFound,
@@ -29,6 +31,9 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
             CategoriaConPlatillosException e => Conflicto(e),
             UnicaVarianteException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             ConflictoException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
+            ReenviosAgotadosException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
+            DemasiadasSolicitudesException e => Problema(
+                StatusCodes.Status429TooManyRequests, "Demasiadas solicitudes", e.Message),
             _ => ErrorInterno(context),
         };
         context.ExceptionHandled = true;
@@ -38,6 +43,15 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
         RespuestasProblema.Validacion(excepcion.Errors
             .GroupBy(e => e.PropertyName)
             .Select(g => KeyValuePair.Create(g.Key, g.Select(e => e.ErrorMessage).ToArray())));
+
+    /// <summary>400 en <c>codigo</c> con la extensión <c>intentosRestantes</c> (016/RF-07); el intento ya se guardó.</summary>
+    private static ObjectResult Validacion(CodigoIncorrectoException excepcion)
+    {
+        var resultado = RespuestasProblema.Validacion(
+            [KeyValuePair.Create(CodigoIncorrectoException.Campo, new[] { excepcion.Message })]);
+        ((ProblemDetails)resultado.Value!).Extensions["intentosRestantes"] = excepcion.IntentosRestantes;
+        return resultado;
+    }
 
     private static ObjectResult Conflicto(ConflictoCamposException excepcion)
     {

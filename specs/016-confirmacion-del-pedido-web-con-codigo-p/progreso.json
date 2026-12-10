@@ -1,0 +1,81 @@
+{
+  "tareas": {
+    "T-01": {
+      "estado": "hecha",
+      "fecha": "2026-12-09T15:12:15",
+      "commit": "9b260af7096f23f49a1bf0ff6c243d9990709496"
+    },
+    "T-02": {
+      "estado": "hecha",
+      "fecha": "2026-12-09T15:18:05",
+      "commit": "cc4bef90047de3b4f5c5a401ae5f0f0f2777038a"
+    },
+    "T-03": {
+      "estado": "hecha",
+      "fecha": "2026-12-09T15:31:42",
+      "commit": "eb21d1b1c9f335b982b295bca0b2720b6eaab550"
+    },
+    "T-04": {
+      "estado": "hecha",
+      "fecha": "2026-12-09T15:51:41",
+      "commit": "2476e828c2e3ac74958ca46eebfb71bbf5027949"
+    },
+    "T-05": {
+      "estado": "hecha",
+      "fecha": "2026-12-09T16:06:08",
+      "commit": "d03b5cded39e86f0845adf50b453f811e9017911"
+    },
+    "T-06": {
+      "estado": "hecha",
+      "fecha": "2026-12-09T16:24:23",
+      "commit": "165f53e897aed90626e6c655b223bdacdad64a04"
+    },
+    "T-07": {
+      "estado": "hecha",
+      "fecha": "2026-12-09T16:34:35",
+      "commit": "813fe9767734599bb20daf51a6fa1b2eb9c1cf9e"
+    },
+    "T-08": {
+      "estado": "hecha",
+      "fecha": "2026-12-09T21:50:38",
+      "commit": "3cf3f6e59902927348084ecbc7096624451b6496"
+    },
+    "T-09": {
+      "estado": "hecha",
+      "fecha": "2026-12-09T21:57:11",
+      "commit": "abd4918c3942d40ec9dac4f6c1a4ed6115f96281"
+    },
+    "T-10": {
+      "estado": "hecha",
+      "fecha": "2026-12-09T22:07:19",
+      "commit": "7726fd180bbdcbe3b9fe22efb6ed46fcc8930edb"
+    },
+    "T-11": {
+      "estado": "hecha",
+      "fecha": "2026-12-10T00:17:35",
+      "commit": "ddb3ddffa4d7ff6e1bf24c543caf355b51c4a6aa"
+    },
+    "T-12": {
+      "estado": "hecha",
+      "fecha": "2026-12-10T00:42:20",
+      "commit": "f0fa5fa48bfb544a2d24bb370ff9c8339805b25f"
+    }
+  },
+  "aceptadas": {
+    "HU-01": {
+      "fecha": "2026-12-10T01:13:35"
+    },
+    "HU-02": {
+      "fecha": "2026-12-10T01:14:07"
+    },
+    "HU-03": {
+      "fecha": "2026-12-10T01:14:38"
+    },
+    "HU-04": {
+      "fecha": "2026-12-10T03:14:58"
+    },
+    "HU-05": {
+      "fecha": "2026-12-10T06:14:57"
+    }
+  }
+}

@@ -52,6 +52,45 @@ public sealed class Pedido : IEntidadDeSucursal
     public Guid ClaveIdempotencia { get; private set; }
     public IReadOnlyList<LineaPedido> Lineas => _lineas;
 
+    /// <summary>Tiempo que el cliente tiene para confirmar el pedido con su código (016/RF-13).</summary>
+    public static readonly TimeSpan PlazoConfirmacion = TimeSpan.FromMinutes(15);
+
+    public DateTimeOffset LimiteConfirmacion => CreadoEn + PlazoConfirmacion;
+
+    /// <summary>El pedido vence estrictamente después del límite de confirmación.</summary>
+    public bool VencioConfirmacion(DateTimeOffset ahora) => ahora > LimiteConfirmacion;
+
+    /// <summary>Pendiente → Confirmada; confirmar uno ya confirmado no cambia nada (016/RF-05).</summary>
+    public void Confirmar()
+    {
+        if (Estado == EstadoPedido.Confirmada)
+        {
+            return;
+        }
+
+        if (Estado != EstadoPedido.PendienteConfirmacion)
+        {
+            throw new TransicionInvalidaException(Estado, EstadoPedido.Confirmada);
+        }
+
+        Estado = EstadoPedido.Confirmada;
+    }
+
+    /// <summary>Pendiente → Expirada; el llamador verifica antes con <see cref="VencioConfirmacion"/> (016/RF-12).</summary>
+    public void Expirar()
+    {
+        if (Estado != EstadoPedido.PendienteConfirmacion)
+        {
+            throw new TransicionInvalidaException(Estado, EstadoPedido.Expirada);
+        }
+
+        Estado = EstadoPedido.Expirada;
+    }
+
+    /// <summary>Estado a mostrar: un pendiente vencido cuenta como Expirada aunque aún no se haya persistido (016/RF-13).</summary>
+    public EstadoPedido EstadoEfectivo(DateTimeOffset ahora) =>
+        Estado == EstadoPedido.PendienteConfirmacion && VencioConfirmacion(ahora) ? EstadoPedido.Expirada : Estado;
+
     /// <summary>Crea el pedido; nombre y teléfono deben venir ya normalizados, y debe haber al menos una línea.</summary>
     public static Pedido Crear(
         Guid restauranteId, Guid sucursalId, int numero, DateOnly fechaLocal, CanalPedido canal,

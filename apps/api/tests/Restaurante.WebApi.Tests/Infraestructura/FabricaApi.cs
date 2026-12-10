@@ -109,6 +109,12 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
     /// <summary>Pedidos y consentimientos (015) compartidos por todas las peticiones.</summary>
     public AlmacenPedidos Pedidos { get; } = new();
 
+    /// <summary>Enviador de WhatsApp de prueba (016): guarda los mensajes con el código; puede fallar o lanzar.</summary>
+    public EnviadorWhatsAppPrueba WhatsApp { get; } = new();
+
+    /// <summary>Ajuste del entorno que enciende el modo de pruebas de WhatsApp (016/RF-04): <c>new FabricaApi(AjustarModoPruebas)</c>.</summary>
+    public static void AjustarModoPruebas(Dictionary<string, string?> entorno) => entorno["WHATSAPP_MODO_PRUEBAS"] = "true";
+
     public RestauranteRepositoryEnMemoria Restaurantes { get; } = new();
 
     /// <summary>Siembra un restaurante (activo o no) en el repositorio en memoria y lo devuelve.</summary>
@@ -200,6 +206,8 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
         ["APPLY_MIGRATIONS"] = "false",
         ["ADMIN_USERNAME"] = "admin",
         ["ADMIN_PASSWORD"] = "Contrasena-de-prueba-1",
+        // Explícita para no heredar la del desarrollador: el modo de pruebas sólo con AjustarModoPruebas.
+        ["WHATSAPP_MODO_PRUEBAS"] = "false",
     };
 
     /// <summary>
@@ -341,9 +349,23 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
             servicios.RemoveAll<IRestauranteRepository>();
             servicios.AddSingleton<IRestauranteRepository>(Restaurantes);
             servicios.RemoveAll<IPedidoRepository>();
-            servicios.AddScoped<IPedidoRepository>(_ => new PedidoRepositoryEnMemoria(Pedidos));
+            servicios.AddScoped<IPedidoRepository>(sp => new PedidoRepositoryEnMemoria(
+                Pedidos, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
             servicios.RemoveAll<IConsentimientoRepository>();
             servicios.AddScoped<IConsentimientoRepository>(_ => new ConsentimientoRepositoryEnMemoria(Pedidos));
+            servicios.RemoveAll<IVerificacionPedidoRepository>();
+            servicios.AddScoped<IVerificacionPedidoRepository>(sp =>
+                new VerificacionPedidoRepositoryEnMemoria(
+                    Pedidos, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
+            servicios.RemoveAll<IEnviadorWhatsApp>();
+            servicios.AddSingleton<IEnviadorWhatsApp>(WhatsApp);
+            // Sin la expiración en segundo plano (016/RF-12): las pruebas envían el comando a mano.
+            foreach (var registro in servicios.Where(d =>
+                         d.ServiceType == typeof(IHostedService) &&
+                         d.ImplementationType == typeof(Restaurante.WebApi.Servicios.ServicioExpiracionPedidos)).ToList())
+            {
+                servicios.Remove(registro);
+            }
 
             // Sustituye el health check real de EF Core (que necesita PostgreSQL) por uno controlable.
             servicios.Configure<HealthCheckServiceOptions>(o =>

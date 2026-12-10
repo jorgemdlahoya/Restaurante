@@ -1,16 +1,24 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
+using Restaurante.Application.Features.Pedidos.Verificacion;
 using Restaurante.Application.Tests.Dobles;
 using Restaurante.Domain.Menu;
 using Restaurante.Domain.Pedidos;
 using Restaurante.Domain.Privacidad;
+using Restaurante.Domain.Restaurantes;
 using Restaurante.Domain.Sucursales;
+using RestauranteEntidad = Restaurante.Domain.Restaurantes.Restaurante;
 
 namespace Restaurante.Application.Tests.Features.Pedidos;
 
 public class RegistrarPedidoWebTests
 {
-    private static readonly Guid RestauranteId = Guid.NewGuid();
+    // El nombre del restaurante entra en el mensaje del código (016): el restaurante existe en su repositorio.
+    private static readonly RestauranteEntidad Resto =
+        RestauranteEntidad.Crear("Resto A", "resto-a", Paleta.Vacia, DateTimeOffset.UnixEpoch);
+
+    private static readonly Guid RestauranteId = Resto.Id;
 
     // 2026-11-24 (martes) 18:00Z = 12:00 en Ciudad de México (UTC-6); la sucursal abre martes 09:00-18:00.
     private static readonly DateTimeOffset Ahora = new(2026, 11, 24, 18, 0, 0, TimeSpan.Zero);
@@ -72,7 +80,19 @@ public class RegistrarPedidoWebTests
 
     private RegistrarPedidoWebHandler Handler(Guid? sucursalId = null) =>
         new(_sucursales, _cierres, new ContextoSucursalFalso(sucursalId ?? _sucursal.Id), _reloj, _aviso,
-            new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones), _pedidos, _consentimientos);
+            new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones), _pedidos, _consentimientos,
+            Verificaciones(), Servicio(), new OpcionesVerificacion(false));
+
+    private VerificacionPedidoRepositoryEnMemoria Verificaciones() => new(_almacen, _restaurante);
+
+    private ServicioCodigoPedido Servicio()
+    {
+        var restaurantes = new RestauranteRepositoryEnMemoria();
+        restaurantes.Agregar(Resto);
+        return new ServicioCodigoPedido(
+            new EnviadorWhatsAppPrueba(), Verificaciones(), _sucursales, restaurantes, _reloj,
+            NullLogger<ServicioCodigoPedido>.Instance);
+    }
 
     private LineaPedidoComando LineaTacosConQueso(int cantidad = 2, decimal precio = 135m) =>
         new(_tacos.Id, [_queso.Id], cantidad, precio);

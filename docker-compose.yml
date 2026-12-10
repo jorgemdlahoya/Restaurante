@@ -32,6 +32,8 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       APPLY_MIGRATIONS: "true"
       AVISOS_PRIVACIDAD_DIR: /app/avisos
+      # 016: sólo "true" devuelve el código de confirmación en la respuesta (QA/staging); nunca en producción.
+      WHATSAPP_MODO_PRUEBAS: ${WHATSAPP_MODO_PRUEBAS:-false}
     volumes:
       # En producción apunta AVISOS_PRIVACIDAD_HOST_DIR a una carpeta propia, sin _predeterminado.json.
       - ${AVISOS_PRIVACIDAD_HOST_DIR:-./apps/api/avisos}:/app/avisos:ro

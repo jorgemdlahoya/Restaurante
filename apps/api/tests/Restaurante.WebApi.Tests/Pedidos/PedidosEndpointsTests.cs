@@ -121,7 +121,8 @@ public sealed class PedidosEndpointsTests : IDisposable
         var (respuesta, json) = await EnviarAsync(cliente, Cuerpo(LineasValidas()));
 
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
-        Assert.Null(respuesta.Headers.Location);
+        Assert.Equal(
+            $"/api/r/resto-a/s/centro/pedidos/{json.GetProperty("id").GetGuid()}", respuesta.Headers.Location?.AbsolutePath);
         Assert.Equal(1, json.GetProperty("numero").GetInt32());
         Assert.Equal("PendienteConfirmacion", json.GetProperty("estado").GetString());
         Assert.Equal(300m, json.GetProperty("total").GetDecimal());

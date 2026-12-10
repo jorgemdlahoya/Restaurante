@@ -1,5 +1,6 @@
 using System.Collections;
 using Restaurante.Application;
+using Restaurante.Application.Features.Pedidos.Verificacion;
 using Restaurante.Infrastructure;
 using Restaurante.WebApi;
 using Restaurante.WebApi.Arranque;
@@ -27,7 +28,7 @@ if (!configuracion.EsValida)
 // 2. Construcción del host.
 var builder = WebApplication.CreateBuilder(args);
 builder.Services
-    .AddApplicationServices()
+    .AddApplicationServices(new OpcionesVerificacion(configuracion.ModoPruebasWhatsApp))
     .AddInfrastructureServices(
         configuracion.CadenaConexion, configuracion.ClaveJwt, configuracion.CarpetaAvisosPrivacidad)
     .AddWebApiServices(configuracion.ClaveJwt, configuracion.OrigenesCors);

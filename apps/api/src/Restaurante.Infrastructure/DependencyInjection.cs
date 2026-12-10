@@ -5,6 +5,7 @@ using Restaurante.Infrastructure.Arranque;
 using Restaurante.Infrastructure.Persistencia;
 using Restaurante.Infrastructure.Privacidad;
 using Restaurante.Infrastructure.Seguridad;
+using Restaurante.Infrastructure.WhatsApp;
 
 namespace Restaurante.Infrastructure;
 
@@ -31,12 +32,14 @@ public static class DependencyInjection
         services.AddScoped<IDisponibilidadRepository, DisponibilidadRepository>();
         services.AddScoped<IPedidoRepository, PedidoRepository>();
         services.AddScoped<IConsentimientoRepository, ConsentimientoRepository>();
+        services.AddScoped<IVerificacionPedidoRepository, VerificacionPedidoRepository>();
         services.AddScoped<AplicadorMigraciones>();
         services.AddScoped<InicializadorAdministrador>();
         services.AddSingleton(new OpcionesAvisosPrivacidad(
             carpetaAvisosPrivacidad ?? Path.Combine(AppContext.BaseDirectory, "avisos")));
         services.AddSingleton<IProveedorAvisoPrivacidad, ProveedorAvisoPrivacidadArchivos>();
         services.AddSingleton<IReloj, Reloj>();
+        services.AddSingleton<IEnviadorWhatsApp, EnviadorWhatsAppRegistro>();
         services.AddSingleton<IHasherContrasenas, HasherContrasenas>();
         services.AddSingleton<IEmisorTokens>(sp => new EmisorTokensJwt(claveJwt, sp.GetRequiredService<IReloj>()));
         return services;

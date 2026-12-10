@@ -101,6 +101,20 @@ sólo lectura y define `AVISOS_PRIVACIDAD_DIR=/app/avisos`; fuera de compose la 
   y se escribe un `Warning` con la ruta y los errores (`Error` si nunca hubo una versión válida).
   Revisa el log tras editar un aviso.
 
+## Código de confirmación por WhatsApp y modo de pruebas
+
+Al registrar un pedido web la API genera un código de confirmación de 4 dígitos y lo "envía" por WhatsApp desde el
+número de la sucursal (016). Hasta que llegue el enviador real de la Cloud API (HT-WA), el envío es
+`EnviadorWhatsAppRegistro`: escribe en el log (`Information`) la sucursal, el teléfono y el texto con el código, y lo
+da por enviado. La respuesta del registro lleva `codigoEnviado`.
+
+- `WHATSAPP_MODO_PRUEBAS` (opcional, `false` por defecto): con `true` (sin distinguir mayúsculas), el registro y el
+  reenvío devuelven además `codigoPrueba` con el código en claro y la página lo muestra; cualquier otro valor o su
+  ausencia lo apaga y el campo no aparece en el JSON. Compose la toma de `.env` (`${WHATSAPP_MODO_PRUEBAS:-false}`).
+  **Sólo para QA/staging y la suite completa**; en producción, siempre `false`.
+- Límite: 5 códigos enviados con éxito por teléfono y restaurante en la última hora; el siguiente registro con ese
+  teléfono responde 429 "Demasiados códigos para este número. Inténtalo más tarde".
+
 ## Recuperar el acceso de administrador
 
 El sistema impide dejar el último administrador activo (RF-17) y el administrador inicial
@@ -226,7 +240,19 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
     ambos, abre `Tu pedido`, escribe `José Ñúñez` y `55 1234 5678`, marca la casilla del aviso y pulsa
     `Enviar pedido`: ve `Pedido #1 registrado`; otro cliente (contexto distinto, con su propio carrito) ve
     `Pedido #2 registrado`. Requiere el aviso de ejemplo montado (`AVISOS_PRIVACIDAD_DIR`), porque el registro
-    exige un aviso vigente.
+    exige un aviso vigente. Desde 016 el registro lleva a la pantalla de confirmación
+    (`/r/<slug>/s/centro/pedido/<id>/confirmar`).
+  - `confirmacionPedido.spec.ts` (016/RF-05): con la sucursal `Centro` abierta y `Agua de jamaica` (`33.33`), un
+    cliente sin sesión envía su pedido, lee el código del aviso `Modo de pruebas: tu código es NNNN`, escribe uno
+    distinto y ve `Código incorrecto. Te quedan 2 intentos`; con el correcto ve `¡Pedido #1 confirmado!`. Comparte
+    el arranque con `registroPedido.spec.ts` (`e2e-stack/arranquePedido.ts`). **Requiere `WHATSAPP_MODO_PRUEBAS=true`
+    en el entorno de la API**; si no, falla con «Activa WHATSAPP_MODO_PRUEBAS=true en la API».
+
+  **La aceptación final (suite `e2e-stack`) necesita el modo de pruebas de WhatsApp encendido en la API del
+  servidor donde corre.** En el `.env` de ese servidor pon `WHATSAPP_MODO_PRUEBAS=true` y recrea la API para que lo
+  tome (`docker compose up -d api`; compose lo pasa con `${WHATSAPP_MODO_PRUEBAS:-false}`). Si levantas la API con
+  `dotnet run`, exporta `WHATSAPP_MODO_PRUEBAS=true` antes. Vuelve a `false` al terminar si el servidor no es de
+  QA/staging.
 
 ## Dependencias de desarrollo con avisos
 

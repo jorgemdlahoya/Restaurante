@@ -2,7 +2,15 @@ import type { Page } from '@playwright/test';
 
 // Ayudas de la suite simulada para el registro del pedido web (feature 015).
 
-export type PedidoRegistradoSimulado = { id: string; numero: number; estado: string; total: number };
+export type PedidoRegistradoSimulado = {
+  id: string;
+  numero: number;
+  estado: string;
+  total: number;
+  /** 016: si el código salió por WhatsApp y, en modo de pruebas, el código. */
+  codigoEnviado: boolean;
+  codigoPrueba?: string;
+};
 
 export type RespuestaPedidoSimulada =
   | { tipo: 'registrado'; pedido: PedidoRegistradoSimulado; retrasoMs?: number }
@@ -72,5 +80,5 @@ export async function simularRegistroPedido(
 }
 
 export function pedidoRegistrado(parcial: Partial<PedidoRegistradoSimulado> = {}): PedidoRegistradoSimulado {
-  return { id: 'ped-1', numero: 7, estado: 'PendienteConfirmacion', total: 111.66, ...parcial };
+  return { id: 'ped-1', numero: 7, estado: 'PendienteConfirmacion', total: 111.66, codigoEnviado: true, ...parcial };
 }

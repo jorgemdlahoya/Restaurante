@@ -1,0 +1,115 @@
+.pagina {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-fondo);
+}
+
+.contenido {
+  flex: 1;
+  width: 100%;
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+  box-sizing: border-box;
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  color: var(--color-texto);
+}
+
+.titulo {
+  margin: 0;
+  color: var(--color-oscuro);
+  font-size: 1.5rem;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--color-oscuro);
+}
+
+.aviso {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-acento);
+}
+
+.prueba {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--color-oscuro);
+  color: var(--color-oscuro);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.etiqueta {
+  font-weight: 700;
+  color: var(--color-oscuro);
+}
+
+.campo {
+  width: 8rem;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  font-size: 1.5rem;
+  letter-spacing: 0.3em;
+  border: 1px solid color-mix(in srgb, var(--color-oscuro) 40%, transparent);
+  border-radius: 0.375rem;
+  background: var(--color-fondo);
+  color: var(--color-oscuro);
+  box-sizing: border-box;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-acento);
+  font-weight: 700;
+}
+
+.boton {
+  align-self: flex-start;
+  padding: 0.75rem 1.25rem;
+  border: none;
+  border-radius: 0.375rem;
+  background: var(--color-oscuro);
+  color: var(--color-fondo);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.boton:disabled,
+.reenviar:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.reenviar {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-oscuro);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.enlace {
+  color: var(--color-oscuro);
+  font-weight: 700;
+}
+
+.whatsApp {
+  margin: 0.5rem 0 0;
+}

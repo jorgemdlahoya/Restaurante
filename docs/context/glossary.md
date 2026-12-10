@@ -318,7 +318,25 @@ nombres y precios en `LineaPedido`/`OpcionLineaPedido`, `Total` = Σ subtotales,
 teléfono E.164, versión del aviso, canal, fecha. `MargenCierre.Acepta(abiertaAhora, abiertaHaceMargen)` (RF-11): `Margen` = 30 min; abierta ahora o hace 30 min.
 `NombreCliente` normaliza a Unicode FormC antes de validar (un nombre NFD con marcas combinantes se acepta).
 Registro (`Application/Features/Pedidos/RegistrarPedidoWeb/`, 015/RF-01..RF-12): `RegistrarPedidoWebCommand(Slug, Nombre, Telefono, Consentimiento,
-ClaveIdempotencia, TotalVisto, Lineas)` → `RegistroPedidoResultado(PedidoRegistradoDto{Id,Numero,Estado,Total}, Creado)`; `ValidadorRegistrarPedidoWeb`
-(forma, RF-02/RF-08, líneas repetidas); `RegistrarPedidoWebHandler` (orden: sucursal 404 → idempotencia → margen de cierre 409 → aviso 409 →
-`ValidadorPedido` 409 → transacción número+pedido+consentimiento; `PedidoDuplicadoException` → pedido existente); `ConstructorMenuOfrecido` (lecturas fijas del
+ClaveIdempotencia, TotalVisto, Lineas)` → `RegistroPedidoResultado(PedidoRegistradoDto{Id,Numero,Estado,Total,CodigoEnviado,CodigoPrueba}, Creado)`; `ValidadorRegistrarPedidoWeb`
+(forma, RF-02/RF-08, líneas repetidas); `RegistrarPedidoWebHandler` (orden: sucursal 404 → idempotencia (sin enviar código) → margen de cierre 409 →
+aviso 409 → límite por teléfono 429 (016) → `ValidadorPedido` 409 → transacción número+pedido+consentimiento+verificación → envío del código;
+`PedidoDuplicadoException` → pedido existente, como la repetición); `ConstructorMenuOfrecido` (lecturas fijas del
 menú público → `MenuOfrecido`); `PedidoCambiadoException(Cambios, Total)` → 409 `El pedido cambió` con `cambios` y `total`; `MensajesPedido`. `totalVisto` se ignora.
+
+## Código de confirmación / Modo de pruebas
+016. Código de confirmación (RF-01): 4 dígitos criptográficos (`CodigoVerificacion`); sólo su hash con sal vive en `VerificacionPedido` (vence a los
+10 min, nunca después de `Pedido.LimiteConfirmacion`). Se crea en la transacción del registro y se envía después, desde `Sucursal.WhatsApp`, con
+`MensajeCodigo.Texto(numero, restaurante, codigo)` = `Tu código para confirmar el pedido #{numero} en {Restaurante.Nombre} es {codigo}. Vence en 10 minutos.`
+`IEnviadorWhatsApp.EnviarAsync(numeroSucursal, telefonoCliente, texto) → bool` (Application; puede lanzar); `EnviadorWhatsAppRegistro` (Infrastructure,
+provisional hasta HT-WA): log `Information` con sucursal, teléfono y texto, devuelve `true`. `ServicioCodigoPedido` (`Features/Pedidos/Verificacion/`):
+`EnviarAsync(pedido, codigo, verificacion)` (excepción → `false`; log de error sin el código; anota `EnvioCodigo` y `RegistrarEnvio(exito)` en un
+guardado aparte; `ConflictoConcurrenciaException` → log y se ignora) y `ComprobarLimiteAsync(telefono, ahora)` (RF-11: `LimiteEnvios` = 5 envíos con
+éxito por teléfono y restaurante en `Ventana` = 60 min → `DemasiadasSolicitudesException` → 429 `Demasiadas solicitudes`,
+`MensajesVerificacion.DemasiadosCodigos`). Respuesta repetida (RF-02): sin código nuevo ni envío ni 429; `codigoEnviado = !UltimoEnvioFallido`.
+Modo de pruebas (RF-04): `OpcionesVerificacion(ModoPruebas)` ← `WHATSAPP_MODO_PRUEBAS` (`true`, sin distinguir mayúsculas; otro valor o ausente →
+apagado; `ResultadoConfiguracion.ModoPruebasWhatsApp`, `AddApplicationServices(opciones)`); con él, `codigoPrueba` en claro en las respuestas que
+generan código; apagado, `PedidoRegistradoRespuesta` (WebApi) lo omite del JSON (`JsonIgnore` `WhenWritingNull`).
+Expiración (RF-12): `ExpirarPedidosPendientesCommand → int` → `ExpirarPendientesAsync(ahora − Pedido.PlazoConfirmacion)` (sólo `Web` pendientes,
+`CreadoEn < límite`, todos los restaurantes); `ServicioExpiracionPedidos` (WebApi, `BackgroundService`, `Periodo` = 60 s, ámbito por vuelta, el
+fallo de una vuelta se registra y no lo detiene).
