@@ -685,3 +685,15 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   se invalida la consulta de la vista (`claveTablero`). Textos visibles comunes en `presentacion.ts` (`NOMBRES_ESTADO`, `NOMBRES_CANAL`).
 - Pruebas simuladas: `e2e/apiSimuladaTablero.ts` (estado en memoria compartido por las dos vistas, cola de errores de las acciones) y
   `e2e/hubSimulado.ts` (negociación con `page.route`, servidor SignalR con `page.routeWebSocket`, protocolo JSON con separador `\x1e`).
+
+## Cancelación de pedidos (feature 018, T-05)
+
+- `TableroController`: `POST pedidos/{id:guid}/cancelacion` (`RequiereRol` administradores y cajero) recibe `CancelacionPeticion(Motivo,
+  Detalle)` y envía `CancelarPedidoCajaCommand` (`Application/Features/Tablero/Cancelacion`, sobre `AccionTablero`: guardado, un reintento y
+  aviso `actualizado` a los tableros; WhatsApp al cliente por `IEnviadorWhatsApp`). `Motivo` llega como texto y `MotivoComoEnum()` lo traduce:
+  sin `JsonStringEnumConverter` en el proyecto, un enum en el cuerpo haría que un valor desconocido lo rechazara el enlace del modelo (error en
+  `cuerpo`); así lo rechaza el validador con el error en `motivo`.
+- `PedidosPublicosController`: `POST pedidos/{id:guid}/cancelacion` (`[EndpointAnonimo]`, sin cuerpo) envía `CancelarPedidoClienteCommand`
+  (`Application/Features/Pedidos/CancelarPedidoCliente`, reglas y recargas de `PedidoPorConfirmar`) y responde `PedidoPublicoDto`.
+- Concurrencia: la expiración masiva (`PedidoRepository.ExpirarPendientesAsync`, `ExecuteUpdate`) cambia `xmin`; la cancelación del cliente que
+  leyó antes choca al guardar, recarga, ve `Expirada` y responde 409 (prueba `CancelacionClienteConcurrenciaTests`, PostgreSQL real).

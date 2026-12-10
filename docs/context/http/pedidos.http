@@ -91,3 +91,17 @@ GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/pedidos/{{registrarPedido.response
 #     El límite por teléfono se comprueba antes que los reenvíos del pedido: si ya no quedan reenvíos y el teléfono
 #     también llegó a su límite, la respuesta es este 429, no el 409 "Ya no puedes pedir más códigos…".
 POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/pedidos/{{registrarPedido.response.body.id}}/codigo
+
+### Cancelar el pedido el cliente (018/RF-15, RF-16, RNF-05). Sin token y sin cuerpo.
+# 200 con el mismo cuerpo que GET pedidos/{id}: { "numero": 3, "estado": "Cancelada", "total": 60.00,
+#     "telefonoTerminacion": "5678", "verificacion": null }. Sólo un pedido PendienteConfirmacion dentro de sus 15
+#     minutos; queda Cancelada con fecha, sin usuario y con el motivo "Cancelado por el cliente". No envía WhatsApp ni
+#     avisa a los tableros (el pedido pendiente aún no está en Caja ni en Cocina).
+# 404 "Pedido no encontrado": no existe, o es de otra sucursal u otro restaurante.
+# 409 title "Conflicto", detail:
+#     "Tu pedido expiró. Vuelve a hacerlo" (Expirada o más de 15 minutos pendiente: lo pasa a Expirada; también si la
+#     expiración automática lo marcó mientras se cancelaba);
+#     "Este pedido ya no se puede cancelar" (Confirmada, Cancelada u otro estado);
+#     "Inténtalo de nuevo" (la concurrencia no cedió tras 3 recargas).
+# Tras cancelarlo, confirmar o pedir otro código responde 409 "Este pedido ya no se puede confirmar".
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/pedidos/{{registrarPedido.response.body.id}}/cancelacion

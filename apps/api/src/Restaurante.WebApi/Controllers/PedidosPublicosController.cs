@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Restaurante.Application.Features.Pedidos.CancelarPedidoCliente;
 using Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 using Restaurante.Application.Features.Pedidos.ObtenerPedidoPublico;
 using Restaurante.Application.Features.Pedidos.ReenviarCodigoPedido;
@@ -145,4 +146,18 @@ public sealed class PedidosPublicosController(IMediator mediador) : ControllerBa
         var reenviado = await mediador.Send(new ReenviarCodigoPedidoCommand(id), ct);
         return Ok(CodigoReenviadoRespuesta.De(reenviado));
     }
+
+    /// <summary>
+    /// El cliente cancela su pedido pendiente y vigente (018/HU-05). Sin cuerpo y sin token, como la confirmación: el
+    /// id del pedido es la credencial del enlace privado. Responde el pedido como <c>GET pedidos/{id}</c>. Un pedido de
+    /// otra sucursal u otro restaurante responde 404 igual que uno inexistente.
+    /// </summary>
+    [HttpPost("pedidos/{id:guid}/cancelacion")]
+    [EndpointAnonimo]
+    [ProducesResponseType<PedidoPublicoDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")] // Pedido no encontrado
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")] // Ya no pendiente, expirado o concurrencia
+    public async Task<ActionResult<PedidoPublicoDto>> Cancelar(
+        string slug, string sucursal, Guid id, CancellationToken ct) =>
+        Ok(await mediador.Send(new CancelarPedidoClienteCommand(id), ct));
 }

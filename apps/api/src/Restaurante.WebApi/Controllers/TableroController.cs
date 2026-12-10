@@ -1,12 +1,37 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Restaurante.Application.Features.Tablero.Acciones;
+using Restaurante.Application.Features.Tablero.Cancelacion;
 using Restaurante.Application.Features.Tablero.ObtenerTableroCaja;
 using Restaurante.Application.Features.Tablero.ObtenerTableroCocina;
 using Restaurante.Domain.Usuarios;
 using Restaurante.WebApi.Filtros;
 
 namespace Restaurante.WebApi.Controllers;
+
+/// <summary>
+/// Cuerpo de la cancelación desde Caja (018/RF-04, RF-06). <c>Motivo</c> es el nombre exacto del enum
+/// (<c>"IngredienteAgotado"</c>, …, <c>"Otro"</c>); se recibe como texto para que un valor desconocido no lo rechace el
+/// enlace del modelo sino el validador, con el error en <c>motivo</c>.
+/// </summary>
+public sealed record CancelacionPeticion(string? Motivo, string? Detalle)
+{
+    /// <summary>
+    /// Ausente o vacío → <c>null</c> («Elige el motivo»); un nombre exacto del enum → ese motivo; cualquier otro texto
+    /// (otra capitalización, números) → un valor fuera del enum que el validador rechaza («no es válido»).
+    /// </summary>
+    public MotivoCancelacion? MotivoComoEnum()
+    {
+        if (string.IsNullOrEmpty(Motivo))
+        {
+            return null;
+        }
+
+        return Enum.GetNames<MotivoCancelacion>().Contains(Motivo, StringComparer.Ordinal)
+            ? Enum.Parse<MotivoCancelacion>(Motivo)
+            : (MotivoCancelacion)(-1);
+    }
+}
 
 /// <summary>Tablero de Cocina y Caja de una sucursal; el middleware fija su contexto desde la ruta (017).</summary>
 [ApiController]
@@ -65,4 +90,17 @@ public sealed class TableroController(IMediator mediador) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<ActionResult<AccionTableroDto>> Entrega(Guid id, CancellationToken ct) =>
         Ok(await mediador.Send(new EntregarPedidoCommand(id), ct));
+
+    /// <summary>
+    /// Caja cancela un pedido Nuevo o En preparación con un motivo y avisa al cliente por WhatsApp; conserva el pago
+    /// (018/RF-04 a RF-08, RF-10, RF-11).
+    /// </summary>
+    [HttpPost("pedidos/{id:guid}/cancelacion")]
+    [RequiereRol(Rol.AdministradorGeneral, Rol.AdministradorSucursal, Rol.Cajero)]
+    [ProducesResponseType<CancelacionPedidoDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")] // Motivo inválido o estado no cancelable
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")] // El pedido cambió
+    public async Task<ActionResult<CancelacionPedidoDto>> Cancelacion(
+        Guid id, CancelacionPeticion peticion, CancellationToken ct) =>
+        Ok(await mediador.Send(new CancelarPedidoCajaCommand(id, peticion.MotivoComoEnum(), peticion.Detalle), ct));
 }

@@ -853,3 +853,23 @@ lista por HTTP. Lo envía `INotificadorTablero.PedidoCambioAsync(restauranteId, 
 `TipoCambioTablero { Nuevo, Actualizado }`), implementado por `NotificadorTableroSignalR`, que nunca lanza: registra el fallo con el id del pedido y
 la operación ya guardada responde igual. El token JWT puede ir en `?access_token=` sólo en la ruta del hub (el WebSocket del navegador no admite
 cabeceras). `SucursalFijada` (WebApi): restaurante y sucursal validados por `MiddlewareContextoSucursal`, en `HttpContext.Items` para el hub.
+
+## Cancelación / Motivo de cancelación (CancelarEnCaja, CancelarPorCliente, MotivoCancelacion)
+
+Cancelación (018): paso de un pedido a `Cancelada`, que guarda la fecha y hora (`CanceladoEn`), quién canceló (`CanceladoPorUsuarioId`, nulo
+si fue el cliente) y el motivo (`MotivoCancelacion`); conserva `Pagado`, así que un pedido cobrado y cancelado indica a Caja que devuelva el
+dinero. Caja (administradores y cajero) cancela un pedido `Confirmada` o `EnPreparacion` con
+`POST /api/r/{slug}/s/{sucursal}/tablero/pedidos/{id}/cancelacion` (`CancelarPedidoCajaCommand` → `CancelacionPedidoDto(Id, Estado, Pagado,
+AvisoEnviado)`) y el cliente recibe por WhatsApp `Tu pedido #{numero} fue cancelado. Motivo: {motivo}.` (`AvisoEnviado` falso si el envío falló;
+la cancelación no se deshace). En cualquier otro estado responde 400 `El pedido no se puede pasar de {estado} a Cancelada`. El cliente cancela
+su pedido `PendienteConfirmacion` vigente, sin sesión, con `POST /api/r/{slug}/s/{sucursal}/pedidos/{id}/cancelacion`
+(`CancelarPedidoClienteCommand` → el mismo `PedidoPublicoDto` de la consulta); sin WhatsApp ni aviso a los tableros; si ya no está pendiente,
+409 `Este pedido ya no se puede cancelar` o `Tu pedido expiró. Vuelve a hacerlo`. Si la expiración automática lo marca mientras se cancela, el
+token de concurrencia `xmin` hace perder a la cancelación (409) y el pedido queda `Expirada`, nunca mezclado (RNF-05).
+
+Motivo de cancelación: texto que se guarda en el pedido y se escribe en el WhatsApp. Caja elige un `MotivoCancelacion` (enum de Application) y
+lo envía como su nombre exacto en `motivo`: `IngredienteAgotado` → `Se agotó un ingrediente`, `PedidoCliente` → `El cliente lo pidió`,
+`Duplicado` → `Pedido duplicado`, `SucursalNoAtiende` → `La sucursal no puede atenderlo`, `Otro` → el `detalle` recortado (1 a 200
+caracteres, `Pedido.MaxMotivoCancelacion`). `TextosMotivoCancelacion` da el texto y el mensaje. Un motivo ausente o desconocido lo rechaza el
+validador con 400 (error en `motivo`). El cliente siempre guarda `Cancelado por el cliente` (`Pedido.MotivoCanceladoPorCliente`). Ningún log ni
+aviso en tiempo real lleva el motivo (sólo el id del pedido).

@@ -73,3 +73,26 @@ Authorization: Bearer {{token}}
 # "Cobra el pedido antes de entregarlo"; en otro estado, 400 "El pedido no se puede pasar de {desde} a Entregada".
 POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/entrega
 Authorization: Bearer {{token}}
+
+### Caja: cancelar un pedido (018/RF-04 a RF-08, RF-10, RF-11).
+# Roles: administrador general, administrador de sucursal y cajero; el cocinero recibe 403, sin sesión 401.
+# Cuerpo { "motivo", "detalle" }: "motivo" es el nombre exacto del motivo: "IngredienteAgotado" (Se agotó un
+# ingrediente), "PedidoCliente" (El cliente lo pidió), "Duplicado" (Pedido duplicado), "SucursalNoAtiende" (La sucursal
+# no puede atenderlo) u "Otro"; con "Otro", "detalle" (recortado, de 1 a 200 caracteres) es el motivo guardado; con los
+# demás se ignora. Nuevo o En preparación → Cancelada con fecha, usuario y motivo; conserva el pago (si ya se cobró,
+# Caja devuelve el dinero). Avisa por WhatsApp al cliente "Tu pedido #{numero} fue cancelado. Motivo: {motivo}." y
+# "PedidoCambio" actualizado a los tableros. Responde 200 { id, estado: "Cancelada", pagado, avisoEnviado };
+# avisoEnviado es false si el WhatsApp falló (el pedido queda cancelado igual).
+# 400 de validación (errors.motivo / errors.detalle) si falta el motivo, es desconocido (otra capitalización o un
+# número también) o es "Otro" sin texto o con más de 200 caracteres. 400 "Solicitud inválida" "El pedido no se puede
+# pasar de {estado} a Cancelada" en Lista para entregar, Entregada, Cancelada, Expirada o Pendiente de confirmación.
+# 404 "Pedido no encontrado" si el pedido no es de esta sucursal y restaurante (sucursal sin acceso: 404 "Sucursal no
+# disponible"). 409 "El pedido cambió. Actualiza el tablero" si el guardado choca dos veces seguidas.
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/cancelacion
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "motivo": "Otro",
+  "detalle": "Se acabó el gas"
+}
