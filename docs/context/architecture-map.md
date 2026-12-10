@@ -645,7 +645,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 
 - `Application/Abstracciones/INotificadorTablero` (`PedidoCambioAsync(restauranteId, sucursalId, pedidoId, TipoCambioTablero, ct)`,
   `TipoCambioTablero { Nuevo, Actualizado }`): las implementaciones nunca lanzan (RF-20). `ConfirmarPedidoWebHandler` (016) avisa `Nuevo`
-  tras guardar la confirmación que pasa de `PendienteConfirmacion` a `Confirmada` (la repetida no avisa) y, por defensa, ignora un fallo del aviso.
+  tras guardar la confirmación que pasa de `PendienteConfirmacion` a `Confirmada` (la repetida no avisa) y, por defensa, si el aviso lanza lo registra como `Warning` (sólo el id del pedido) y responde igual.
 - `WebApi/TiempoReal/TableroHub` (`MapHub` en `TableroHub.Ruta` = `/api/r/{slug}/s/{sucursal}/tablero/tiempo-real`, `[Authorize(Roles =
   administrador_general, administrador_sucursal, cocinero, cajero)]`, con `UseAuthorization()` después de los middlewares de contexto): sin
   métodos públicos; `OnConnectedAsync` une la conexión al grupo `"{restauranteId}:{sucursalId}"`. La sucursal la lee de `SucursalFijada`

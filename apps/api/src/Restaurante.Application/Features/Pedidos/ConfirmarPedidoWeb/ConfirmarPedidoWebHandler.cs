@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Application.Features.Pedidos.Verificacion;
@@ -29,7 +30,8 @@ public sealed class ConfirmarPedidoWebHandler(
     IPedidoRepository pedidos,
     IVerificacionPedidoRepository verificaciones,
     IReloj reloj,
-    INotificadorTablero notificador)
+    INotificadorTablero notificador,
+    ILogger<ConfirmarPedidoWebHandler> logger)
     : IRequestHandler<ConfirmarPedidoWebCommand, PedidoConfirmadoDto>
 {
     public const int MaxRecargas = PedidoPorConfirmar.MaxRecargas;
@@ -82,8 +84,8 @@ public sealed class ConfirmarPedidoWebHandler(
     /// <summary>
     /// Avisa <see cref="TipoCambioTablero.Nuevo"/> a los tableros de la sucursal del pedido, ya guardado (017/RF-18).
     /// Sin el token de la petición: el pedido ya está confirmado y los tableros deben saberlo aunque el cliente se
-    /// haya ido. Un fallo del aviso no cambia la respuesta (RF-20): el notificador lo registra y no debería lanzar;
-    /// si aun así lanza, se ignora aquí para no responder error sobre una confirmación ya guardada.
+    /// haya ido. Un fallo del aviso no cambia la respuesta (RF-20): el notificador no debería lanzar; si aun así lanza,
+    /// se registra aquí como advertencia (sólo el id del pedido, sin datos del cliente) y se responde igual.
     /// </summary>
     private async Task AvisarTableroAsync(Pedido pedido)
     {
@@ -92,9 +94,9 @@ public sealed class ConfirmarPedidoWebHandler(
             await notificador.PedidoCambioAsync(
                 pedido.RestauranteId, pedido.SucursalId, pedido.Id, TipoCambioTablero.Nuevo, CancellationToken.None);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Defensa: el contrato de INotificadorTablero es no lanzar y registrar él mismo el fallo.
+            logger.LogWarning(ex, "No se pudo avisar al tablero del pedido confirmado {PedidoId}", pedido.Id);
         }
     }
 

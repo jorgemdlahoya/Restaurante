@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Tests.Comun;
 using Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 using Restaurante.Application.Tests.Dobles;
 using Restaurante.Domain.Pedidos;
@@ -17,6 +19,7 @@ public class ConfirmarPedidoWebNotificacionTests
     private readonly PedidoRepositoryEnMemoria _pedidos;
     private readonly VerificacionPedidoRepositoryEnMemoria _verificaciones;
     private readonly NotificadorTableroEspia _notificador = new();
+    private readonly LoggerGrabador<ConfirmarPedidoWebHandler> _log = new();
     private readonly Pedido _pedido;
 
     public ConfirmarPedidoWebNotificacionTests()
@@ -33,7 +36,7 @@ public class ConfirmarPedidoWebNotificacionTests
     }
 
     private Task<PedidoConfirmadoDto> ConfirmarAsync(string codigo = Codigo) =>
-        new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, new RelojFijo(Ahora), _notificador)
+        new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, new RelojFijo(Ahora), _notificador, _log)
             .Handle(new ConfirmarPedidoWebCommand(_pedido.Id, codigo), CancellationToken.None);
 
     [Fact(DisplayName = "017/RF-18: confirmar un pedido pendiente notifica Nuevo con su restaurante y sucursal")]
@@ -81,5 +84,20 @@ public class ConfirmarPedidoWebNotificacionTests
         Assert.Equal(new PedidoConfirmadoDto(7, "Confirmada"), dto);
         Assert.Equal(EstadoPedido.Confirmada, _pedido.Estado);
         Assert.Single(_notificador.Avisos);
+        // El fallo queda registrado como Warning, sólo con el id del pedido (sin nombre ni teléfono del cliente).
+        var entrada = Assert.Single(_log.Entradas);
+        Assert.Equal(LogLevel.Warning, entrada.Nivel);
+        Assert.Contains(_pedido.Id.ToString(), entrada.Mensaje);
+        Assert.DoesNotContain("Ñúñez", entrada.Mensaje);
+        Assert.DoesNotContain("+525512345678", entrada.Mensaje);
+        Assert.NotNull(entrada.Excepcion);
+    }
+
+    [Fact(DisplayName = "017/RF-18: un aviso correcto no registra advertencias")]
+    public async Task Aviso_correcto_no_registra()
+    {
+        await ConfirmarAsync();
+
+        Assert.Empty(_log.Entradas);
     }
 }

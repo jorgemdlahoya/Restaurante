@@ -114,7 +114,8 @@ public sealed class ConcurrenciaConfirmacionIntegracionTests(PostgresFixture pos
 
     private static Task<PedidoConfirmadoDto> Confirmar(
         RestauranteDbContext ctx, DateTimeOffset ahora, IVerificacionPedidoRepository verificaciones, Guid pedidoId, string codigo) =>
-        new ConfirmarPedidoWebHandler(new PedidoRepository(ctx), verificaciones, new RelojFijo(ahora), new NotificadorNulo())
+        new ConfirmarPedidoWebHandler(new PedidoRepository(ctx), verificaciones, new RelojFijo(ahora), new NotificadorNulo(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ConfirmarPedidoWebHandler>.Instance)
             .Handle(new ConfirmarPedidoWebCommand(pedidoId, codigo), CancellationToken.None);
 
     private static Task<int> Expirar(RestauranteDbContext ctx, DateTimeOffset ahora) =>
