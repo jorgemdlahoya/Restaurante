@@ -5,6 +5,7 @@ import { MENSAJE_SIN_SUCURSALES } from './LoginRestaurante';
 import type { Rol } from '../api/auth';
 import { RutaProtegida } from '../rutas/RutaProtegida';
 import { useSesion } from '../sesion/ProveedorSesion';
+import { ROLES_COCINA } from '../tablero/TableroCocinaPagina';
 import type { Identidad } from './api';
 import estilos from './InicioRestaurante.module.css';
 import { MarcoRestaurante } from './MarcoRestaurante';
@@ -59,6 +60,12 @@ function ContenidoInicio({ identidad }: { identidad: Identidad }) {
           <Link className={estilos.enlace} to={`/r/${identidad.slug}/disponibilidad`}>
             Agotados
           </Link>
+          {/* 017/RF-23: el tablero de Cocina, para los roles que preparan pedidos. */}
+          {ROLES_COCINA.includes(sesion.rol) && (
+            <Link className={estilos.enlace} to={`/r/${identidad.slug}/tablero/cocina`}>
+              Cocina
+            </Link>
+          )}
           {gestionaUsuarios && (
             <Link className={estilos.enlace} to={`/r/${identidad.slug}/usuarios`}>
               Usuarios
