@@ -9,7 +9,9 @@ import { useTiempoRealTablero } from './useTiempoRealTablero';
 type Doble = {
   url: string;
   opciones: { accessTokenFactory: () => string };
-  pauta: { nextRetryDelayInMilliseconds: (c: { previousRetryCount: number }) => number | null };
+  pauta: {
+    nextRetryDelayInMilliseconds: (c: { previousRetryCount: number; retryReason?: Error }) => number | null;
+  };
   manejadores: Record<string, (...a: unknown[]) => void>;
   reconectando: (() => void)[];
   reconectado: (() => void)[];
@@ -154,7 +156,14 @@ describe('useTiempoRealTablero', () => {
     const cancelar = alSesionInvalida(aviso);
     montar();
     await vaciar();
-    // Cierre con 401 (la reconexión automática se rindió).
+    // Reconexión automática: la pauta recibe el 401 real como retryReason, devuelve null y avisa una vez.
+    const pauta = conexiones[0].pauta.nextRetryDelayInMilliseconds;
+    expect(pauta({ previousRetryCount: 2, retryReason: errorNegociacion401() })).toBeNull();
+    expect(aviso).toHaveBeenCalledTimes(1);
+    // El cliente cierra entonces sin error: no debe reiniciarse.
+    await act(async () => conexiones[0].cerrado.forEach((f) => f(undefined)));
+    expect(aviso).toHaveBeenCalledTimes(1);
+    // Cierre con 401 como error de onclose en otra conexión.
     await act(async () => conexiones[0].cerrado.forEach((f) => f(errorNegociacion401())));
     expect(aviso).toHaveBeenCalledTimes(1);
     await act(async () => {

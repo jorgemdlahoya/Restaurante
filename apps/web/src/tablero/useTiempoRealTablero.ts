@@ -56,7 +56,18 @@ export function useTiempoRealTablero({ slug, sucursal, vista, alAvisar }: Opcion
     const url = urlApi(`/api/r/${encodeURIComponent(slug)}/s/${encodeURIComponent(sucursal)}/tablero/tiempo-real`);
     const conexion = new HubConnectionBuilder()
       .withUrl(url, { accessTokenFactory: () => tokenRef.current ?? '' })
-      .withAutomaticReconnect({ nextRetryDelayInMilliseconds: ({ previousRetryCount }) => retardo(previousRetryCount) })
+      .withAutomaticReconnect({
+        nextRetryDelayInMilliseconds: ({ previousRetryCount, retryReason }) => {
+          // Token vencido (p. ej. durante la noche): reintentar no sirve. `null` cierra la conexión sin error,
+          // por eso `activo = false` evita que `onclose` la reinicie.
+          if (activo && esNoAutorizado(retryReason)) {
+            activo = false;
+            notificarSesionInvalida();
+            return null;
+          }
+          return retardo(previousRetryCount);
+        },
+      })
       .build();
 
     conexion.on('PedidoCambio', (aviso: { pedidoId: string; tipo: TipoAviso }) => {
