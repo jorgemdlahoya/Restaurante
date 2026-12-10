@@ -21,7 +21,8 @@ public sealed partial class NotificadorTableroSignalR(
                 .SendAsync(TableroHub.EventoPedidoCambio, aviso, ct);
         }
         catch (Exception ex)
-        {            AvisoFallido(log, ex, pedidoId);
+        {
+            AvisoFallido(log, ex, pedidoId);
         }
     }
 

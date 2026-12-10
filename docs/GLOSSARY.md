@@ -846,7 +846,7 @@ sobre `IPedidoRepository.ListarActivosAsync` y `ObtenerZonaHorariaSucursalAsync`
 
 Avisos en tiempo real de los tableros (017/RF-18, RF-19, RF-20, RNF-02, RNF-03). `TableroHub` (SignalR, WebApi) se publica en
 `/api/r/{slug}/s/{sucursal}/tablero/tiempo-real`; sólo admite `administrador_general`, `administrador_sucursal`, `cocinero` y `cajero` (sin token
-401, otro rol 403, sucursal no asignada o de otro restaurante 404 `Sucursal no disponible`) y une cada conexión al grupo
+401, administrador de plataforma 404 del middleware de restaurante y no se une, sucursal no asignada o de otro restaurante 404 `Sucursal no disponible`) y une cada conexión al grupo
 `"{restauranteId}:{sucursalId}"` de su sucursal; no tiene métodos para el cliente. `PedidoCambio` es el único evento al cliente: `{ pedidoId, tipo }`
 con `tipo` `"nuevo"` (pedido confirmado, entra al tablero) o `"actualizado"` (cambió estado o pago); no lleva datos del pedido, el tablero recarga su
 lista por HTTP. Lo envía `INotificadorTablero.PedidoCambioAsync(restauranteId, sucursalId, pedidoId, TipoCambioTablero, ct)` (Application;

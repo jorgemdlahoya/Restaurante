@@ -38,8 +38,8 @@ Authorization: Bearer {{token}}
 
 ### Negociación del hub de tiempo real (017/RF-18, RF-19, RNF-02).
 # El cliente de SignalR (@microsoft/signalr) la hace solo; aquí sirve para comprobar acceso. Roles: administrador
-# general, administrador de sucursal, cocinero y cajero; sin token 401, otro rol 403, sucursal no asignada 404
-# "Sucursal no disponible". Después el cliente abre el WebSocket en la misma ruta (sin /negotiate) con
+# general, administrador de sucursal, cocinero y cajero; sin token 401, administrador de plataforma 404 (no se une), sucursal no
+# asignada 404 "Sucursal no disponible". Después el cliente abre el WebSocket en la misma ruta (sin /negotiate) con
 # ?id=...&access_token=... y recibe el evento "PedidoCambio" { pedidoId, tipo: "nuevo" | "actualizado" } de los
 # pedidos de esta sucursal. `access_token` en la query sólo vale en esta ruta; en las demás se ignora (401).
 POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/tiempo-real/negotiate?negotiateVersion=1
