@@ -50,11 +50,27 @@ public class CodificadorEscPosTests
     [Fact(DisplayName = "022/RF-04: una vocal con acento combinado (NFD) se codifica igual que la precompuesta")]
     public void Nfd_igual_que_nfc()
     {
-        var nfd = CodificadorEscPos.Codificar(Un(new RenglonTicket("López")));
+        var nfd = CodificadorEscPos.Codificar(Un(new RenglonTicket("Lo\u0301pez")));
         var nfc = CodificadorEscPos.Codificar(Un(new RenglonTicket("López")));
 
         Assert.Equal(nfc, nfd);
         Assert.Contains((byte)0xA2, nfd);
+    }
+
+    [Fact(DisplayName = "022/RF-04: un sustituto suelto se codifica como 3F sin lanzar")]
+    public void Sustituto_suelto()
+    {
+        var bytes = CodificadorEscPos.Codificar(Un(new RenglonTicket("A\uD83DB\uDE00C")));
+
+        Assert.Equal(new byte[] { 0x41, 0x3F, 0x42, 0x3F, 0x43, 0x0A }, Cuerpo(bytes));
+    }
+
+    [Fact(DisplayName = "022/RF-04: los caracteres de control del texto no llegan a la impresora")]
+    public void Controles_saneados()
+    {
+        var bytes = CodificadorEscPos.Codificar(Un(new RenglonTicket("A\nB\u001BC\u007FD\t")));
+
+        Assert.Equal(new byte[] { 0x41, 0x20, 0x42, 0x20, 0x43, 0x20, 0x44, 0x20, 0x0A }, Cuerpo(bytes));
     }
 
     [Fact(DisplayName = "022/RF-03: ComoTexto centra con espacios a la izquierda y no deja espacios finales")]

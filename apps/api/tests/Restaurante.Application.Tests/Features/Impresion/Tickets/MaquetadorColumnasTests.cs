@@ -32,6 +32,42 @@ public class MaquetadorColumnasTests
         Assert.Equal("a", renglones[0]);
     }
 
+    [Theory(DisplayName = "022/RF-07: una palabra larga con un emoji no se parte por la mitad del emoji")]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void No_parte_pares_sustitutos(int columnas)
+    {
+        var palabra = "abc😀def😀ghi😀jkl😀mno";
+
+        var renglones = MaquetadorColumnas.Envolver(palabra, columnas);
+
+        foreach (var r in renglones)
+        {
+            for (var i = 0; i < r.Length; i++)
+            {
+                if (char.IsHighSurrogate(r[i]))
+                {
+                    Assert.True(i + 1 < r.Length && char.IsLowSurrogate(r[i + 1]), r);
+                    i++;
+                }
+                else
+                {
+                    Assert.False(char.IsLowSurrogate(r[i]), r);
+                }
+            }
+        }
+
+        Assert.Equal(palabra, string.Concat(renglones.Select(r => r.Trim())));
+    }
+
+    [Fact(DisplayName = "022/RF-02: ConPrecio rechaza un precio más ancho que su columna")]
+    public void Con_precio_ancho_insuficiente()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MaquetadorColumnas.ConPrecio("Tacos", "$12,345.00", 32, 8));
+    }
+
     [Fact(DisplayName = "022/RF-09: ConPrecio(\"2 Tacos al pastor\", \"$90.00\", 32, 8) da \"2 Tacos al pastor         $90.00\"")]
     public void Con_precio()
     {

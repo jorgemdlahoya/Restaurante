@@ -39,8 +39,13 @@ public static class MaquetadorColumnas
             var resto = palabra;
             while (resto.Length > Disponible())
             {
-                actual = resto[..Disponible()];
-                resto = resto[actual.Length..];
+                var corte = Disponible();
+                // No partir un par sustituto (emoji): se retrocede un carácter, o se incluye entero si no cabría otro.
+                if (char.IsLowSurrogate(resto[corte]) && char.IsHighSurrogate(resto[corte - 1]))
+                    corte = corte > 1 ? corte - 1 : corte + 1;
+
+                actual = resto[..corte];
+                resto = resto[corte..];
                 Cerrar();
             }
 
@@ -60,6 +65,7 @@ public static class MaquetadorColumnas
     public static IReadOnlyList<string> ConPrecio(string texto, string precio, int columnas, int anchoPrecio)
     {
         ArgumentNullException.ThrowIfNull(precio);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(precio.Length, anchoPrecio);
 
         var anchoTexto = columnas - anchoPrecio - 1;
         var renglones = Envolver(texto, anchoTexto).ToList();

@@ -49,12 +49,39 @@ public static class CodificadorEscPos
         return [.. salida];
     }
 
+    /// <summary>Sustituye por '?' los sustitutos UTF-16 sueltos, con los que Normalize lanzaría.</summary>
+    private static string SinSustitutosSueltos(string texto)
+    {
+        var sb = new StringBuilder(texto.Length);
+        for (var i = 0; i < texto.Length; i++)
+        {
+            if (char.IsHighSurrogate(texto[i]) && i + 1 < texto.Length && char.IsLowSurrogate(texto[i + 1]))
+            {
+                sb.Append(texto[i]).Append(texto[i + 1]);
+                i++;
+            }
+            else
+            {
+                sb.Append(char.IsSurrogate(texto[i]) ? '?' : texto[i]);
+            }
+        }
+
+        return sb.ToString();
+    }
+
     /// <summary>NFC y por <see cref="Rune"/>: un solo '?' por cada carácter que CP858 no representa.</summary>
     private static byte[] CodificarTexto(string texto)
     {
         var bytes = new List<byte>();
-        foreach (var rune in texto.Normalize(NormalizationForm.FormC).EnumerateRunes())
+        foreach (var rune in SinSustitutosSueltos(texto).Normalize(NormalizationForm.FormC).EnumerateRunes())
         {
+            // Los caracteres de control del texto (LF, ESC...) no deben llegar como comandos a la impresora.
+            if (rune.Value < 0x20 || rune.Value == 0x7F)
+            {
+                bytes.Add(0x20);
+                continue;
+            }
+
             try
             {
                 bytes.AddRange(Cp858.GetBytes(rune.ToString()));
