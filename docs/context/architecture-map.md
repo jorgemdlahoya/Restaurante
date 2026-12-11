@@ -809,3 +809,21 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   `ImpresoraConCodigo`.
 - Pruebas: `impresoras/ImpresorasPagina.test.tsx` (Vitest, `021/RF-09`), `apps/web/e2e/impresoras.spec.ts` (simulada, `apiSimuladaImpresoras`) y
   `apps/web/e2e-stack/impresion.spec.ts` (sistema completo).
+
+## Ticket ESC/POS (feature 022)
+
+- `Application/Features/Impresion/Tickets/`: `GeneradorTicket.Armar(pedido, DatosTicketSucursal, estacion, ancho)` produce un `Ticket` (renglones con
+  `AlineacionRenglon` y `EstiloRenglon`; `ComoTexto()` para pruebas y depuración) con `MaquetadorColumnas` (ancho 32/48, columna de precio, continuaciones con
+  sangría de 2) y `FormatoMonto` (cultura invariante, `$1,234.50`, IVA `TasaIva` = 16). `CodificadorEscPos.Codificar(ticket)` lo convierte a bytes CP858
+  (NFC antes de codificar; un `?` por carácter no representable). Funciones puras: sin acceso a datos ni logs del contenido (Art. 1.5).
+- Reclamo (`ReclamarTrabajoCommand`): carga el pedido con `IPedidoRepository.ObtenerPorIdAsync` y `ObtenerDatosTicketSucursalAsync`, arma y codifica el ticket ANTES de reclamar
+  con el ancho de la impresora (`IDispositivoActual.Ancho`) y responde `TrabajoReclamadoDto { id, pedidoId, numeroOrden, estacion,
+  estado, intentos, ticket }` (base64). Pedido `Cancelada` o trabajo `Descartado` → `PedidoCanceladoException` → 409 "El pedido de este
+  trabajo fue cancelado." vía `FiltroExcepciones`; el trabajo disponible pasa a `Descartado` (`TrabajoImpresion.Descartar`), salvo uno `Enviado` vigente de
+  otra impresora, que no cambia. Repetir el reclamo del mismo dispositivo devuelve el mismo ticket sin tocar el trabajo.
+- Cola (`ListarTrabajosDisponiblesQuery`, `TrabajoImpresionRepository`): omite los trabajos de pedidos cancelados; la forma de `TrabajoImpresionDto` no cambia.
+- `WebApi/Controllers/ImpresionController`: el reclamo devuelve `TrabajoReclamadoDto` (OpenAPI actualizado, con el 409).
+- Pruebas: `Restaurante.Application.Tests/Features/Impresion/Tickets/*` y `ColaImpresionTests`, `Restaurante.Infrastructure.Tests/Impresion/
+  ColaImpresionPersistenciaTests`, `Restaurante.WebApi.Tests/Impresion/ColaImpresionApiTests` y `apps/web/e2e-stack/ticket.spec.ts` (sistema completo:
+  ticket de Mostrador y de Cocina decodificados, cancelación en caja y 409).
+- Ejemplos HTTP: `docs/context/http/impresion.http` (reclamo con el ticket).

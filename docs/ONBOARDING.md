@@ -210,8 +210,18 @@ real vive aparte, así que el teléfono se simula con `docs/context/http/impresi
    vence a los 2 minutos y el trabajo vuelve a la cola.
 5. `Informar el resultado` (`POST …/resultado` con `{ "impreso": true }`) lo pasa a `Impreso` y sale de la cola;
    con `false` queda `Fallido` y vuelve a la cola.
+6. Ver el ticket (022): `Reclamar un trabajo` ahora responde `ticket` (base64) con los bytes ESC/POS listos para la impresora. Para leerlo
+   como texto, copia el valor de `ticket` y decodifícalo (CP858 es la página de códigos de la impresora):
 
-Prueba automática contra el sistema real: `apps/web/e2e-stack/impresion.spec.ts` (ver más abajo).
+   ```bash
+   echo "<ticket>" | base64 -d | iconv -f CP858 -t UTF-8
+   ```
+
+   Verás los renglones del ticket (`ORDEN #N`, `Cliente: …`, `TOTAL`, `IVA incluido: $X`; el de `Cocina` no lleva `$`), pero también **bytes de
+   control** (`ESC @`, `ESC t`, alineación, doble tamaño y el corte final) que la terminal muestra como símbolos raros o desaparecidos: es normal.
+   Reclamar un trabajo de un pedido cancelado en caja responde `409 El pedido de este trabajo fue cancelado.` y ese trabajo ya no aparece en la cola.
+
+Prueba automática contra el sistema real: `apps/web/e2e-stack/impresion.spec.ts` y `ticket.spec.ts` (ver más abajo).
 
 ## Ejecutar las pruebas
 
@@ -340,6 +350,11 @@ Prueba automática contra el sistema real: `apps/web/e2e-stack/impresion.spec.ts
     `Cocina`) con `numeroOrden` 1; reclama el de `Cocina` (`Enviado`), la otra impresora recibe 409
     `El trabajo ya lo tomó otro dispositivo.` e informa `impreso: true` (`Impreso`), tras lo cual el trabajo ya no está
     en la cola. **Requiere `WHATSAPP_MODO_PRUEBAS=true`.**
+  - `ticket.spec.ts` (022/RF-01, RF-08, RF-11, RF-12), con un restaurante nuevo (pruebas en serie): registra por API una impresora de 58 mm con ambas
+    estaciones y confirma el pedido #1 (cliente `Ana Lopez`). El teléfono simulado reclama el trabajo de `Mostrador` y decodifica `ticket` (base64):
+    empieza con `1B 40 1B 74 13`, termina con `1D 56 42 03` y contiene `ORDEN #1`, `Cliente: Ana Lopez`, `TOTAL` e `IVA incluido`; el de `Cocina` no
+    contiene `$`. Con el pedido #2 confirmado, Caja lo cancela (`POST …/tablero/pedidos/{id}/cancelacion`): sus trabajos salen de la cola y reclamarlos
+    responde 409 `El pedido de este trabajo fue cancelado.`. **Requiere `WHATSAPP_MODO_PRUEBAS=true`.**
 
   **Cómo comprobar el aviso de orden lista (020) en local:** con la API en marcha, marca un pedido como `Lista` en
   Cocina y busca en el log de la API la línea `WhatsApp desde <número de la sucursal> a •••NNNN (N caracteres)` (teléfono del cliente

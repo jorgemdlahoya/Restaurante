@@ -917,3 +917,24 @@ tiene vigente, ya se imprimió o ganó un reclamo simultáneo (concurrencia opti
 resultado se informa con `POST …/{id}/resultado` `{ "impreso": true|false }` (`Impreso` o `Fallido`); si el trabajo no está reclamado por ese
 teléfono, 409 "El trabajo no está reclamado por este dispositivo.". El dispositivo autenticado llega a Application por `IDispositivoActual` (id y
 estaciones, de los claims `dispositivo_id` y `estaciones`).
+
+## Ticket / ESC/POS / Página de códigos / Trabajo descartado (GeneradorTicket, CodificadorEscPos, TrabajoReclamadoDto)
+
+Ticket (022): el comprobante impreso de un trabajo de impresión para una estación. `GeneradorTicket.Armar(pedido, sucursal, estacion, ancho)` lo arma como
+`Ticket` (renglones con alineación y estilo) y `ComoTexto()` lo muestra como texto. El de `Mostrador` lleva precios, `TOTAL`, `IVA incluido: $X` (IVA =
+total × 16/116 redondeado a 2 decimales, `TasaIva`) y `Pago al recoger en caja`; el de `Cocina` no lleva `$` ni totales. Cabecera con sucursal, estación y
+`ORDEN #<número>`, canal (`Web`/`WhatsApp`) y fecha local de la sucursal `dd/MM/yyyy HH:mm`, y `Cliente: <nombre>`. Ancho de 32 columnas en 58 mm y 48 en
+80 mm; los textos largos continúan con sangría de 2 espacios. Sólo se genera al reclamar el trabajo: no se guarda ni se escribe en logs (Art. 1.5).
+
+ESC/POS: protocolo de comandos de las impresoras térmicas de tickets. `CodificadorEscPos.Codificar(ticket)` produce los bytes que el teléfono envía tal
+cual: inicio `1B 40` (inicializar) y `1B 74 13` (página CP858), alineación `1B 61`, doble tamaño `1D 21`, cada renglón terminado en `0A` y corte final
+`1D 56 42 03`. `POST …/impresion/trabajos/{id}/reclamo` los devuelve en `TrabajoReclamadoDto { id, pedidoId, numeroOrden, estacion, estado, intentos,
+ticket }`, con `ticket` en base64 estándar.
+
+Página de códigos: la tabla que dice a la impresora qué carácter dibuja cada byte. El ticket usa CP858 (Latin-1 con euro: acentos, `ñ`, `¿`, `¡`), que
+coincide con ASCII en 0x20–0x7E. Un carácter sin equivalente se imprime como `?` (uno por carácter, aunque sea un emoji) y el nombre se normaliza a NFC antes
+de codificar.
+
+Trabajo descartado: estado `Descartado` (`EstadoTrabajoImpresion`) de un trabajo cuyo pedido se canceló antes de imprimirse. Reclamarlo responde 409 "El
+pedido de este trabajo fue cancelado." (sin ticket) y lo deja `Descartado` (`TrabajoImpresion.Descartar`); la cola `GET …/impresion/trabajos` omite los
+trabajos de pedidos cancelados. Un trabajo `Impreso` o `Enviado` vigente no se descarta.
