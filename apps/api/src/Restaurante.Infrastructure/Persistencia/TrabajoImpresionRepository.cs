@@ -1,0 +1,46 @@
+using Microsoft.EntityFrameworkCore;
+using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Domain.Impresion;
+
+namespace Restaurante.Infrastructure.Persistencia;
+
+/// <summary>Los filtros globales acotan restaurante y sucursal (021/RNF-03).</summary>
+public sealed class TrabajoImpresionRepository(RestauranteDbContext contexto) : ITrabajoImpresionRepository
+{
+    public async Task<IReadOnlyList<TrabajoImpresion>> ListarPorEstacionesAsync(
+        EstacionImpresion estaciones, CancellationToken ct)
+    {
+        // Las estaciones se comparan como valores sueltos (Mostrador, Cocina): se evita traducir operaciones de bits.
+        var buscadas = new List<EstacionImpresion>();
+        foreach (var e in new[] { EstacionImpresion.Mostrador, EstacionImpresion.Cocina })
+        {
+            if (estaciones.HasFlag(e))
+            {
+                buscadas.Add(e);
+            }
+        }
+
+        return await contexto.TrabajosImpresion.AsNoTracking()
+            .Where(t => t.Estado != EstadoTrabajoImpresion.Impreso && buscadas.Contains(t.Estacion))
+            .OrderBy(t => t.CreadoEn).ThenBy(t => t.Id)
+            .ToListAsync(ct);
+    }
+
+    public Task<TrabajoImpresion?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
+        contexto.TrabajosImpresion.FirstOrDefaultAsync(t => t.Id == id, ct);
+
+    public void Agregar(TrabajoImpresion trabajo) => contexto.TrabajosImpresion.Add(trabajo);
+
+    public async Task GuardarCambiosAsync(CancellationToken ct)
+    {
+        try
+        {
+            await contexto.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ConflictoConcurrenciaException(ex);
+        }
+    }
+}

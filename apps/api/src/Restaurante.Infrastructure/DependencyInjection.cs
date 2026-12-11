@@ -33,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<IPedidoRepository, PedidoRepository>();
         services.AddScoped<IConsentimientoRepository, ConsentimientoRepository>();
         services.AddScoped<IVerificacionPedidoRepository, VerificacionPedidoRepository>();
+        services.AddScoped<IDispositivoImpresionRepository, DispositivoImpresionRepository>();
+        services.AddScoped<ITrabajoImpresionRepository, TrabajoImpresionRepository>();
         services.AddScoped<AplicadorMigraciones>();
         services.AddScoped<InicializadorAdministrador>();
         services.AddSingleton(new OpcionesAvisosPrivacidad(
@@ -41,6 +43,7 @@ public static class DependencyInjection
         services.AddSingleton<IReloj, Reloj>();
         services.AddSingleton<IEnviadorWhatsApp, EnviadorWhatsAppRegistro>();
         services.AddSingleton<IHasherContrasenas, HasherContrasenas>();
+        services.AddSingleton<IGeneradorCodigoVinculacion, GeneradorCodigoVinculacion>();
         services.AddSingleton<IEmisorTokens>(sp => new EmisorTokensJwt(claveJwt, sp.GetRequiredService<IReloj>()));
         return services;
     }
