@@ -112,8 +112,9 @@ sólo lectura y define `AVISOS_PRIVACIDAD_DIR=/app/avisos`; fuera de compose la 
 
 Al registrar un pedido web la API genera un código de confirmación de 4 dígitos y lo "envía" por WhatsApp desde el
 número de la sucursal (016). Hasta que llegue el enviador real de la Cloud API (HT-WA), el envío es
-`EnviadorWhatsAppRegistro`: escribe en el log (`Information`) la sucursal, el teléfono y el texto con el código, y lo
-da por enviado. La respuesta del registro lleva `codigoEnviado`.
+`EnviadorWhatsAppRegistro`: deja en el log (`Information`) sólo la sucursal, el teléfono enmascarado (`•••` + 4 últimos
+dígitos) y la longitud del texto, nunca el texto ni el código (019), y lo da por enviado. Con `WHATSAPP_MODO_PRUEBAS`
+apagado el código no se puede leer en ningún sitio hasta HT-WA. La respuesta del registro lleva `codigoEnviado`.
 
 - `WHATSAPP_MODO_PRUEBAS` (opcional, `false` por defecto): con `true` (sin distinguir mayúsculas), el registro y el
   reenvío devuelven además `codigoPrueba` con el código en claro y la página lo muestra; cualquier otro valor o su
@@ -178,7 +179,7 @@ Con el mismo entorno que el tablero (API con `WHATSAPP_MODO_PRUEBAS=true` y `npm
    preparación` en Cocina), pulsa `Cancelar` en su tarjeta de Caja, elige un motivo (`Otro` pide escribirlo,
    hasta 200 caracteres) y `Sí, cancelar pedido`. El pedido sale de Cocina y de Caja sin recargar y Caja muestra
    `Pedido #N cancelado. Se avisó al cliente.`; el WhatsApp al cliente (`Tu pedido #N fue cancelado. Motivo: …`)
-   lo escribe en el log `EnviadorWhatsAppRegistro`, que siempre lo da por enviado. Si el envío fallara, el aviso
+   lo "envía" `EnviadorWhatsAppRegistro`, que sólo deja constancia del envío en el log (sin el texto) y siempre lo da por enviado. Si el envío fallara, el aviso
    diría `… No se pudo avisar al cliente: llámale al {teléfono}.`. Si el pedido ya estaba cobrado, el diálogo
    recuerda devolver el total.
 2. **Desde el cliente:** envía un pedido y, en la página del código (`/r/<slug>/s/<sucursal>/pedido/<id>/confirmar`),
