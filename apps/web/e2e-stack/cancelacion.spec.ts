@@ -77,6 +77,8 @@ test('018/RF-09: el cajero cancela un pedido En preparación y desaparece de Coc
     // Cocina inicia la preparación; Caja lo refleja sin recargar.
     await tarjetaCocina.getByRole('button', { name: 'Iniciar preparación' }).click();
     await expect(tarjetaCaja).toContainText('En preparación');
+    // La tarjeta sigue en Cocina (en preparación): su desaparición posterior no es trivial.
+    await expect(tarjetaCocina).toContainText('En preparación');
 
     // Caja cancela con un motivo de la lista.
     await tarjetaCaja.getByRole('button', { name: 'Cancelar', exact: true }).click();
