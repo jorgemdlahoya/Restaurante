@@ -440,7 +440,7 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   `MensajeCodigo.Texto`, llama a `IEnviadorWhatsApp` (excepción → `false`, log de error con pedido, sucursal y tipo de
   excepción, sin el código), agrega `EnvioCodigo`, `RegistrarEnvio(exito)` y guarda con
   `IVerificacionPedidoRepository.GuardarCambiosAsync` (conflicto → log `Warning` y se ignora).
-- `IEnviadorWhatsApp` → `EnviadorWhatsAppRegistro` (Infrastructure/WhatsApp, singleton; log `Information` con el texto).
+- `IEnviadorWhatsApp` → `EnviadorWhatsAppRegistro` (Infrastructure/WhatsApp, singleton; log `Information` con sucursal, teléfono enmascarado `•••` + 4 últimos dígitos y longitud del texto; nunca el texto ni el código; 019).
 - Configuración: `WHATSAPP_MODO_PRUEBAS` → `ConfiguracionEntorno` → `ResultadoConfiguracion.ModoPruebasWhatsApp` →
   `AddApplicationServices(new OpcionesVerificacion(...))` (singleton); `.env.example` y `docker-compose.yml`
   (`${WHATSAPP_MODO_PRUEBAS:-false}`).

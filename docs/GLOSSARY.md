@@ -813,7 +813,7 @@ para confirmar su pedido web; sólo se guarda su hash con sal en la `Verificacio
 15 desde el registro). Se envía por WhatsApp desde el número de la sucursal (`Sucursal.WhatsApp`) con el texto exacto de `MensajeCodigo.Texto`:
 `Tu código para confirmar el pedido #{numero} en {Restaurante.Nombre} es {codigo}. Vence en 10 minutos.`. `IEnviadorWhatsApp`
 (`EnviarAsync(numeroSucursal, telefonoCliente, texto) → bool`, puede lanzar) es la abstracción del envío; `EnviadorWhatsAppRegistro`
-(Infrastructure) es el enviador provisional hasta HT-WA: escribe el mensaje en el log y devuelve `true`. `ServicioCodigoPedido`
+(Infrastructure) es el enviador provisional hasta HT-WA: deja en el log (`Information`) sólo la sucursal, el teléfono enmascarado (`•••` + 4 últimos dígitos) y la longitud del texto, nunca el texto ni el código (019, Art. 1.5), y devuelve `true`. Con `WHATSAPP_MODO_PRUEBAS` apagado el código no se puede leer en ningún sitio hasta HT-WA. `ServicioCodigoPedido`
 (`Application/Features/Pedidos/Verificacion/`): `EnviarAsync(pedido, codigo, verificacion)` envía, convierte una excepción en `false`, registra
 el fallo en el log sin el código, anota un `EnvioCodigo` y `VerificacionPedido.RegistrarEnvio(exito)` en un guardado aparte (un
 `ConflictoConcurrenciaException` ahí se registra y se ignora); `ComprobarLimiteAsync(telefono, ahora)` aplica el límite por teléfono.

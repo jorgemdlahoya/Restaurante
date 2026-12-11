@@ -329,7 +329,7 @@ menú público → `MenuOfrecido`); `PedidoCambiadoException(Cambios, Total)` �
 10 min, nunca después de `Pedido.LimiteConfirmacion`). Se crea en la transacción del registro y se envía después, desde `Sucursal.WhatsApp`, con
 `MensajeCodigo.Texto(numero, restaurante, codigo)` = `Tu código para confirmar el pedido #{numero} en {Restaurante.Nombre} es {codigo}. Vence en 10 minutos.`
 `IEnviadorWhatsApp.EnviarAsync(numeroSucursal, telefonoCliente, texto) → bool` (Application; puede lanzar); `EnviadorWhatsAppRegistro` (Infrastructure,
-provisional hasta HT-WA): log `Information` con sucursal, teléfono y texto, devuelve `true`. `ServicioCodigoPedido` (`Features/Pedidos/Verificacion/`):
+provisional hasta HT-WA): log `Information` con sucursal, teléfono enmascarado (`•••` + 4 últimos dígitos) y longitud del texto, nunca el texto ni el código (019), devuelve `true`; con `WHATSAPP_MODO_PRUEBAS` apagado el código no se puede leer en ningún sitio hasta HT-WA. `ServicioCodigoPedido` (`Features/Pedidos/Verificacion/`):
 `EnviarAsync(pedido, codigo, verificacion)` (excepción → `false`; log de error sin el código; anota `EnvioCodigo` y `RegistrarEnvio(exito)` en un
 guardado aparte; `ConflictoConcurrenciaException` → log y se ignora) y `ComprobarLimiteAsync(telefono, ahora)` (RF-11: `LimiteEnvios` = 5 envíos con
 éxito por teléfono y restaurante en `Ventana` = 60 min → `DemasiadasSolicitudesException` → 429 `Demasiadas solicitudes`,
