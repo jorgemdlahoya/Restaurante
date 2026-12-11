@@ -190,6 +190,28 @@ Si levantas la API con `dotnet run`, exporta también `AVISOS_PRIVACIDAD_DIR=$PW
 sin el aviso de privacidad la página `Tu pedido` no muestra el formulario y no se puede enviar el pedido.
 Peticiones de ejemplo en `docs/context/http/tablero.http` y `docs/context/http/pedidos.http`.
 
+### Probar la cola de impresión en local, simulando el teléfono (021)
+
+Con el mismo entorno que el tablero (API con `WHATSAPP_MODO_PRUEBAS=true` y `npm run dev`); la app de impresión
+real vive aparte, así que el teléfono se simula con `docs/context/http/impresion.http`:
+
+1. Como administrador, abre `http://localhost:5173/r/<slug>/impresoras` (enlace `Impresoras` en el inicio),
+   pulsa `Agregar impresora`, escribe el nombre, elige `58 mm` u `80 mm` y las estaciones (`Mostrador` y `Cocina`
+   vienen marcadas) y `Guardar`. El diálogo `Código de vinculación` muestra el código **una sola vez**: cópialo
+   (`Copiar`) antes de `Listo`; si lo pierdes, usa `Regenerar código`.
+2. En `impresion.http` pega el código en `@codigo` (sólo en local; no lo commitees) y pega tus credenciales en la
+   petición `login` (sólo hace falta para registrar impresoras desde el archivo).
+3. Confirma un pedido web (`Tu pedido` → código de WhatsApp): se crean un trabajo por estación atendida.
+   `Listar los trabajos disponibles` (`GET …/impresion/trabajos`, cabecera `X-Codigo-Dispositivo`) los muestra
+   `Pendiente` con el `numeroOrden`.
+4. `Reclamar un trabajo` (`POST …/trabajos/{id}/reclamo`) lo deja `Enviado` a nombre de esa impresora; otra
+   impresora con otro código recibe `409 El trabajo ya lo tomó otro dispositivo.`. Sin informar resultado, el reclamo
+   vence a los 2 minutos y el trabajo vuelve a la cola.
+5. `Informar el resultado` (`POST …/resultado` con `{ "impreso": true }`) lo pasa a `Impreso` y sale de la cola;
+   con `false` queda `Fallido` y vuelve a la cola.
+
+Prueba automática contra el sistema real: `apps/web/e2e-stack/impresion.spec.ts` (ver más abajo).
+
 ## Ejecutar las pruebas
 
 - **Suite habitual** (`comando_test` de `harness.config.json`; no necesita Docker):
@@ -309,6 +331,14 @@ Peticiones de ejemplo en `docs/context/http/tablero.http` y `docs/context/http/p
     y `Lista`; Caja muestra `Lista para entregar` y no la etiqueta `⚠ No se pudo avisar por WhatsApp — vocear al
     cliente` (tampoco tras recargar), y `GET /api/r/<slug>/s/centro/tablero/caja` devuelve `avisoListaFallido: false`
     (el enviador provisional siempre da el envío por aceptado). **Requiere `WHATSAPP_MODO_PRUEBAS=true`.**
+
+  - `impresion.spec.ts` (021/RF-02, RF-10, RF-15, RF-16, RF-17), con un restaurante nuevo (pruebas en serie): el
+    administrador general registra `Teléfono cocina` y `Teléfono barra` (ambas estaciones) en `Impresoras`, lee cada
+    código de vinculación del diálogo (43 caracteres, una sola vez) y lo cierra con `Listo`. Un cliente confirma el
+    pedido #1 y el teléfono, simulado con `request` y `X-Codigo-Dispositivo`, ve dos trabajos `Pendiente` (`Mostrador` y
+    `Cocina`) con `numeroOrden` 1; reclama el de `Cocina` (`Enviado`), la otra impresora recibe 409
+    `El trabajo ya lo tomó otro dispositivo.` e informa `impreso: true` (`Impreso`), tras lo cual el trabajo ya no está
+    en la cola. **Requiere `WHATSAPP_MODO_PRUEBAS=true`.**
 
   **Cómo comprobar el aviso de orden lista (020) en local:** con la API en marcha, marca un pedido como `Lista` en
   Cocina y busca en el log de la API la línea `WhatsApp desde <número de la sucursal> a •••NNNN (N caracteres)` (teléfono del cliente
