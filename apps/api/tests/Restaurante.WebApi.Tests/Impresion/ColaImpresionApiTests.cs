@@ -426,6 +426,29 @@ public sealed class ColaImpresionApiTests : IDisposable
         Assert.Equal(0, trabajo.Intentos);
     }
 
+    [Fact(DisplayName = "022/RF-11: tras cancelar el pedido en caja, GET de la cola ya no muestra sus trabajos")]
+    public async Task Tras_cancelar_en_caja_la_cola_no_muestra_el_trabajo()
+    {
+        var (_, codigo) = await ImpresoraAsync();
+        var vigente = Trabajo(numero: 20);
+        var cancelado = Trabajo(numero: 21);
+        var telefono = Telefono(codigo);
+        var antes = (await LeerAsync(await telefono.GetAsync(Trabajos))).EnumerateArray().ToList();
+        Assert.Equal(2, antes.Count);
+        _fabrica.Pedidos.Pedidos.Single(p => p.Id == cancelado.PedidoId).Confirmar();
+
+        var cancelacion = await Admin().PostAsync(
+            $"/api/r/resto-a/s/centro/tablero/pedidos/{cancelado.PedidoId}/cancelacion",
+            new StringContent("""{ "motivo": "Duplicado" }""", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, cancelacion.StatusCode);
+
+        var respuesta = await telefono.GetAsync(Trabajos);
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        var lista = (await LeerAsync(respuesta)).EnumerateArray().ToList();
+        Assert.Equal(vigente.Id, Assert.Single(lista).GetProperty("id").GetGuid());
+    }
+
     [Fact(DisplayName = "022/RF-12: el mismo dispositivo que repite el reclamo vigente de un pedido cancelado después recibe 409")]
     public async Task Repetir_reclamo_con_pedido_cancelado_da_409()
     {

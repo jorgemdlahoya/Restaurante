@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.Impresion;
 using Restaurante.Domain.Impresion;
 using Restaurante.Infrastructure.Persistencia;
 using Restaurante.Infrastructure.Tests.Persistencia;
@@ -214,5 +216,76 @@ public sealed class ColaImpresionPersistenciaTests(PostgresFixture postgres)
             .ListarPorEstacionesAsync(EstacionImpresion.Mostrador, CancellationToken.None);
         Assert.Equal(new[] { uno.Id, dos.Id }.Order().ToArray(), lista.Select(x => x.Id).Order().ToArray());
         Assert.All(lista, x => Assert.Equal(EstacionImpresion.Mostrador, x.Estacion));
+    }
+
+    private static async Task CancelarPedidoAsync(string cadena, Guid r, Guid s, Guid pedidoId)
+    {
+        await using var ctx = PostgresFixture.CrearContexto(cadena, r, s);
+        var repo = new PedidoRepository(ctx);
+        var pedido = (await repo.ObtenerPorIdAsync(pedidoId, CancellationToken.None))!;
+        pedido.Confirmar();
+        pedido.CancelarEnCaja("Duplicado", Guid.NewGuid(), Ahora);
+        await repo.GuardarCambiosAsync(CancellationToken.None);
+    }
+
+    [Fact(DisplayName = "022/RF-11: la cola no lista los trabajos de un pedido cancelado en caja ni los Descartado")]
+    public async Task La_cola_no_lista_cancelados_ni_descartados()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (r, s) = await SemillaVerificacion.SembrarAsync(cadena, "imp-022-rf11");
+        var vigente = await SembrarTrabajoAsync(cadena, r, s);
+        var deCancelado = await SembrarTrabajoAsync(cadena, r, s);
+        var descartado = await SembrarTrabajoAsync(cadena, r, s);
+        await CancelarPedidoAsync(cadena, r, s, deCancelado.PedidoId);
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r, s))
+        {
+            var repo = new TrabajoImpresionRepository(ctx);
+            var t = (await repo.ObtenerPorIdAsync(descartado.Id, CancellationToken.None))!;
+            Assert.True(t.Descartar(Ahora));
+            await repo.GuardarCambiosAsync(CancellationToken.None);
+        }
+
+        await using var lectura = PostgresFixture.CrearContexto(cadena, r, s);
+        var lista = await new TrabajoImpresionRepository(lectura)
+            .ListarPorEstacionesAsync(EstacionImpresion.Mostrador, CancellationToken.None);
+
+        Assert.Equal(vigente.Id, Assert.Single(lista).Id);
+    }
+
+    [Fact(DisplayName = "022/RF-12: reclamar un trabajo de pedido cancelado persiste Descartado")]
+    public async Task Reclamar_un_trabajo_de_pedido_cancelado_persiste_descartado()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (r, s) = await SemillaVerificacion.SembrarAsync(cadena, "imp-022-rf12");
+        var trabajo = await SembrarTrabajoAsync(cadena, r, s);
+        await CancelarPedidoAsync(cadena, r, s, trabajo.PedidoId);
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r, s))
+        {
+            var handler = new ReclamarTrabajoHandler(
+                new TrabajoImpresionRepository(ctx), new PedidoRepository(ctx),
+                new DispositivoFijo(), new RelojFijo(Ahora));
+            await Assert.ThrowsAsync<PedidoCanceladoException>(
+                () => handler.Handle(new ReclamarTrabajoCommand(trabajo.Id), CancellationToken.None));
+        }
+
+        await using var lectura = PostgresFixture.CrearContexto(cadena, r, s);
+        var leido = (await new TrabajoImpresionRepository(lectura).ObtenerPorIdAsync(trabajo.Id, CancellationToken.None))!;
+        Assert.Equal(EstadoTrabajoImpresion.Descartado, leido.Estado);
+        Assert.Equal(0, leido.Intentos);
+    }
+
+    private sealed class DispositivoFijo : IDispositivoActual
+    {
+        public Guid Id { get; } = Guid.NewGuid();
+
+        public EstacionImpresion Estaciones => EstacionImpresion.Mostrador | EstacionImpresion.Cocina;
+
+        public AnchoPapel Ancho => AnchoPapel.Mm58;
+    }
+
+    private sealed class RelojFijo(DateTimeOffset ahora) : IReloj
+    {
+        public DateTimeOffset Ahora => ahora;
     }
 }

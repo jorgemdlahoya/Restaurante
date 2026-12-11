@@ -1,5 +1,6 @@
 using Restaurante.Application.Abstracciones;
 using Restaurante.Domain.Impresion;
+using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.WebApi.Tests.Infraestructura;
 
@@ -54,15 +55,21 @@ public sealed class DispositivoImpresionRepositoryEnMemoria(
 
 /// <summary>Doble por petición de <see cref="ITrabajoImpresionRepository"/> con el filtro de restaurante y sucursal.</summary>
 public sealed class TrabajoImpresionRepositoryEnMemoria(
-    AlmacenImpresion almacen, IContextoRestaurante restaurante, IContextoSucursal sucursal) : ITrabajoImpresionRepository
+    AlmacenImpresion almacen, AlmacenPedidos pedidos, IContextoRestaurante restaurante, IContextoSucursal sucursal)
+    : ITrabajoImpresionRepository
 {
+    /// <summary>022/RF-11: un trabajo cuyo pedido está registrado y Cancelada no se lista.</summary>
+    private bool PedidoCancelado(TrabajoImpresion t) =>
+        pedidos.Pedidos.Any(p => p.Id == t.PedidoId && p.Estado == EstadoPedido.Cancelada);
+
     private IEnumerable<TrabajoImpresion> Visibles => almacen.Trabajos.Where(t =>
         t.RestauranteId == restaurante.RestauranteId && t.SucursalId == sucursal.SucursalId);
 
     public Task<IReadOnlyList<TrabajoImpresion>> ListarPorEstacionesAsync(EstacionImpresion estaciones, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<TrabajoImpresion>>(
             [.. Visibles
-                .Where(t => t.Estado != EstadoTrabajoImpresion.Impreso && (t.Estacion & estaciones) != EstacionImpresion.Ninguna)
+                .Where(t => t.Estado is not (EstadoTrabajoImpresion.Impreso or EstadoTrabajoImpresion.Descartado)
+                    && (t.Estacion & estaciones) != EstacionImpresion.Ninguna && !PedidoCancelado(t))
                 .OrderBy(t => t.CreadoEn)
                 .ThenBy(t => t.Id)]);
 
