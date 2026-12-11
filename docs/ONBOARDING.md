@@ -157,7 +157,7 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
 ### Probar el tablero de Caja y Cocina en local (017)
 
 1. Levanta la base de datos y la API (compose o `dotnet run`, ver arriba) con `WHATSAPP_MODO_PRUEBAS=true`
-   para poder confirmar pedidos sin leer los logs de WhatsApp, y `npm run dev` en `apps/web`.
+   para poder confirmar pedidos (es la única forma de ver el código hasta HT-WA), y `npm run dev` en `apps/web`.
 2. Como administrador de plataforma crea un restaurante; entra como su administrador, crea una sucursal con
    horario abierto, categorías y platillos.
 3. Abre en dos pestañas `http://localhost:5173/r/<slug>/tablero/cocina` y `.../tablero/caja` (con una sola
