@@ -14,7 +14,9 @@ namespace Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 /// (409 «Pide un código nuevo») → verificar: correcto confirma y guarda pedido y verificación juntos (200); incorrecto
 /// guarda el intento y responde 400; vencido responde 409 sin descontar (016/RF-05..RF-08, RF-13, RF-14).
 /// Sólo la confirmación que pasa de <c>PendienteConfirmacion</c> a <c>Confirmada</c>, ya guardada, avisa
-/// <see cref="TipoCambioTablero.Nuevo"/> a los tableros de la sucursal del pedido (017/RF-18).
+/// <see cref="TipoCambioTablero.Nuevo"/> a los tableros de la sucursal del pedido (017/RF-18). En esa misma transición
+/// agrega los trabajos de impresión (uno por estación atendida) junto con el pedido, en una sola transacción, y,
+/// ya guardado, avisa a la cola de impresión si se creó alguno (021/RF-10..RF-12, RF-19, RF-20).
 /// Ante un conflicto de concurrencia recarga y repite todo hasta <see cref="MaxRecargas"/> veces; después, 409
 /// «Inténtalo de nuevo» (016/RNF-02). Si al repetir el pedido ya está <c>Expirada</c> o <c>Confirmada</c>, el orden de
 /// arriba da la respuesta coherente con lo que quedó guardado.
@@ -74,7 +76,6 @@ public sealed class ConfirmarPedidoWebHandler(
                 {
                     await AvisarImpresionAsync(pedido);
                 }
-
 
                 return Dto(pedido);
             case TipoResultadoVerificacion.Incorrecto:

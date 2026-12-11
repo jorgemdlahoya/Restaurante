@@ -34,7 +34,7 @@ public class GuardaEndpointsTests
 
         Assert.True(
             infractores.Count == 0,
-            "Endpoints sin [RequiereRol] ni [EndpointAnonimo]: " + string.Join(", ", infractores));
+            "Endpoints sin [RequiereRol], [EndpointAnonimo] ni [Authorize(AuthenticationSchemes = \"Dispositivo\")]: " + string.Join(", ", infractores));
     }
 
     [Fact(DisplayName = "001/RF-05: la guarda detecta un endpoint sin rol ni marca anónima")]

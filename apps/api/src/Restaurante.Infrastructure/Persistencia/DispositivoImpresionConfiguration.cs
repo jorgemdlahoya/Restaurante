@@ -25,7 +25,7 @@ public sealed class DispositivoImpresionConfiguration : IEntityTypeConfiguration
         // Sólo la huella SHA-256 (hex minúsculo); el código nunca se guarda (021/RF-05, RF-07).
         builder.Property(d => d.HuellaCodigo).HasColumnName("huella_codigo").HasColumnType("char(64)").IsRequired();
         builder.Property(d => d.CreadoEn).HasColumnName("creado_en").IsRequired();
-        // Borrado lógico: misma convención que el resto de entidades IEliminable (design.md: deleted_at).
+        // Borrado lógico: misma convención que el resto de entidades IEliminable (columna `eliminada_en`, convención del proyecto).
         builder.Property(d => d.EliminadaEn).HasColumnName("eliminada_en").IsRequired(false);
         builder.Property<uint>("xmin").IsRowVersion();
 

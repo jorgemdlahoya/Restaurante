@@ -723,6 +723,32 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   (`FabricaApi.WhatsApp`, `EnviadorWhatsAppPrueba`), Vitest en `apps/web`, `apps/web/e2e/avisoLista.spec.ts` (simulada) y
   `apps/web/e2e-stack/avisoLista.spec.ts` (sistema completo).
 
+## Impresión: dominio y persistencia (feature 021, T-01 a T-03 y T-05)
+
+- Dominio (`Domain/Impresion`): `DispositivoImpresion` (impresora de una sucursal: nombre, `AnchoPapel` 58/80, `EstacionImpresion` como `[Flags]`
+  Mostrador/Cocina, huella SHA-256 del código, `EliminadaEn` para el borrado lógico; `Crear`, `Editar`, `CambiarCodigo`, `DarDeBaja`) y
+  `TrabajoImpresion` (un trabajo por pedido y estación; `EstadoTrabajoImpresion` Pendiente/Enviado/Impreso/Fallido; `Reclamar`, `MarcarImpreso`,
+  `MarcarFallido`; `VigenciaReclamo` = 2 min). `TrabajoNoDisponibleException` y `TrabajoNoReclamadoException` son los errores de reclamo y resultado.
+- Persistencia (T-02, migración `AgregarColaImpresion`): tablas `dispositivos_impresion` y `trabajos_impresion` (ambas `IEntidadDeSucursal`, con los filtros
+  globales de restaurante y sucursal; la primera, además, por `eliminada_en`). Sólo se guarda la huella en `huella_codigo` (`char(64)`): el código en claro no
+  tiene columna. `xmin` es el token de concurrencia de ambas. Índices: `huella_codigo` único, `(pedido_id, estacion)` único
+  (`TrabajoImpresionConfiguration.IndicePedidoEstacion`) y `(sucursal_id, estado, creado_en)`. `trabajos_impresion.dispositivo_id` no tiene FK, así que dar
+  de baja una impresora no rompe trabajos ya reclamados. Repositorios `DispositivoImpresionRepository` y `TrabajoImpresionRepository`:
+  `GuardarCambiosAsync` traduce `DbUpdateConcurrencyException` a `ConflictoConcurrenciaException`.
+- `Infrastructure/Seguridad/GeneradorCodigoVinculacion` (`IGeneradorCodigoVinculacion`): código de 32 bytes de `RandomNumberGenerator` en base64url sin
+  relleno (43 caracteres) y su huella SHA-256 en hexadecimal minúsculo (64 caracteres). El código nunca se guarda ni se registra.
+- Gestión (T-03, `Application/Features/Impresoras`): `ListarImpresorasQuery`, `CrearImpresoraCommand`, `EditarImpresoraCommand`,
+  `RegenerarCodigoImpresoraCommand`, `DarDeBajaImpresoraCommand`; `ValidadorDatosImpresora` (nombre, ancho, estaciones) y `MensajesImpresoras`.
+  `ImpresoraDto` e `ImpresoraConCodigoDto` (el código sale sólo en el alta y la regeneración; su `ToString()` lo omite). Nombre repetido en la sucursal
+  (sin distinguir mayúsculas) → 409.
+- Creación de trabajos (T-05, `Application/Features/Impresion/CreadorTrabajosImpresion`): sólo agrega al contexto compartido un trabajo por estación
+  atendida por alguna impresora activa de la sucursal (orden Mostrador, Cocina). `ConfirmarPedidoWebHandler` lo llama en la transición real a `Confirmada`
+  y guarda pedido y trabajos con `IVerificacionPedidoRepository.GuardarCambiosAsync` (una transacción). Si dos confirmaciones compiten y la perdedora
+  choca con el índice único `(pedido_id, estacion)` (SqlState 23505), ese guardado lo traduce a `ConflictoConcurrenciaException`: el handler recarga y
+  responde con lo que quedó guardado (021/RF-12).
+- Pruebas: `Restaurante.Domain.Tests/Impresion`, `Restaurante.Infrastructure.Tests/Impresion/ColaImpresionPersistenciaTests` y
+  `Persistencia/ConcurrenciaConfirmacionIntegracionTests` (PostgreSQL), `Restaurante.Application.Tests/Features/Impresoras` y `Features/Impresion`.
+
 ## Impresoras de la sucursal (feature 021, T-04)
 
 - `WebApi/Controllers/ImpresorasController` (`api/r/{slug}/s/{sucursal}/impresoras`, `RequiereRol` administrador general y de sucursal): delgado, sólo MediatR sobre
@@ -767,4 +793,19 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   trabajos avisa con `CancellationToken.None` dentro de un `try/catch` que registra una advertencia con el id del pedido (RF-20).
 - Pruebas: `Restaurante.Application.Tests/Features/Impresion/AvisoImpresionTests` (con el doble `Dobles/NotificadorImpresionEspia`),
   `Restaurante.WebApi.Tests/Impresion/ImpresionHubTests` (cliente SignalR con la cabecera por LongPolling).
+- Limitación conocida: la autenticación ocurre al conectar; un teléfono dado de baja o con código regenerado sigue recibiendo el evento (sólo un id) hasta
+  desconectarse. Cerrar esas conexiones queda diferido (PRN-03).
 - Ejemplos HTTP: `docs/context/http/impresion.http` (negociación del hub).
+
+## Pantalla de impresoras (feature 021, T-08)
+
+- Ruta `/r/{slug}/impresoras` (`apps/web/src/App.tsx`) → `apps/web/src/impresoras/ImpresorasPagina` bajo `RutaProtegida` con `ROLES_IMPRESORAS`
+  (`administrador_general` y `administrador_sucursal`); `InicioRestaurante` enlaza "Impresoras" según esos roles.
+- `ImpresorasPagina`: lista de la sucursal elegida (ancho y estaciones), alta/edición con `FormularioImpresora` (58/80 mm; Mostrador y Cocina marcadas;
+  409 junto al nombre y 400 por campo) y confirmaciones de `Regenerar código` y `Dar de baja` (`textoRegenerar`, `textoBaja`). `DialogoCodigo` muestra el
+  código una sola vez con `AVISO_CODIGO` y `Copiar`; al cerrarlo se limpia el estado local y se reinician las mutaciones para que el código no quede en la
+  caché de TanStack Query.
+- `impresoras/api.ts`: llamadas a `api/r/{slug}/s/{sucursal}/impresoras` (listar, crear, editar, regenerar, dar de baja) con tipos `Impresora` e
+  `ImpresoraConCodigo`.
+- Pruebas: `impresoras/ImpresorasPagina.test.tsx` (Vitest, `021/RF-09`), `apps/web/e2e/impresoras.spec.ts` (simulada, `apiSimuladaImpresoras`) y
+  `apps/web/e2e-stack/impresion.spec.ts` (sistema completo).

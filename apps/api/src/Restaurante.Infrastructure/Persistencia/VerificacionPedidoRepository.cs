@@ -49,6 +49,16 @@ public sealed class VerificacionPedidoRepository(RestauranteDbContext contexto) 
             // es un choque de concurrencia; al recargar se encuentra la existente y se renueva.
             throw new ConflictoConcurrenciaException(ex);
         }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: TrabajoImpresionConfiguration.IndicePedidoEstacion
+        })
+        {
+            // Otra confirmación del mismo pedido guardó antes sus trabajos de impresión (021/RF-12): choque de
+            // concurrencia; al recargar el pedido ya está Confirmada y la respuesta es la coherente.
+            throw new ConflictoConcurrenciaException(ex);
+        }
     }
 
     /// <summary>

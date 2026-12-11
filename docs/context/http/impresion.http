@@ -113,5 +113,8 @@ Content-Type: application/json
 # JWT): sin cabecera o con un código no vigente de esta sucursal responde 401 "Dispositivo no autorizado"; sucursal
 # ajena 404. Después la conexión recibe el evento "NuevoPedidoGuardado" { pedidoId } cuando se confirma un pedido web
 # de esta sucursal que creó trabajos de impresión; el teléfono consulta entonces su cola con GET …/impresion/trabajos.
+# Limitación conocida: la autenticación ocurre solo al conectar; un teléfono dado de baja o con el código regenerado
+# que ya esté conectado sigue recibiendo el evento (solo un id de pedido, sin acceso a la cola por HTTP) hasta que se
+# desconecte. Cerrar esas conexiones queda diferido (PRN-03).
 POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresion/tiempo-real/negotiate?negotiateVersion=1
 X-Codigo-Dispositivo: {{codigo}}

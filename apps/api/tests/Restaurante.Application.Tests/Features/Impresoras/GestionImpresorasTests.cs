@@ -162,4 +162,17 @@ public class GestionImpresorasTests
         await Assert.ThrowsAsync<NoEncontradoException>(() => new DarDeBajaImpresoraHandler(_repo, _reloj).Handle(
             new DarDeBajaImpresoraCommand(d.Id), CancellationToken.None));
     }
+
+    [Fact(DisplayName = "021/RF-05: el texto de ImpresoraConCodigoDto no incluye el código de vinculación")]
+    public void ToString_de_ImpresoraConCodigoDto_omite_el_codigo()
+    {
+        var d = Sembrar("Barra");
+        var dto = ImpresoraConCodigoDto.Desde(d, "codigo-secreto-123");
+
+        var texto = dto.ToString();
+
+        Assert.DoesNotContain("codigo-secreto-123", texto);
+        Assert.Contains("Barra", texto);
+        Assert.Equal("codigo-secreto-123", dto.CodigoVinculacion);
+    }
 }

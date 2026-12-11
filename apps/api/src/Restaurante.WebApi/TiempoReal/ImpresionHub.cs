@@ -16,6 +16,9 @@ namespace Restaurante.WebApi.TiempoReal;
 /// <para>Como en <see cref="TableroHub"/>, la sucursal se lee de <see cref="SucursalFijada"/> en los <c>Items</c> de
 /// <c>Context.GetHttpContext()</c>, no de <c>ContextoSucursal</c> (otro ámbito de DI). Como defensa, sin sucursal
 /// fijada o sin dispositivo autenticado la conexión se aborta.</para>
+/// <para>Limitación conocida: la autenticación ocurre sólo al negociar y conectar. Un teléfono dado de baja o con el
+/// código regenerado que ya esté conectado sigue en el grupo y recibe <see cref="Evento"/> (sólo un id de pedido, sin
+/// acceso a la cola por HTTP) hasta que se desconecte. Cerrar esas conexiones queda diferido (PRN-03).</para>
 /// </remarks>
 [Authorize(AuthenticationSchemes = AutenticacionDispositivo.Esquema)]
 public sealed class ImpresionHub : Hub

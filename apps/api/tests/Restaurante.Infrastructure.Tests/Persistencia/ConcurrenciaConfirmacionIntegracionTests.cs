@@ -3,6 +3,7 @@ using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 using Restaurante.Application.Features.Pedidos.ExpirarPedidosPendientes;
+using Restaurante.Domain.Impresion;
 using Restaurante.Domain.Pedidos;
 using Restaurante.Infrastructure.Persistencia;
 
@@ -97,6 +98,77 @@ public sealed class ConcurrenciaConfirmacionIntegracionTests(PostgresFixture pos
         Assert.Equal("Confirmada", confirmado.Estado);
         Assert.Equal(0, expirados);
         Assert.Equal(EstadoPedido.Confirmada, await EstadoAsync(cadena, pedidoId));
+    }
+
+    [Fact(DisplayName = "021/RF-12: dos confirmaciones concurrentes con una impresora activa dejan un solo trabajo por estación y ninguna falla con error de base")]
+    public async Task Dos_confirmaciones_concurrentes_con_impresora_dejan_un_trabajo_por_estacion()
+    {
+        var (cadena, r, s, pedidoId) = await SembrarAsync("rf12-impresora");
+        await SembrarImpresoraAsync(cadena, r, s);
+
+        await using var ctxA = PostgresFixture.CrearContexto(cadena, r, s);
+        await using var ctxB = PostgresFixture.CrearContexto(cadena, r, s);
+        PedidoConfirmadoDto? respuestaB = null;
+        // A lee y crea sus trabajos; justo antes de guardar, B confirma completo (pedido y trabajos) y gana el guardado.
+        var verificacionesA = new GuardadoIntercalado(new VerificacionPedidoRepository(ctxA), async () =>
+            respuestaB = await Confirmar(ctxB, A14m59s, new VerificacionPedidoRepository(ctxB), pedidoId, Codigo));
+
+        var respuestaA = await Confirmar(ctxA, A14m59s, verificacionesA, pedidoId, Codigo);
+
+        Assert.Equal(1, verificacionesA.Intercalados);
+        Assert.Equal("Confirmada", respuestaA.Estado);
+        Assert.Equal("Confirmada", respuestaB!.Estado);
+        Assert.Equal(EstadoPedido.Confirmada, await EstadoAsync(cadena, pedidoId));
+        Assert.Equal(
+            [EstacionImpresion.Mostrador, EstacionImpresion.Cocina], await EstacionesDeTrabajosAsync(cadena, pedidoId));
+    }
+
+    [Fact(DisplayName = "021/RF-12: dos confirmaciones simultáneas sin intercalar con impresora activa no producen DbUpdateException")]
+    public async Task Dos_confirmaciones_simultaneas_con_impresora_no_producen_error_de_base()
+    {
+        var (cadena, r, s, pedidoId) = await SembrarAsync("rf12-paralelo");
+        await SembrarImpresoraAsync(cadena, r, s);
+
+        await using var ctxA = PostgresFixture.CrearContexto(cadena, r, s);
+        await using var ctxB = PostgresFixture.CrearContexto(cadena, r, s);
+        var resultados = await Task.WhenAll(
+            Intentar(ctxA, pedidoId), Intentar(ctxB, pedidoId));
+
+        Assert.DoesNotContain(resultados, e => e is Microsoft.EntityFrameworkCore.DbUpdateException);
+        Assert.All(resultados, e => Assert.True(e is null or ConflictoException, e?.ToString()));
+        Assert.Equal(
+            [EstacionImpresion.Mostrador, EstacionImpresion.Cocina], await EstacionesDeTrabajosAsync(cadena, pedidoId));
+    }
+
+    private static async Task<Exception?> Intentar(RestauranteDbContext ctx, Guid pedidoId)
+    {
+        try
+        {
+            await Confirmar(ctx, A14m59s, new VerificacionPedidoRepository(ctx), pedidoId, Codigo);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
+    }
+
+    private static async Task SembrarImpresoraAsync(string cadena, Guid r, Guid s)
+    {
+        var d = Restaurante.Domain.Impresion.DispositivoImpresion.Crear(
+            r, s, "Barra", Restaurante.Domain.Impresion.AnchoPapel.Mm58,
+            EstacionImpresion.Mostrador | EstacionImpresion.Cocina, new string('a', 64), SemillaVerificacion.Ahora);
+        await using var ctx = PostgresFixture.CrearContexto(cadena, r, s);
+        var repo = new DispositivoImpresionRepository(ctx);
+        repo.Agregar(d);
+        await repo.GuardarCambiosAsync(CancellationToken.None);
+    }
+
+    private static async Task<List<EstacionImpresion>> EstacionesDeTrabajosAsync(string cadena, Guid pedidoId)
+    {
+        await using var ctx = PostgresFixture.CrearContexto(cadena);
+        return await ctx.Set<TrabajoImpresion>().IgnoreQueryFilters().AsNoTracking()
+            .Where(t => t.PedidoId == pedidoId).OrderBy(t => t.Estacion).Select(t => t.Estacion).ToListAsync();
     }
 
     private async Task<(string Cadena, Guid R, Guid S, Guid PedidoId)> SembrarAsync(string slug)

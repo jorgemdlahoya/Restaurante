@@ -199,9 +199,10 @@ real vive aparte, así que el teléfono se simula con `docs/context/http/impresi
    pulsa `Agregar impresora`, escribe el nombre, elige `58 mm` u `80 mm` y las estaciones (`Mostrador` y `Cocina`
    vienen marcadas) y `Guardar`. El diálogo `Código de vinculación` muestra el código **una sola vez**: cópialo
    (`Copiar`) antes de `Listo`; si lo pierdes, usa `Regenerar código`.
-2. En `impresion.http` pega el código en `@codigo` (sólo en local; no lo commitees) y pega tus credenciales en la
+2. En `impresion.http` ajusta `@slug` y `@sucursal` (la sección de impresoras trae valores de ejemplo,
+   `la-esquina` y `centro`), pega el código en `@codigo` (sólo en local; no lo commitees) y pega tus credenciales en la
    petición `login` (sólo hace falta para registrar impresoras desde el archivo).
-3. Confirma un pedido web (`Tu pedido` → código de WhatsApp): se crean un trabajo por estación atendida.
+3. Confirma un pedido web (`Tu pedido` → código de WhatsApp): se crea un trabajo por cada estación atendida.
    `Listar los trabajos disponibles` (`GET …/impresion/trabajos`, cabecera `X-Codigo-Dispositivo`) los muestra
    `Pendiente` con el `numeroOrden`.
 4. `Reclamar un trabajo` (`POST …/trabajos/{id}/reclamo`) lo deja `Enviado` a nombre de esa impresora; otra

@@ -9,6 +9,8 @@ namespace Restaurante.Infrastructure.Persistencia;
 
 public sealed class TrabajoImpresionConfiguration : IEntityTypeConfiguration<TrabajoImpresion>
 {
+    public const string IndicePedidoEstacion = "ix_trabajos_impresion_pedido_estacion";
+
     public void Configure(EntityTypeBuilder<TrabajoImpresion> builder)
     {
         builder.ToTable("trabajos_impresion");
@@ -33,7 +35,7 @@ public sealed class TrabajoImpresionConfiguration : IEntityTypeConfiguration<Tra
         // 021/RF-16, RNF-01: el reclamo concurrente se resuelve con concurrencia optimista sobre xmin.
         builder.Property<uint>("xmin").IsRowVersion();
 
-        builder.HasIndex(t => new { t.PedidoId, t.Estacion }).IsUnique().HasDatabaseName("ix_trabajos_impresion_pedido_estacion");
+        builder.HasIndex(t => new { t.PedidoId, t.Estacion }).IsUnique().HasDatabaseName(IndicePedidoEstacion);
         builder.HasIndex(t => new { t.SucursalId, t.Estado, t.CreadoEn }).HasDatabaseName("ix_trabajos_impresion_sucursal_estado");
     }
 }

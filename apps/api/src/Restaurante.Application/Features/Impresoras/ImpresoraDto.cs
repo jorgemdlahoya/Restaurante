@@ -23,4 +23,8 @@ public sealed record ImpresoraConCodigoDto(
 {
     public static ImpresoraConCodigoDto Desde(DispositivoImpresion d, string codigo) =>
         new(d.Id, d.Nombre, (int)d.Ancho, ImpresoraDto.NombresEstaciones(d.Estaciones), codigo);
+
+    /// <summary>Omite el código de vinculación: un registro accidental del resultado no debe filtrar el secreto (Art. 1.5).</summary>
+    public override string ToString() =>
+        $"{nameof(ImpresoraConCodigoDto)} {{ Id = {Id}, Nombre = {Nombre}, Ancho = {Ancho} }}";
 }
