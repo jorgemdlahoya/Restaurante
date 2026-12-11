@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Browser, type Page } from '@playwright/test';
 import {
   confirmarPedidoConCodigo,
   crearCategoria,
@@ -16,7 +16,7 @@ import {
 const ETIQUETA_VOCEAR = '⚠ No se pudo avisar por WhatsApp — vocear al cliente';
 
 /** Crea el restaurante con una bebida, abre Cocina y Caja con la misma sesión, y deja el pedido #1 Lista. */
-async function prepararPedidoLista(page: Page, browser: import('@playwright/test').Browser, prefijo: string) {
+async function prepararPedidoLista(page: Page, browser: Browser, prefijo: string) {
   const { slug } = await crearRestauranteConSucursalAbierta(page, prefijo);
   await page.goto(`/r/${slug}/menu/categorias`);
   await crearCategoria(page, 'Bebidas', '1');
@@ -104,6 +104,8 @@ test('020/RF-06: GET tablero/caja devuelve avisoListaFallido false tras marcar L
     avisoListaFallido?: boolean;
   }[];
   expect(pedidos.length).toBe(1);
+  expect(pedidos[0].estado).toBe('ListaParaEntrega');
+  expect(pedidos[0].numero).toBe(1);
   expect(pedidos[0].avisoListaFallido).toBe(false);
   await expect(caja.getByText(ETIQUETA_VOCEAR)).toHaveCount(0);
 });
