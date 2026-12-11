@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, type RouteObject, RouterProvider } from 'react-router';
 import { PaginaNoEncontrada } from './componentes/PaginaNoEncontrada';
 import { DisponibilidadPagina } from './disponibilidad/DisponibilidadPagina';
+import { ImpresorasPagina } from './impresoras/ImpresorasPagina';
 import { CategoriasPagina } from './menu/CategoriasPagina';
 import { GruposModificadoresPagina } from './menu/GruposModificadoresPagina';
 import { ModificadoresPlatilloPagina } from './menu/ModificadoresPlatilloPagina';
@@ -55,6 +56,7 @@ export const rutas: RouteObject[] = [
       { path: 'menu/modificadores', element: <GruposModificadoresPagina /> },
       { path: 'menu/modificadores/:grupoId/opciones', element: <OpcionesPagina /> },
       { path: 'disponibilidad', element: <DisponibilidadPagina /> },
+      { path: 'impresoras', element: <ImpresorasPagina /> },
       { path: 'tablero/cocina', element: <TableroCocinaPagina /> },
       { path: 'tablero/caja', element: <TableroCajaPagina /> },
       { path: 'menu/platillos/:platilloId/modificadores', element: <ModificadoresPlatilloPagina /> },
