@@ -121,7 +121,7 @@ public sealed class CancelarPedidoClienteTests
 
         var confirmar = await Assert.ThrowsAsync<ConflictoException>(() =>
             new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, _reloj, _notificador,
-                CreadorTrabajosImpresionDePrueba.SinImpresoras(_reloj), new LoggerGrabador<ConfirmarPedidoWebHandler>())
+                CreadorTrabajosImpresionDePrueba.SinImpresoras(_reloj), new NotificadorImpresionEspia(), new LoggerGrabador<ConfirmarPedidoWebHandler>())
                 .Handle(new ConfirmarPedidoWebCommand(_pedido.Id, "4821"), CancellationToken.None));
         var servicio = new ServicioCodigoPedido(
             _whatsApp, _verificaciones, _sucursales, _restaurantes, _reloj, new LoggerGrabador<ServicioCodigoPedido>());

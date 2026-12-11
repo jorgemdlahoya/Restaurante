@@ -39,7 +39,7 @@ public class ConfirmarPedidoWebTests
     }
 
     private ConfirmarPedidoWebHandler Handler() => new(_pedidos, _verificaciones, _reloj, new NotificadorTableroEspia(),
-        CreadorTrabajosImpresionDePrueba.SinImpresoras(_reloj), new Restaurante.Application.Tests.Comun.LoggerGrabador<ConfirmarPedidoWebHandler>());
+        CreadorTrabajosImpresionDePrueba.SinImpresoras(_reloj), new NotificadorImpresionEspia(), new Restaurante.Application.Tests.Comun.LoggerGrabador<ConfirmarPedidoWebHandler>());
 
     private Task<PedidoConfirmadoDto> ConfirmarAsync(string codigo, Guid? pedidoId = null) =>
         Handler().Handle(new ConfirmarPedidoWebCommand(pedidoId ?? _pedido.Id, codigo), CancellationToken.None);

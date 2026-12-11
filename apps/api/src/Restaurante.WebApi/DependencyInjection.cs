@@ -60,6 +60,8 @@ public static partial class DependencyInjection
         // Avisos en tiempo real de los tableros (017/RF-18): TableroHub + notificador que nunca lanza (RF-20).
         services.AddSignalR();
         services.AddSingleton<INotificadorTablero, NotificadorTableroSignalR>();
+        // Avisos a los teléfonos de impresión (021/RF-19): ImpresionHub + notificador que nunca lanza (RF-20).
+        services.AddSingleton<INotificadorImpresion, NotificadorImpresionSignalR>();
         // [Authorize] del hub y de la cola del teléfono (ImpresionController, esquema Dispositivo); los demás controllers
         // siguen con [RequiereRol].
         services.AddAuthorization();

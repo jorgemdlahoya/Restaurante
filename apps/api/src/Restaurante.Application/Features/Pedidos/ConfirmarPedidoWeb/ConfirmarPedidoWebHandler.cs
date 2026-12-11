@@ -33,6 +33,7 @@ public sealed class ConfirmarPedidoWebHandler(
     IReloj reloj,
     INotificadorTablero notificador,
     CreadorTrabajosImpresion trabajosImpresion,
+    INotificadorImpresion notificadorImpresion,
     ILogger<ConfirmarPedidoWebHandler> logger)
     : IRequestHandler<ConfirmarPedidoWebCommand, PedidoConfirmadoDto>
 {
@@ -66,9 +67,15 @@ public sealed class ConfirmarPedidoWebHandler(
             case TipoResultadoVerificacion.Correcto:
                 pedido.Confirmar();
                 // Sólo en la transición real (el 200 de un pedido ya confirmado sale antes): jobs y pedido, juntos (021/RF-10..RF-12).
-                await trabajosImpresion.AgregarAsync(pedido, ct);
+                var trabajosCreados = await trabajosImpresion.AgregarAsync(pedido, ct);
                 await verificaciones.GuardarCambiosAsync(ct);
                 await AvisarTableroAsync(pedido);
+                if (trabajosCreados.Count > 0)
+                {
+                    await AvisarImpresionAsync(pedido);
+                }
+
+
                 return Dto(pedido);
             case TipoResultadoVerificacion.Incorrecto:
                 await verificaciones.GuardarCambiosAsync(ct);
@@ -101,6 +108,24 @@ public sealed class ConfirmarPedidoWebHandler(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "No se pudo avisar al tablero del pedido confirmado {PedidoId}", pedido.Id);
+        }
+    }
+
+    /// <summary>
+    /// Avisa a los teléfonos de impresión de la sucursal que hay un pedido nuevo con trabajos, ya guardado (021/RF-19).
+    /// Sin el token de la petición, como el aviso a los tableros; un fallo sólo se registra (id del pedido) y la
+    /// confirmación responde igual (021/RF-20).
+    /// </summary>
+    private async Task AvisarImpresionAsync(Pedido pedido)
+    {
+        try
+        {
+            await notificadorImpresion.NuevoPedidoGuardadoAsync(
+                pedido.RestauranteId, pedido.SucursalId, pedido.Id, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "No se pudo avisar a los teléfonos de impresión del pedido {PedidoId}", pedido.Id);
         }
     }
 

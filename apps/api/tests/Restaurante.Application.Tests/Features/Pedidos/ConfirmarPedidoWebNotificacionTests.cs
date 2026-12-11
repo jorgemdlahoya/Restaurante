@@ -37,7 +37,7 @@ public class ConfirmarPedidoWebNotificacionTests
 
     private Task<PedidoConfirmadoDto> ConfirmarAsync(string codigo = Codigo) =>
         new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, new RelojFijo(Ahora), _notificador,
-            CreadorTrabajosImpresionDePrueba.SinImpresoras(new RelojFijo(Ahora)), _log)
+            CreadorTrabajosImpresionDePrueba.SinImpresoras(new RelojFijo(Ahora)), new NotificadorImpresionEspia(), _log)
             .Handle(new ConfirmarPedidoWebCommand(_pedido.Id, codigo), CancellationToken.None);
 
     [Fact(DisplayName = "017/RF-18: confirmar un pedido pendiente notifica Nuevo con su restaurante y sucursal")]

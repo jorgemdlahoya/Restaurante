@@ -752,3 +752,19 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - Pruebas: `Restaurante.Application.Tests/Features/Impresion/ColaImpresionTests`, `Restaurante.WebApi.Tests/Impresion/ColaImpresionApiTests` (incluye un
   `ILoggerProvider` de captura para RNF-02 y el OpenAPI).
 - Ejemplos HTTP: `docs/context/http/impresion.http` (sección del teléfono).
+
+### Aviso en tiempo real a los teléfonos (feature 021, T-07)
+
+- `Application/Abstracciones/INotificadorImpresion.NuevoPedidoGuardadoAsync(restauranteId, sucursalId, pedidoId, ct)`: las implementaciones nunca lanzan.
+- `WebApi/TiempoReal/ImpresionHub` (`MapHub` en `ImpresionHub.Ruta` = `/api/r/{slug}/s/{sucursal}/impresion/tiempo-real`,
+  `[Authorize(AuthenticationSchemes = "Dispositivo")]`): sin código válido la negociación responde 401. `OnConnectedAsync` lee `SucursalFijada` de
+  `Items` (como `TableroHub`), aborta si falta o no hay claim `dispositivo_id` y une la conexión al grupo `ImpresionHub.Grupo` =
+  `impresion:{restauranteId}:{sucursalId}`. Evento `ImpresionHub.Evento` = `NuevoPedidoGuardado` con `{ pedidoId }`. El código viaja en la cabecera
+  `X-Codigo-Dispositivo` (no se acepta `access_token` en la query: esa excepción es sólo del `TableroHub`).
+- `WebApi/TiempoReal/NotificadorImpresionSignalR` (singleton, `IHubContext<ImpresionHub>`): envía el evento al grupo; ante un fallo registra una
+  advertencia sólo con el id del pedido. Registrado en `DependencyInjection`.
+- `ConfirmarPedidoWebHandler` recibe `INotificadorImpresion`: tras guardar y avisar a los tableros, si `CreadorTrabajosImpresion.AgregarAsync` devolvió
+  trabajos avisa con `CancellationToken.None` dentro de un `try/catch` que registra una advertencia con el id del pedido (RF-20).
+- Pruebas: `Restaurante.Application.Tests/Features/Impresion/AvisoImpresionTests` (con el doble `Dobles/NotificadorImpresionEspia`),
+  `Restaurante.WebApi.Tests/Impresion/ImpresionHubTests` (cliente SignalR con la cabecera por LongPolling).
+- Ejemplos HTTP: `docs/context/http/impresion.http` (negociación del hub).

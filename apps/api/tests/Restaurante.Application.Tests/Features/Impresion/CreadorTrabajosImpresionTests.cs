@@ -52,7 +52,7 @@ public class CreadorTrabajosImpresionTests
 
     private Task<PedidoConfirmadoDto> ConfirmarAsync() =>
         new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, new RelojFijo(Ahora), new NotificadorTableroEspia(),
-            Creador(), NullLogger<ConfirmarPedidoWebHandler>.Instance)
+            Creador(), new NotificadorImpresionEspia(), NullLogger<ConfirmarPedidoWebHandler>.Instance)
             .Handle(new ConfirmarPedidoWebCommand(_pedido.Id, Codigo), CancellationToken.None);
 
     [Fact(DisplayName = "021/RF-10: una impresora con ambas estaciones crea dos trabajos Pendiente con pedido, número y 0 intentos")]

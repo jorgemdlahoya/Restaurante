@@ -117,6 +117,7 @@ public sealed class ConcurrenciaConfirmacionIntegracionTests(PostgresFixture pos
         new ConfirmarPedidoWebHandler(new PedidoRepository(ctx), verificaciones, new RelojFijo(ahora), new NotificadorNulo(),
             new Restaurante.Application.Features.Impresion.CreadorTrabajosImpresion(
                 new DispositivoImpresionRepository(ctx), new TrabajoImpresionRepository(ctx), new RelojFijo(ahora)),
+            new NotificadorImpresionNulo(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<ConfirmarPedidoWebHandler>.Instance)
             .Handle(new ConfirmarPedidoWebCommand(pedidoId, codigo), CancellationToken.None);
 
@@ -173,6 +174,13 @@ public sealed class ConcurrenciaConfirmacionIntegracionTests(PostgresFixture pos
             real.ContarEnviosRecientesAsync(telefono, desde, ct);
 
         public void Recargar() => real.Recargar();
+    }
+
+    /// <summary>Notificador de impresión (021) que no hace nada: estas pruebas miden sólo la concurrencia.</summary>
+    private sealed class NotificadorImpresionNulo : INotificadorImpresion
+    {
+        public Task NuevoPedidoGuardadoAsync(Guid restauranteId, Guid sucursalId, Guid pedidoId, CancellationToken ct) =>
+            Task.CompletedTask;
     }
 
     /// <summary>Notificador del tablero (017) que no hace nada: estas pruebas miden sólo la concurrencia.</summary>

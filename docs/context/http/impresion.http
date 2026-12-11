@@ -107,3 +107,11 @@ Content-Type: application/json
 {
   "impreso": true
 }
+
+### Negociación del hub de tiempo real del teléfono (021/RF-19, RF-20).
+# El cliente de SignalR la hace solo; aquí sirve para comprobar acceso. Se autentica con `X-Codigo-Dispositivo` (no con
+# JWT): sin cabecera o con un código no vigente de esta sucursal responde 401 "Dispositivo no autorizado"; sucursal
+# ajena 404. Después la conexión recibe el evento "NuevoPedidoGuardado" { pedidoId } cuando se confirma un pedido web
+# de esta sucursal que creó trabajos de impresión; el teléfono consulta entonces su cola con GET …/impresion/trabajos.
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresion/tiempo-real/negotiate?negotiateVersion=1
+X-Codigo-Dispositivo: {{codigo}}
