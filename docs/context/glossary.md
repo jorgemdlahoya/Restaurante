@@ -370,3 +370,9 @@ fallo de una vuelta se registra y no lo detiene).
   envío devuelve `false`, lanza o no se encuentra la sucursal del pedido, mediante `AccionTablero.MarcarAsync(id, marca)` (con un reintento, aviso `actualizado`, sin lanzar nunca; un
   fallo se registra sólo con el id). `GET …/tablero/caja` lo devuelve como `avisoListaFallido`; Caja muestra `⚠ No se pudo avisar por WhatsApp —
   vocear al cliente` sólo en `ListaParaEntrega`.
+- **Impresora** (021/RF-01 a RF-08): teléfono con la app de impresión registrado en una sucursal (`DispositivoImpresion`): nombre (1–60, único entre
+  las activas de la sucursal sin distinguir mayúsculas), ancho 58 u 80 y estaciones. API `api/r/{slug}/s/{sucursal}/impresoras` (`GET`, `POST` 201 con
+  `Location`, `PUT /{id}`, `POST /{id}/codigo`, `DELETE /{id}` 204 con baja lógica) para administrador general y de sucursal; otra sucursal → 404.
+- **Estación**: `Mostrador` o `Cocina` (`EstacionImpresion`); una impresora atiende una o ambas y el JSON las lista siempre en ese orden.
+- **Código de vinculación**: 32 bytes aleatorios en base64url sin relleno (43 caracteres); sólo se guarda su huella SHA-256 hexadecimal minúscula (64).
+  Se devuelve en claro (`ImpresoraConCodigoDto.codigoVinculacion`) sólo al crear y al regenerar; `GET` y `PUT` nunca lo incluyen; nunca en logs.

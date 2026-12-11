@@ -886,3 +886,18 @@ que se enciende cuando el envío devuelve `false`, lanza o no se encuentra la su
 reintento y aviso `actualizado` a los tableros, y nunca lanza: un fallo al guardar se registra sólo con el id del pedido. `GET …/tablero/caja` lo
 expone como `avisoListaFallido` en cada `PedidoCajaDto`; Caja muestra `⚠ No se pudo avisar por WhatsApp — vocear al cliente` únicamente en pedidos
 `ListaParaEntrega` con la marca. Ningún log lleva nombre, teléfono, texto ni la excepción del enviador (Art. 1.5).
+
+## Impresora / Estación / Código de vinculación (DispositivoImpresion, ImpresoraDto, ImpresoraConCodigoDto)
+
+Impresora (021): teléfono con la app de impresión registrado en una sucursal (`DispositivoImpresion`). Tiene `nombre` (1–60, único en la sucursal sin
+distinguir mayúsculas entre las activas), `ancho` de papel 58 u 80 (58 por defecto) y una o dos estaciones. Se gestiona en
+`api/r/{slug}/s/{sucursal}/impresoras` (`ImpresorasController`; administrador general y de sucursal): `GET` lista (`ImpresoraDto`), `POST` crea (201 con
+`Location`), `PUT /{id}` edita, `POST /{id}/codigo` regenera el código y `DELETE /{id}` da de baja (204, borrado lógico `EliminadaEn`; el nombre queda
+libre). Una impresora de otra sucursal u otro restaurante responde 404.
+
+Estación: lugar donde se imprime una orden, `Mostrador` o `Cocina` (`EstacionImpresion`, banderas). `ImpresoraDto.estaciones` sale siempre en el orden
+`Mostrador`, `Cocina`.
+
+Código de vinculación: secreto de 32 bytes aleatorios en base64url sin relleno (43 caracteres) con el que el teléfono se identifica. Sólo se guarda su
+huella SHA-256 en hexadecimal minúsculo (64 caracteres, `HuellaCodigo`). `ImpresoraConCodigoDto` lo devuelve en claro únicamente al crear y al regenerar
+(`codigoVinculacion`); `GET` y `PUT` nunca lo incluyen. Nunca va a la base de datos ni a los logs (Art. 1.5).

@@ -722,3 +722,14 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   `Restaurante.Infrastructure.Tests/Pedidos/PedidoAvisoListaPersistenciaTests`, `Restaurante.WebApi.Tests/Tablero/AvisoListaTableroTests`
   (`FabricaApi.WhatsApp`, `EnviadorWhatsAppPrueba`), Vitest en `apps/web`, `apps/web/e2e/avisoLista.spec.ts` (simulada) y
   `apps/web/e2e-stack/avisoLista.spec.ts` (sistema completo).
+
+## Impresoras de la sucursal (feature 021, T-04)
+
+- `WebApi/Controllers/ImpresorasController` (`api/r/{slug}/s/{sucursal}/impresoras`, `RequiereRol` administrador general y de sucursal): delgado, sólo MediatR sobre
+  `ListarImpresorasQuery`, `CrearImpresoraCommand` (201 con `Location` a `…/impresoras/{id}`), `EditarImpresoraCommand`, `RegenerarCodigoImpresoraCommand`
+  (`POST …/{id}/codigo`, 200) y `DarDeBajaImpresoraCommand` (204). Cuerpo `DatosImpresoraPeticion { nombre, ancho, estaciones }`. 400 "Datos inválidos" por campo,
+  409 nombre repetido y 404 vía `FiltroExcepciones`; la sucursal ajena ya es 404 por `MiddlewareContextoSucursal`. OpenAPI con `ProducesResponseType`.
+- Pruebas: `Restaurante.WebApi.Tests/Impresion/ImpresorasApiTests`; dobles `AlmacenImpresion`, `DispositivoImpresionRepositoryEnMemoria` y
+  `TrabajoImpresionRepositoryEnMemoria` (`Infraestructura/ImpresionEnMemoria.cs`, `FabricaApi.Impresion`) que emulan los filtros de restaurante, sucursal y `EliminadaEn`.
+  `IGeneradorCodigoVinculacion` es el real de Infrastructure.
+- Ejemplos HTTP: `docs/context/http/impresion.http` (sección de impresoras).
