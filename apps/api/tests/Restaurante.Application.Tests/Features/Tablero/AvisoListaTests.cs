@@ -140,6 +140,25 @@ public sealed class AvisoListaTests
         Assert.All(_notificador.Avisos, a => Assert.Equal(pedido.Id, a.PedidoId));
     }
 
+    [Fact(DisplayName = "020/RF-08: la marca de aviso fallido avisa a los tableros de la sucursal del pedido con Actualizado")]
+    public async Task La_marca_avisa_a_los_tableros_con_actualizado()
+    {
+        var pedido = Sembrar(EstadoPedido.EnPreparacion);
+        _enviador.Fallar = true;
+        var guardadosAlAvisar = new List<int>();
+        _notificador.AlAvisar = () => guardadosAlAvisar.Add(_repo.Guardados);
+
+        await Lista(pedido.Id);
+
+        Assert.Equal(2, _notificador.Avisos.Count);
+        Assert.Equal(
+            new NotificadorTableroEspia.Aviso(_restauranteId, _sucursalId, pedido.Id, TipoCambioTablero.Actualizado),
+            _notificador.Avisos[1]);
+        // El segundo aviso llega después de guardar la marca.
+        Assert.Equal([1, 2], guardadosAlAvisar);
+        Assert.True(pedido.AvisoListaFallido);
+    }
+
     [Fact(DisplayName = "020/RF-05: un envío correcto no marca el pedido")]
     public async Task Un_envio_correcto_no_marca()
     {
