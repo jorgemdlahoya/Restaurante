@@ -882,7 +882,7 @@ numero)`, `Application/Features/Tablero/Acciones`). Se envía sólo si el pedido
 mensaje. La respuesta a Cocina es siempre la de 017, también si el envío falla.
 
 Aviso de lista fallido: marca `Pedido.AvisoListaFallido` (columna `aviso_lista_fallido`, falso por defecto y en pedidos anteriores a la migración)
-que se enciende cuando el envío devuelve `false` o lanza. `AccionTablero.MarcarAsync(id, marca)` guarda esa marca sin el token de la petición, con un
+que se enciende cuando el envío devuelve `false`, lanza o no se encuentra la sucursal del pedido. `AccionTablero.MarcarAsync(id, marca)` guarda esa marca sin el token de la petición, con un
 reintento y aviso `actualizado` a los tableros, y nunca lanza: un fallo al guardar se registra sólo con el id del pedido. `GET …/tablero/caja` lo
 expone como `avisoListaFallido` en cada `PedidoCajaDto`; Caja muestra `⚠ No se pudo avisar por WhatsApp — vocear al cliente` únicamente en pedidos
 `ListaParaEntrega` con la marca. Ningún log lleva nombre, teléfono, texto ni la excepción del enviador (Art. 1.5).

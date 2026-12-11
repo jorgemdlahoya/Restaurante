@@ -46,7 +46,8 @@ public sealed class AccionTablero(
     /// Aplica una marca que no cambia el estado ni el pago (020/RF-05), como <see cref="AplicarAsync"/> (carga,
     /// guardado con un reintento y aviso <see cref="TipoCambioTablero.Actualizado"/>) pero sin el token de la petición
     /// y sin lanzar: la acción principal ya está guardada. Un pedido inexistente o un segundo conflicto se registran
-    /// con sólo el id del pedido (020/RNF-02).
+    /// con sólo el id del pedido (020/RNF-02). Detecta el cambio únicamente por <c>AvisoListaFallido</c>: otra marca
+    /// no se guardaría; por eso hoy sólo la usa <c>MarcarListaHandler</c>.
     /// </summary>
     public async Task MarcarAsync(Guid pedidoId, Action<Pedido> marca)
     {

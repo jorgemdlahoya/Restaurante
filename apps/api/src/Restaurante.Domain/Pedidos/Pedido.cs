@@ -61,6 +61,7 @@ public sealed class Pedido : IEntidadDeSucursal
 
     /// <summary>Marca el aviso de orden lista como fallido; es idempotente y válido en cualquier estado (020/RF-05).</summary>
     public void MarcarAvisoListaFallido() => AvisoListaFallido = true;
+
     public IReadOnlyList<LineaPedido> Lineas => _lineas;
 
     /// <summary>Tiempo que el cliente tiene para confirmar el pedido con su código (016/RF-13).</summary>

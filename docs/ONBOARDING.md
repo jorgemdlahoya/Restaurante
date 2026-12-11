@@ -311,7 +311,7 @@ Peticiones de ejemplo en `docs/context/http/tablero.http` y `docs/context/http/p
     (el enviador provisional siempre da el envío por aceptado). **Requiere `WHATSAPP_MODO_PRUEBAS=true`.**
 
   **Cómo comprobar el aviso de orden lista (020) en local:** con la API en marcha, marca un pedido como `Lista` en
-  Cocina y busca en el log de la API la línea `WhatsApp desde +52… a •••NNNN (N caracteres)` (teléfono del cliente
+  Cocina y busca en el log de la API la línea `WhatsApp desde <número de la sucursal> a •••NNNN (N caracteres)` (teléfono del cliente
   enmascarado, sin nombre ni texto): es el aviso `¡Hola {nombre}! Tu orden #{numero} está lista. Ya puedes pasar a
   recogerla.`. Marcar `Lista` otra vez no genera una segunda línea. La etiqueta `⚠ No se pudo avisar por WhatsApp —
   vocear al cliente` sólo aparece en Caja, en pedidos `Lista para entregar`, si el envío falla (con el enviador

@@ -59,9 +59,10 @@ Authorization: Bearer {{token}}
 
 ### Cocina: marcar lista para entregar (017/RF-07, RF-08).
 # Mismos roles y errores. En preparación → Lista para entregar y envía al cliente el WhatsApp de orden lista (020/RF-01):
-# "¡Hola {nombre}! Tu orden #{numero} está lista. Ya puedes pasar a recogerla." Si el envío falla (devuelve false o
-# lanza), la respuesta sigue siendo la misma 200 de 017 y el pedido queda marcado con avisoListaFallido (020/RF-04);
-# repetir la acción no reenvía el mensaje.
+# "¡Hola {nombre}! Tu orden #{numero} está lista. Ya puedes pasar a recogerla." Si el envío falla (devuelve false,
+# lanza o no se encuentra la sucursal del pedido), la respuesta sigue siendo la misma 200 de 017 (020/RF-04) y el pedido
+# queda marcado con avisoListaFallido (020/RF-05); tras guardar la marca se avisa a los tableros en tiempo real
+# (020/RF-08). Repetir la acción no reenvía el mensaje.
 # Un pedido Nuevo responde 400 "El pedido no se puede pasar de Nuevo a Lista para entregar".
 POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/lista
 Authorization: Bearer {{token}}

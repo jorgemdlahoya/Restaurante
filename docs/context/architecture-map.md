@@ -714,8 +714,11 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `Pedido.AvisoListaFallido` (Domain, `MarcarAvisoListaFallido()`) con la columna `aviso_lista_fallido` (migración `AgregarAvisoListaFallido`,
   falso por defecto).
 - `MarcarListaHandler` (`Application/Features/Tablero/Acciones`): tras `AccionTablero.AplicarAsync` y sólo si hubo cambio, envía por
-  `IEnviadorWhatsApp` el texto de `MensajeLista.Texto(nombre, numero)` desde el número de la sucursal; si devuelve `false` o lanza, registra
+  `IEnviadorWhatsApp` el texto de `MensajeLista.Texto(nombre, numero)` desde el número de la sucursal; si devuelve `false`, lanza o no se encuentra la sucursal, registra
   sólo el id del pedido y llama a `AccionTablero.MarcarAsync`. La respuesta (`AccionTableroDto`) se toma antes y no cambia (017).
 - `AccionTablero.MarcarAsync(id, marca)`: marca sin cambiar estado ni pago, con un reintento por `xmin`, aviso `actualizado` y sin lanzar.
 - `ObtenerTableroCajaHandler` mapea `PedidoCajaDto.AvisoListaFallido` → JSON `avisoListaFallido` en `GET …/tablero/caja`.
-- Pruebas: `Restaurante.WebApi.Tests/Tablero/AvisoListaTableroTests` (`FabricaApi.WhatsApp`, `EnviadorWhatsAppPrueba`).
+- Pruebas: `Restaurante.Domain.Tests/Pedidos/PedidoAvisoListaTests`, `Restaurante.Application.Tests/Features/Tablero/AvisoListaTests`,
+  `Restaurante.Infrastructure.Tests/Pedidos/PedidoAvisoListaPersistenciaTests`, `Restaurante.WebApi.Tests/Tablero/AvisoListaTableroTests`
+  (`FabricaApi.WhatsApp`, `EnviadorWhatsAppPrueba`), Vitest en `apps/web`, `apps/web/e2e/avisoLista.spec.ts` (simulada) y
+  `apps/web/e2e-stack/avisoLista.spec.ts` (sistema completo).

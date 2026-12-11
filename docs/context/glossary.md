@@ -367,6 +367,6 @@ fallo de una vuelta se registra y no lo detiene).
   por WhatsApp, desde el número de la sucursal, `¡Hola {nombre}! Tu orden #{numero} está lista. Ya puedes pasar a recogerla.`
   (`MensajeLista.Texto(nombre, numero)`). Un doble clic envía un solo mensaje; la respuesta a Cocina es la de 017 aunque el envío falle.
 - **Aviso de lista fallido** (020/RF-05, RF-06): `Pedido.AvisoListaFallido` (columna `aviso_lista_fallido`, falso por defecto) se enciende si el
-  envío devuelve `false` o lanza, mediante `AccionTablero.MarcarAsync(id, marca)` (con un reintento, aviso `actualizado`, sin lanzar nunca; un
+  envío devuelve `false`, lanza o no se encuentra la sucursal del pedido, mediante `AccionTablero.MarcarAsync(id, marca)` (con un reintento, aviso `actualizado`, sin lanzar nunca; un
   fallo se registra sólo con el id). `GET …/tablero/caja` lo devuelve como `avisoListaFallido`; Caja muestra `⚠ No se pudo avisar por WhatsApp —
   vocear al cliente` sólo en `ListaParaEntrega`.
