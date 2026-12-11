@@ -82,6 +82,50 @@ describe('DialogoCancelacion', () => {
     expect(onConfirmar).not.toHaveBeenCalled();
   });
 
+  it('018/RNF-04: Tab y Shift+Tab se quedan dentro del diálogo', async () => {
+    dibujar();
+    const fuera = document.createElement('button');
+    document.body.append(fuera);
+
+    await userEvent.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Volver' })).toHaveFocus();
+
+    await userEvent.tab();
+    expect(screen.getByRole('radio', { name: 'Se agotó un ingrediente' })).toHaveFocus();
+    expect(fuera).not.toHaveFocus();
+    fuera.remove();
+  });
+
+  it('018/RNF-04: mientras se envía el foco queda en el diálogo, no en body', () => {
+    const { rerender } = render(
+      <DialogoCancelacion numero={41} total={10} pagado={false} enviando={false} onConfirmar={vi.fn()} onVolver={vi.fn()} />,
+    );
+    expect(screen.getByRole('radio', { name: 'Se agotó un ingrediente' })).toHaveFocus();
+
+    rerender(
+      <DialogoCancelacion numero={41} total={10} pagado={false} enviando onConfirmar={vi.fn()} onVolver={vi.fn()} />,
+    );
+
+    expect(screen.getByRole('dialog')).toHaveFocus();
+  });
+
+  it('018/RNF-04: al cerrar devuelve el foco al elemento que lo abrió; si ya no existe, no falla', () => {
+    const abridor = document.createElement('button');
+    document.body.append(abridor);
+    abridor.focus();
+    const props = { numero: 41, total: 10, pagado: false, enviando: false, onConfirmar: vi.fn(), onVolver: vi.fn() };
+
+    const { unmount } = render(<DialogoCancelacion {...props} />);
+    expect(abridor).not.toHaveFocus();
+    unmount();
+    expect(abridor).toHaveFocus();
+
+    abridor.focus();
+    const segundo = render(<DialogoCancelacion {...props} />);
+    abridor.remove();
+    expect(() => segundo.unmount()).not.toThrow();
+  });
+
   it('018/RF-02: mientras se envía muestra Cancelando… y deshabilita los botones', () => {
     dibujar({ enviando: true });
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { formatearPrecio } from '../menu/precio';
 import type { MotivoCancelacion } from './apiTablero';
 import estilos from './DialogoCancelacion.module.css';
@@ -6,6 +6,8 @@ import { MOTIVOS_CANCELACION } from './presentacion';
 
 /** Máximo del texto libre de "Otro" (igual que el servidor). */
 export const MAX_DETALLE = 200;
+
+const ENFOCABLES = 'input:not([disabled]), textarea:not([disabled]), button:not([disabled])';
 
 type Props = {
   numero: number;
@@ -27,9 +29,44 @@ export function DialogoCancelacion({ numero, total, pagado, enviando, onConfirma
   const [motivo, setMotivo] = useState<MotivoCancelacion | null>(null);
   const [detalle, setDetalle] = useState('');
 
+  const contenedor = useRef<HTMLDivElement>(null);
+
+  // Foco (018/RNF-04): al abrir va al primer motivo y al cerrar vuelve al elemento que abrió el diálogo (el botón
+  // "Cancelar" de la tarjeta), si todavía existe.
   useEffect(() => {
+    const abridor = document.activeElement;
     primero.current?.focus();
+    return () => {
+      if (abridor instanceof HTMLElement && abridor.isConnected) abridor.focus();
+    };
   }, []);
+
+  // Mientras envía se deshabilitan los controles; el foco se queda en el diálogo y no cae en body.
+  useEffect(() => {
+    if (enviando) contenedor.current?.focus();
+  }, [enviando]);
+
+  const atraparTab = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab') return;
+    const dialogo = contenedor.current;
+    if (!dialogo) return;
+    const enfocables = Array.from(dialogo.querySelectorAll<HTMLElement>(ENFOCABLES));
+    if (enfocables.length === 0) {
+      e.preventDefault();
+      dialogo.focus();
+      return;
+    }
+    const primerEnfocable = enfocables[0];
+    const ultimo = enfocables[enfocables.length - 1];
+    const activo = document.activeElement;
+    if (e.shiftKey && (activo === primerEnfocable || activo === dialogo)) {
+      e.preventDefault();
+      ultimo.focus();
+    } else if (!e.shiftKey && (activo === ultimo || activo === dialogo)) {
+      e.preventDefault();
+      primerEnfocable.focus();
+    }
+  };
 
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
@@ -44,7 +81,15 @@ export function DialogoCancelacion({ numero, total, pagado, enviando, onConfirma
 
   return (
     <div className={estilos.fondo}>
-      <div role="dialog" aria-modal="true" aria-labelledby={idTitulo} className={estilos.dialogo}>
+      <div
+        ref={contenedor}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={idTitulo}
+        tabIndex={-1}
+        className={estilos.dialogo}
+        onKeyDown={atraparTab}
+      >
         <h2 id={idTitulo} className={estilos.titulo}>
           Cancelar el pedido #{numero}
         </h2>

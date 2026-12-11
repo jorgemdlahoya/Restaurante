@@ -17,6 +17,10 @@
   color: var(--color-texto);
 }
 
+.dialogo:focus {
+  outline: none;
+}
+
 .titulo {
   margin: 0 0 1rem;
   font-size: 1.25rem;
