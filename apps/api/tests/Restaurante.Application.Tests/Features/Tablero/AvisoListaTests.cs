@@ -219,10 +219,94 @@ public sealed class AvisoListaTests
         Assert.Null(excepcion);
     }
 
+    [Fact(DisplayName = "020/RF-05: un fallo inesperado al guardar la marca no cambia la respuesta a Cocina")]
+    public async Task Un_fallo_inesperado_al_guardar_la_marca_no_cambia_la_respuesta()
+    {
+        var pedido = Sembrar(EstadoPedido.EnPreparacion);
+        _enviador.Fallar = true;
+        _repo.AlGuardar = () =>
+        {
+            _repo.AlGuardar = null;
+            _repo.ChoquesPendientes = 1;
+            _repo.AlDescartar = () => throw new InvalidOperationException("fallo inesperado Ana " + TelefonoCliente);
+        };
+
+        var dto = await Lista(pedido.Id);
+
+        Assert.Equal(new AccionTableroDto(pedido.Id, "ListaParaEntrega", pedido.Pagado, pedido.PagadoEn), dto);
+        var (nivel, mensaje, excepcion) = Assert.Single(_logAccion.Entradas);
+        Assert.Equal(LogLevel.Warning, nivel);
+        Assert.Contains(pedido.Id.ToString(), mensaje);
+        Assert.DoesNotContain("Ana", mensaje);
+        Assert.DoesNotContain(TelefonoCliente, mensaje);
+        Assert.Null(excepcion);
+    }
+
+    [Theory(DisplayName = "020/RNF-01: con el token de la petición cancelado tras guardar se envía y se marca igual")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Con_el_token_cancelado_tras_guardar_se_envia_y_se_marca_igual(bool fallar)
+    {
+        var pedido = Sembrar(EstadoPedido.EnPreparacion);
+        _enviador.Fallar = fallar;
+        using var cts = new CancellationTokenSource();
+        _repo.AlGuardar = () =>
+        {
+            _repo.AlGuardar = null;
+            cts.Cancel();
+        };
+
+        var dto = await _handler.Handle(new MarcarListaCommand(pedido.Id), cts.Token);
+
+        Assert.Equal("ListaParaEntrega", dto.Estado);
+        Assert.Equal(fallar, pedido.AvisoListaFallido);
+        Assert.Equal(fallar ? 0 : 1, _enviador.Mensajes.Count);
+        Assert.Equal(fallar ? 2 : 1, _repo.Guardados);
+    }
+
+    [Fact(DisplayName = "020/RF-02: dos Lista a la vez (conflicto en la transición) envían un solo aviso")]
+    public async Task Dos_lista_a_la_vez_envian_un_solo_aviso()
+    {
+        var pedido = Sembrar(EstadoPedido.EnPreparacion);
+        _repo.ChoquesPendientes = 1;
+        // La otra petición ya marcó Lista (y envió su aviso) antes de que reintentemos.
+        _repo.AlDescartar = () => pedido.MarcarLista();
+
+        var dto = await Lista(pedido.Id);
+
+        Assert.Equal("ListaParaEntrega", dto.Estado);
+        Assert.Empty(_enviador.Mensajes);
+        Assert.False(pedido.AvisoListaFallido);
+    }
+
+    [Fact(DisplayName = "020/RF-05: si el pedido se entregó antes de guardar la marca, la marca se guarda sin error")]
+    public async Task Si_el_pedido_se_entrego_antes_de_la_marca_se_guarda_sin_error()
+    {
+        var pedido = Sembrar(EstadoPedido.EnPreparacion);
+        // Caja entrega el pedido mientras se intenta el envío, que además falla.
+        var enviador = new EnviadorObservador(_repo, _notificador, resultado: false)
+        {
+            AlEnviar = () => typeof(Pedido).GetProperty(nameof(Pedido.Estado))!.SetValue(pedido, EstadoPedido.Entregada),
+        };
+        var handler = new MarcarListaHandler(
+            new AccionTablero(_repo, _notificador, _logAccion), _sucursales, enviador, _log);
+
+        var dto = await handler.Handle(new MarcarListaCommand(pedido.Id), CancellationToken.None);
+
+        Assert.Equal("ListaParaEntrega", dto.Estado);
+        Assert.Equal(EstadoPedido.Entregada, pedido.Estado);
+        Assert.True(pedido.AvisoListaFallido);
+        Assert.Equal(2, _repo.Guardados);
+        Assert.Empty(_logAccion.Entradas);
+    }
+
     /// <summary>Enviador que anota cuántos guardados y avisos había cuando se le pidió enviar.</summary>
-    private sealed class EnviadorObservador(PedidoRepositoryEnMemoria repo, NotificadorTableroEspia notificador)
+    private sealed class EnviadorObservador(
+        PedidoRepositoryEnMemoria repo, NotificadorTableroEspia notificador, bool resultado = true)
         : IEnviadorWhatsApp
     {
+        public Action? AlEnviar { get; set; }
+
         public bool Llamado { get; private set; }
 
         public int GuardadosAlEnviar { get; private set; }
@@ -234,7 +318,8 @@ public sealed class AvisoListaTests
             Llamado = true;
             GuardadosAlEnviar = repo.Guardados;
             AvisosAlEnviar = notificador.Avisos.Count;
-            return Task.FromResult(true);
+            AlEnviar?.Invoke();
+            return Task.FromResult(resultado);
         }
     }
 }

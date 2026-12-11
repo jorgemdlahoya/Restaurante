@@ -21,13 +21,16 @@ public sealed class MarcarListaHandler(
     {
         var (pedido, cambio) = await accion.AplicarAsync(request.PedidoId, p => p.MarcarLista(), cancellationToken);
 
+        // La respuesta se toma antes de marcar: la marca recarga el pedido y no debe cambiar lo que ve Cocina.
+        var dto = new AccionTableroDto(pedido.Id, pedido.Estado.ToString(), pedido.Pagado, pedido.PagadoEn);
+
         if (cambio && !await AvisarClienteAsync(pedido))
         {
-            logger.LogWarning("No se pudo avisar por WhatsApp que el pedido {PedidoId} está lista", pedido.Id);
+            logger.LogWarning("No se pudo avisar por WhatsApp que el pedido {PedidoId} está listo", pedido.Id);
             await accion.MarcarAsync(pedido.Id, p => p.MarcarAvisoListaFallido());
         }
 
-        return new AccionTableroDto(pedido.Id, pedido.Estado.ToString(), pedido.Pagado, pedido.PagadoEn);
+        return dto;
     }
 
     /// <summary>

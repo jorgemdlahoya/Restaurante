@@ -59,8 +59,9 @@ public sealed class AccionTablero(
                 return p.AvisoListaFallido != antes;
             }, CancellationToken.None);
         }
-        catch (Exception ex) when (ex is NoEncontradoException or ConflictoException)
+        catch (Exception)
         {
+            // Cualquier fallo (conflicto, pedido inexistente, base de datos): no se adjunta la excepción al log.
             logger.LogWarning("No se pudo guardar la marca del pedido {PedidoId}", pedidoId);
         }
     }
