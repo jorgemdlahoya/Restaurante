@@ -28,6 +28,8 @@ export type PedidoTableroSimulado = {
   total: number;
   pagado: boolean;
   pagadoEn: string | null;
+  /** El aviso de orden lista por WhatsApp falló (020); sólo lo devuelve la vista Caja. */
+  avisoListaFallido: boolean;
 };
 
 /** Respuesta forzada para la siguiente acción (se consumen en orden). */
@@ -63,6 +65,7 @@ export function pedidoTablero(parcial: Partial<PedidoTableroSimulado> & Pick<Ped
     total: 150,
     pagado: false,
     pagadoEn: null,
+    avisoListaFallido: false,
     ...parcial,
   };
 }
@@ -99,8 +102,8 @@ async function simularTablero(page: Page, slug: string, sucursal: string, opcion
     return json(route, 200, {
       zonaHoraria,
       pedidos: ordenados(ACTIVOS_CAJA).map(
-        ({ id, numero, canal, estado, creadoEn, nombreCliente, telefonoCliente, total, pagado, pagadoEn }) => ({
-          id, numero, canal, estado, creadoEn, nombreCliente, telefonoCliente, total, pagado, pagadoEn,
+        ({ id, numero, canal, estado, creadoEn, nombreCliente, telefonoCliente, total, pagado, pagadoEn, avisoListaFallido }) => ({
+          id, numero, canal, estado, creadoEn, nombreCliente, telefonoCliente, total, pagado, pagadoEn, avisoListaFallido,
         }),
       ),
     });
