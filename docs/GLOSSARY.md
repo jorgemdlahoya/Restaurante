@@ -864,7 +864,7 @@ AvisoEnviado)`) y el cliente recibe por WhatsApp `Tu pedido #{numero} fue cancel
 la cancelación no se deshace). En cualquier otro estado responde 400 `El pedido no se puede pasar de {estado} a Cancelada`. El cliente cancela
 su pedido `PendienteConfirmacion` vigente, sin sesión, con `POST /api/r/{slug}/s/{sucursal}/pedidos/{id}/cancelacion`
 (`CancelarPedidoClienteCommand` → el mismo `PedidoPublicoDto` de la consulta); sin WhatsApp ni aviso a los tableros; si ya no está pendiente,
-409 `Este pedido ya no se puede cancelar` o `Tu pedido expiró. Vuelve a hacerlo`. Si la expiración automática lo marca mientras se cancela, el
+409 `Este pedido ya no se puede cancelar` (`MensajesVerificacion.NoSePuedeCancelar`) o `Tu pedido expiró. Vuelve a hacerlo`. Si la expiración automática lo marca mientras se cancela, el
 token de concurrencia `xmin` hace perder a la cancelación (409) y el pedido queda `Expirada`, nunca mezclado (RNF-05).
 
 Motivo de cancelación: texto que se guarda en el pedido y se escribe en el WhatsApp. Caja elige un `MotivoCancelacion` (enum de Application) y

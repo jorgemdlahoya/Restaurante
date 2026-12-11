@@ -148,7 +148,7 @@ public sealed class PedidosPublicosController(IMediator mediador) : ControllerBa
     }
 
     /// <summary>
-    /// El cliente cancela su pedido pendiente y vigente (018/HU-05). Sin cuerpo y sin token, como la confirmación: el
+    /// El cliente cancela su pedido pendiente y vigente (018/HU-03). Sin cuerpo y sin token, como la confirmación: el
     /// id del pedido es la credencial del enlace privado. Responde el pedido como <c>GET pedidos/{id}</c>. Un pedido de
     /// otra sucursal u otro restaurante responde 404 igual que uno inexistente.
     /// </summary>

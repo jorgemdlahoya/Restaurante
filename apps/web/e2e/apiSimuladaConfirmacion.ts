@@ -38,7 +38,7 @@ export type RespuestaCancelacionSimulada =
   | { tipo: 'conflicto'; detalle: string }
   | { tipo: 'red' };
 
-export type PeticionConfirmacion ={ cuerpo: Record<string, unknown> | null; autorizacion: string | undefined };
+export type PeticionConfirmacion = { cuerpo: Record<string, unknown> | null; autorizacion: string | undefined };
 
 /** Toma la primera respuesta de la cola; la última se repite cuando la cola se agota. */
 function siguiente<T>(cola: T[]): T {

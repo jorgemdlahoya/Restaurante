@@ -132,6 +132,18 @@ public sealed class CancelarPedidoCajaTests
         Assert.Equal("Tu pedido #12 fue cancelado. Motivo: Se fue la luz.", mensaje.Texto);
     }
 
+    [Fact(DisplayName = "018/RF-10: con Otro cuyo detalle ya acaba en punto el mensaje no duplica el punto")]
+    public async Task Con_otro_que_acaba_en_punto_no_duplica_el_punto()
+    {
+        var pedido = Sembrar(EstadoPedido.Confirmada, numero: 12);
+
+        await Cancelar(pedido.Id, MotivoCancelacion.Otro, "Se fue la luz.");
+
+        Assert.Equal("Se fue la luz.", pedido.MotivoCancelacion);
+        var mensaje = Assert.Single(_enviador.Mensajes);
+        Assert.Equal("Tu pedido #12 fue cancelado. Motivo: Se fue la luz.", mensaje.Texto);
+    }
+
     [Theory(DisplayName = "018/RF-11: si el envío devuelve false o lanza, el pedido queda cancelado y AvisoEnviado es false")]
     [InlineData(false)]
     [InlineData(true)]

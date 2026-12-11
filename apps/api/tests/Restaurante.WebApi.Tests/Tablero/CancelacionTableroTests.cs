@@ -151,7 +151,7 @@ public sealed class CancelacionTableroTests : IDisposable
         { """{ "detalle": "sin motivo" }""", "motivo" },
     };
 
-    [Theory(DisplayName = "018/RF-06: Otro sin detalle o un motivo desconocido responde 400 Solicitud inválida")]
+    [Theory(DisplayName = "018/RF-06: Otro sin detalle o un motivo desconocido responde 400 Datos inválidos")]
     [MemberData(nameof(CuerposInvalidos))]
     public async Task Motivo_invalido_responde_400(string cuerpo, string campo)
     {

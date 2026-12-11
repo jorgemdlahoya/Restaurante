@@ -55,9 +55,6 @@ public sealed class CancelarPedidoClienteTests
             "José Ñúñez", Telefono, [linea], Guid.NewGuid(), Ahora);
     }
 
-    private static void ForzarEstado(Pedido pedido, EstadoPedido estado) =>
-        typeof(Pedido).GetProperty(nameof(Pedido.Estado))!.SetValue(pedido, estado);
-
     private Task<PedidoPublicoDto> CancelarAsync(Guid? pedidoId = null) =>
         new CancelarPedidoClienteHandler(_pedidos, _verificaciones, _reloj)
             .Handle(new CancelarPedidoClienteCommand(pedidoId ?? _pedido.Id), CancellationToken.None);

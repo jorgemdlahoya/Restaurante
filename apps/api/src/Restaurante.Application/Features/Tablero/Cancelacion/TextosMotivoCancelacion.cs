@@ -17,5 +17,6 @@ public static class TextosMotivoCancelacion
     };
 
     /// <summary>Mensaje de WhatsApp al cliente (018/RF-10).</summary>
-    public static string Mensaje(int numero, string motivo) => $"Tu pedido #{numero} fue cancelado. Motivo: {motivo}.";
+    public static string Mensaje(int numero, string motivo) =>
+        $"Tu pedido #{numero} fue cancelado. Motivo: {motivo.TrimEnd('.')}.";
 }

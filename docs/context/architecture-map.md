@@ -686,7 +686,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - Pruebas simuladas: `e2e/apiSimuladaTablero.ts` (estado en memoria compartido por las dos vistas, cola de errores de las acciones) y
   `e2e/hubSimulado.ts` (negociación con `page.route`, servidor SignalR con `page.routeWebSocket`, protocolo JSON con separador `\x1e`).
 
-## Cancelación de pedidos (feature 018, T-05)
+## Cancelación de pedidos (feature 018)
 
 - `TableroController`: `POST pedidos/{id:guid}/cancelacion` (`RequiereRol` administradores y cajero) recibe `CancelacionPeticion(Motivo,
   Detalle)` y envía `CancelarPedidoCajaCommand` (`Application/Features/Tablero/Cancelacion`, sobre `AccionTablero`: guardado, un reintento y
@@ -695,5 +695,16 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   `cuerpo`); así lo rechaza el validador con el error en `motivo`.
 - `PedidosPublicosController`: `POST pedidos/{id:guid}/cancelacion` (`[EndpointAnonimo]`, sin cuerpo) envía `CancelarPedidoClienteCommand`
   (`Application/Features/Pedidos/CancelarPedidoCliente`, reglas y recargas de `PedidoPorConfirmar`) y responde `PedidoPublicoDto`.
+- `AccionTablero.AplicarAsync` (`Application/Features/Tablero/Acciones`): carga, transición, guardado con un reintento y aviso `actualizado`, como
+  `EjecutarAsync`, pero devuelve `(Pedido, Cambio)` para que el llamador (la cancelación de Caja) envíe el WhatsApp sólo tras un cambio real.
+- `PedidoPublicoMapeo.AsDtoAsync` (`Application/Features/Pedidos/ObtenerPedidoPublico`, interno): arma el `PedidoPublicoDto` con el estado efectivo;
+  lo comparten la consulta del pedido (016) y la cancelación del cliente.
+- Frontend de Caja: `PedidoCaja` añade el botón "Cancelar"; `DialogoCancelacion` (`web/src/tablero`) pide el motivo (lista fija, texto libre con
+  "Otro", aviso de devolución si el pedido está cobrado), atrapa el foco, y devuelve el foco a "Cancelar" de la tarjeta al cerrar.
+  `TableroCajaPagina` guarda sólo el id del pedido a cancelar (el diálogo lo deriva de la lista, se cierra si desaparece) y muestra el aviso
+  `role="status"` con `textoAvisoCancelacion` (más "Devuelve {total} al cliente." si estaba cobrado) y el botón "Cerrar aviso".
+- Frontend del cliente: `ConfirmarPedidoPagina` (`web/src/publico`) añade "Cancelar pedido" con la pregunta de confirmación ("Sí, cancelar" /
+  "Volver"); `cancelarPedido` (`publico/apiPedidos`) envía la cancelación; ante un 409 o 404 se vuelve a consultar el pedido. Un pedido `Cancelada` muestra
+  "Pedido #{numero} cancelado".
 - Concurrencia: la expiración masiva (`PedidoRepository.ExpirarPendientesAsync`, `ExecuteUpdate`) cambia `xmin`; la cancelación del cliente que
   leyó antes choca al guardar, recarga, ve `Expirada` y responde 409 (prueba `CancelacionClienteConcurrenciaTests`, PostgreSQL real).
