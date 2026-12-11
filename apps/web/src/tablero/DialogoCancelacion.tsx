@@ -9,6 +9,25 @@ export const MAX_DETALLE = 200;
 
 const ENFOCABLES = 'input:not([disabled]), textarea:not([disabled]), button:not([disabled])';
 
+/** Elementos a los que llega Tab: de un grupo de radios, sólo el marcado (o el primero si ninguno lo está). */
+export function tabulables(raiz: HTMLElement): HTMLElement[] {
+  const todos = Array.from(raiz.querySelectorAll<HTMLElement>(ENFOCABLES));
+  return todos.filter((el) => {
+    if (!(el instanceof HTMLInputElement) || el.type !== 'radio') return true;
+    const grupo = todos.filter((o): o is HTMLInputElement => o instanceof HTMLInputElement && o.type === 'radio' && o.name === el.name);
+    const marcado = grupo.find((o) => o.checked);
+    return marcado ? marcado === el : grupo[0] === el;
+  });
+}
+
+/** Si el abridor ya no sirve, el foco va al encabezado de la página en lugar de caer en body. */
+function enfocarRespaldo() {
+  const titulo = document.querySelector<HTMLElement>('h1');
+  if (!titulo) return;
+  if (!titulo.hasAttribute('tabindex')) titulo.tabIndex = -1;
+  titulo.focus();
+}
+
 type Props = {
   numero: number;
   total: number;
@@ -37,7 +56,10 @@ export function DialogoCancelacion({ numero, total, pagado, enviando, onConfirma
     const abridor = document.activeElement;
     primero.current?.focus();
     return () => {
-      if (abridor instanceof HTMLElement && abridor.isConnected) abridor.focus();
+      if (!(abridor instanceof HTMLElement) || !abridor.isConnected) return enfocarRespaldo();
+      abridor.focus();
+      // Deshabilitado (p. ej. tarjeta ocupada) u oculto: el foco no se movió y caería en body.
+      if (document.activeElement !== abridor) enfocarRespaldo();
     };
   }, []);
 
@@ -50,7 +72,7 @@ export function DialogoCancelacion({ numero, total, pagado, enviando, onConfirma
     if (e.key !== 'Tab') return;
     const dialogo = contenedor.current;
     if (!dialogo) return;
-    const enfocables = Array.from(dialogo.querySelectorAll<HTMLElement>(ENFOCABLES));
+    const enfocables = tabulables(dialogo);
     if (enfocables.length === 0) {
       e.preventDefault();
       dialogo.focus();

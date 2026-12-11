@@ -96,6 +96,40 @@ describe('DialogoCancelacion', () => {
     fuera.remove();
   });
 
+  it('018/RNF-04: con un motivo no-primero marcado, Shift+Tab desde él va al último botón y Tab desde el último, a ese radio', async () => {
+    dibujar();
+    await userEvent.click(screen.getByRole('radio', { name: 'Pedido duplicado' }));
+    screen.getByRole('radio', { name: 'Pedido duplicado' }).focus();
+
+    await userEvent.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Sí, cancelar pedido' })).toHaveFocus();
+
+    await userEvent.tab();
+    expect(screen.getByRole('radio', { name: 'Pedido duplicado' })).toHaveFocus();
+  });
+
+  it('018/RNF-04: si el abridor está deshabilitado o desmontado, el foco va al encabezado y no a body', () => {
+    const titulo = document.createElement('h1');
+    document.body.append(titulo);
+    const abridor = document.createElement('button');
+    document.body.append(abridor);
+    abridor.focus();
+    const props = { numero: 41, total: 10, pagado: false, enviando: false, onConfirmar: vi.fn(), onVolver: vi.fn() };
+
+    const a = render(<DialogoCancelacion {...props} />);
+    abridor.disabled = true;
+    a.unmount();
+    expect(titulo).toHaveFocus();
+
+    abridor.disabled = false;
+    abridor.focus();
+    const b = render(<DialogoCancelacion {...props} />);
+    abridor.remove();
+    b.unmount();
+    expect(titulo).toHaveFocus();
+    titulo.remove();
+  });
+
   it('018/RNF-04: mientras se envía el foco queda en el diálogo, no en body', () => {
     const { rerender } = render(
       <DialogoCancelacion numero={41} total={10} pagado={false} enviando={false} onConfirmar={vi.fn()} onVolver={vi.fn()} />,
