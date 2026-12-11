@@ -111,6 +111,17 @@
   cursor: not-allowed;
 }
 
+/* El aviso de orden lista no salió: Caja debe vocear al cliente (020/RF-07). */
+.avisoVocear {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--color-acento);
+  background: color-mix(in srgb, var(--color-acento) 12%, var(--color-fondo));
+  color: var(--color-texto);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 .aviso {
   margin: 0;
   font-size: 0.875rem;

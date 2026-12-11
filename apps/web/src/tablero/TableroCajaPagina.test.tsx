@@ -48,6 +48,7 @@ const PEDIDO: Pedido = {
   total: 1234.5,
   pagado: false,
   pagadoEn: null,
+  avisoListaFallido: false,
 };
 const OTRO: Pedido = { ...PEDIDO, id: 'p-2', numero: 42 };
 

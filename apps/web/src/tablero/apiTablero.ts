@@ -43,6 +43,8 @@ export type PedidoCaja = {
   total: number;
   pagado: boolean;
   pagadoEn: string | null;
+  /** El aviso por WhatsApp de orden lista no salió: hay que vocear al cliente (020/RF-06). */
+  avisoListaFallido: boolean;
 };
 export type TableroCaja = { zonaHoraria: string; pedidos: PedidoCaja[] };
 

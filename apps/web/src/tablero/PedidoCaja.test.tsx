@@ -16,9 +16,31 @@ function pedido(parcial: Partial<Pedido> = {}): Pedido {
     total: 1234.5,
     pagado: false,
     pagadoEn: null,
+    avisoListaFallido: false,
     ...parcial,
   };
 }
+
+const ETIQUETA_VOCEAR = '⚠ No se pudo avisar por WhatsApp — vocear al cliente';
+
+describe('020/RF-07: PedidoCaja muestra la etiqueta sólo con ListaParaEntrega y avisoListaFallido', () => {
+  it('020/RF-07: lista y marcado muestra la etiqueta con role="status"', () => {
+    const { articulo } = dibujar(pedido({ estado: 'ListaParaEntrega', avisoListaFallido: true }));
+    const etiqueta = screen.getByRole('status');
+    expect(etiqueta).toHaveTextContent(ETIQUETA_VOCEAR);
+    expect(articulo).toContainElement(etiqueta);
+  });
+
+  it.each([
+    ['ListaParaEntrega', false],
+    ['EnPreparacion', true],
+    ['Confirmada', true],
+    ['Confirmada', false],
+  ] as const)('020/RF-07: con estado %s y avisoListaFallido %s no muestra la etiqueta', (estado, avisoListaFallido) => {
+    dibujar(pedido({ estado, avisoListaFallido }));
+    expect(screen.queryByText(ETIQUETA_VOCEAR)).not.toBeInTheDocument();
+  });
+});
 
 function dibujar(p: Pedido, extra: { ocupado?: boolean; error?: string } = {}) {
   const onCobrar = vi.fn();
