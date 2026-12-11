@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
+using Restaurante.Domain.Impresion;
 using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.WebApi.Filtros;
@@ -34,6 +35,8 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
             PedidoSinPagarException e => Problema(StatusCodes.Status400BadRequest, "Solicitud inválida", e.Message),
             PedidoNoCobrableException e => Problema(StatusCodes.Status400BadRequest, "Solicitud inválida", e.Message),
             ConflictoException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
+            TrabajoNoDisponibleException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
+            TrabajoNoReclamadoException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             ReenviosAgotadosException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             DemasiadasSolicitudesException e => Problema(
                 StatusCodes.Status429TooManyRequests, "Demasiadas solicitudes", e.Message),

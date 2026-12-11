@@ -901,3 +901,19 @@ Estación: lugar donde se imprime una orden, `Mostrador` o `Cocina` (`EstacionIm
 Código de vinculación: secreto de 32 bytes aleatorios en base64url sin relleno (43 caracteres) con el que el teléfono se identifica. Sólo se guarda su
 huella SHA-256 en hexadecimal minúsculo (64 caracteres, `HuellaCodigo`). `ImpresoraConCodigoDto` lo devuelve en claro únicamente al crear y al regenerar
 (`codigoVinculacion`); `GET` y `PUT` nunca lo incluyen. Nunca va a la base de datos ni a los logs (Art. 1.5).
+
+## Trabajo de impresión / Reclamo (TrabajoImpresion, TrabajoImpresionDto, IDispositivoActual)
+
+Trabajo de impresión (021): un ticket de un pedido confirmado para una estación (`TrabajoImpresion`; uno por pedido y estación). Estados `Pendiente`,
+`Enviado`, `Impreso` y `Fallido`; guarda `intentos`, el dispositivo que lo reclamó y la hora del reclamo. El teléfono lo ve en
+`GET api/r/{slug}/s/{sucursal}/impresion/trabajos` (`ImpresionController`, esquema de autenticación `Dispositivo` con la cabecera
+`X-Codigo-Dispositivo`) como `TrabajoImpresionDto { id, pedidoId, numeroOrden, estacion, estado, intentos }`, sólo los disponibles de sus estaciones
+(`Pendiente`, `Fallido` o con el reclamo vencido) y del más antiguo al más reciente. Sin código válido de una impresora activa de esa sucursal, o con sólo
+un token de usuario: 401 "Dispositivo no autorizado". Un trabajo de otra sucursal o de una estación que no atiende: 404.
+
+Reclamo: `POST …/impresion/trabajos/{id}/reclamo` pasa el trabajo a `Enviado` a nombre del teléfono y suma un intento; vale
+`TrabajoImpresion.VigenciaReclamo` (2 minutos), tras los cuales otro teléfono puede retomarlo. Repetirlo el mismo teléfono responde igual; si otro lo
+tiene vigente, ya se imprimió o ganó un reclamo simultáneo (concurrencia optimista `xmin`), 409 "El trabajo ya lo tomó otro dispositivo.". El
+resultado se informa con `POST …/{id}/resultado` `{ "impreso": true|false }` (`Impreso` o `Fallido`); si el trabajo no está reclamado por ese
+teléfono, 409 "El trabajo no está reclamado por este dispositivo.". El dispositivo autenticado llega a Application por `IDispositivoActual` (id y
+estaciones, de los claims `dispositivo_id` y `estaciones`).

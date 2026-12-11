@@ -69,3 +69,41 @@ Authorization: Bearer {{token}}
 # de otro restaurante, o ya dada de baja, responde 404.
 DELETE {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresoras/{{impresoraId}}
 Authorization: Bearer {{token}}
+
+### ---------------------------------------------------------------------------------------------------------------------
+### Cola del teléfono (feature 021, RF-13 a RF-18). La app de impresión se autentica SÓLO con el código de vinculación en
+# la cabecera X-Codigo-Dispositivo (esquema "Dispositivo"); un token de usuario no sirve aquí y el código no sirve en
+# ningún otro endpoint. Sin código, con uno desconocido, anterior a regenerar, de una impresora dada de baja o de otra
+# sucursal: 401 "Dispositivo no autorizado" (sin decir el motivo). Sustituye el marcador sólo en local; nunca commitees
+# un código real.
+@codigo = <CODIGO_VINCULACION>
+
+### Listar los trabajos disponibles (021/RF-14).
+# Responde 200 con [{ id, pedidoId, numeroOrden, estacion: "Mostrador"|"Cocina", estado, intentos }]: trabajos
+# Pendiente, Fallido o Enviado con un reclamo de hace más de 2 minutos, de las estaciones que atiende la impresora, del
+# más antiguo al más reciente.
+# @name trabajos
+GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresion/trabajos
+X-Codigo-Dispositivo: {{codigo}}
+
+### Id del primer trabajo disponible
+@trabajoId = {{trabajos.response.body.$[0].id}}
+
+### Reclamar un trabajo (021/RF-15, RF-16).
+# Responde 200 con el trabajo Enviado a nombre de esta impresora (intentos + 1); repetirlo responde 200 sin cambios.
+# 409 "El trabajo ya lo tomó otro dispositivo." si otra impresora lo tiene vigente, ya se imprimió o ganó un reclamo
+# simultáneo. Un trabajo de otra sucursal o de una estación que la impresora no atiende responde 404.
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresion/trabajos/{{trabajoId}}/reclamo
+X-Codigo-Dispositivo: {{codigo}}
+
+### Informar el resultado (021/RF-17).
+# `impreso`: true → Impreso, false → Fallido (vuelve a la cola). Responde 200 con el trabajo; repetir el mismo resultado
+# responde 200 sin cambios. 409 "El trabajo no está reclamado por este dispositivo." si no está Enviado a su nombre;
+# 400 "Datos inválidos" si falta `impreso`; 404 como en el reclamo.
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresion/trabajos/{{trabajoId}}/resultado
+X-Codigo-Dispositivo: {{codigo}}
+Content-Type: application/json
+
+{
+  "impreso": true
+}

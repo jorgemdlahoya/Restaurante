@@ -733,3 +733,22 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   `TrabajoImpresionRepositoryEnMemoria` (`Infraestructura/ImpresionEnMemoria.cs`, `FabricaApi.Impresion`) que emulan los filtros de restaurante, sucursal y `EliminadaEn`.
   `IGeneradorCodigoVinculacion` es el real de Infrastructure.
 - Ejemplos HTTP: `docs/context/http/impresion.http` (sección de impresoras).
+
+## Cola del teléfono (feature 021, T-06)
+
+- `WebApi/Seguridad/AutenticacionDispositivo`: `AuthenticationHandler` del esquema `Dispositivo` (registrado con `AddScheme`; el esquema por defecto sigue
+  siendo el JWT). Corre al autorizar —después de `MiddlewareContextoSucursal`—, lee `SucursalFijada` de `Items` (sin ella falla), calcula la huella de
+  `X-Codigo-Dispositivo` con `IGeneradorCodigoVinculacion.Huella` y busca la impresora activa con `IDispositivoImpresionRepository.ObtenerPorHuellaAsync`
+  (filtros de restaurante, sucursal y bajas). Emite los claims `dispositivo_id` y `estaciones`; el desafío escribe el 401 "Dispositivo no autorizado" con
+  `RespuestasProblema` y `WWW-Authenticate: Dispositivo`. Nunca registra el código (RNF-02).
+- `WebApi/Seguridad/DispositivoActual` (scoped) implementa `Application/Abstracciones/IDispositivoActual` desde esos claims.
+- `WebApi/Controllers/ImpresionController` (`api/r/{slug}/s/{sucursal}/impresion/trabajos`, `[Authorize(AuthenticationSchemes = "Dispositivo")]`):
+  delgado sobre `ListarTrabajosDisponiblesQuery` (`GET`), `ReclamarTrabajoCommand` (`POST /{id}/reclamo`) e `InformarResultadoTrabajoCommand`
+  (`POST /{id}/resultado`, cuerpo `ResultadoTrabajoPeticion { impreso }`, validador → 400). La guarda del Art. 9 (`GuardaEndpointsTests`) acepta este
+  esquema como decisión explícita. OpenAPI: esquema `Dispositivo` (apiKey en cabecera) y `RequisitoDispositivoOperationFilter`.
+- `Application/Features/Impresion/`: `TrabajoImpresionDto`, la consulta y los dos comandos. Trabajo inexistente, de otra sucursal (filtro del repositorio) o
+  de una estación que el dispositivo no atiende → `NoEncontradoException` (404). `ConflictoConcurrenciaException` al guardar el reclamo → `ConflictoException`
+  con el mensaje de RF-16 (sin reintento); `FiltroExcepciones` mapea `TrabajoNoDisponibleException` y `TrabajoNoReclamadoException` a 409 "Conflicto".
+- Pruebas: `Restaurante.Application.Tests/Features/Impresion/ColaImpresionTests`, `Restaurante.WebApi.Tests/Impresion/ColaImpresionApiTests` (incluye un
+  `ILoggerProvider` de captura para RNF-02 y el OpenAPI).
+- Ejemplos HTTP: `docs/context/http/impresion.http` (sección del teléfono).
