@@ -67,7 +67,7 @@ public partial class ReenviarCodigoPedidoTests
 
     private Task<PedidoConfirmadoDto> ConfirmarAsync(string codigo) =>
         new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, _reloj, new NotificadorTableroEspia(),
-            new LoggerGrabador<ConfirmarPedidoWebHandler>())
+            CreadorTrabajosImpresionDePrueba.SinImpresoras(_reloj), new LoggerGrabador<ConfirmarPedidoWebHandler>())
             .Handle(new ConfirmarPedidoWebCommand(_pedido.Id, codigo), CancellationToken.None);
 
     private string UltimoCodigoEnviado() => RegexCodigo().Match(_whatsApp.Mensajes[^1].Texto).Groups[1].Value;

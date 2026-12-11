@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.Impresion;
 using Restaurante.Application.Features.Pedidos.Verificacion;
 using Restaurante.Domain.Pedidos;
 
@@ -31,6 +32,7 @@ public sealed class ConfirmarPedidoWebHandler(
     IVerificacionPedidoRepository verificaciones,
     IReloj reloj,
     INotificadorTablero notificador,
+    CreadorTrabajosImpresion trabajosImpresion,
     ILogger<ConfirmarPedidoWebHandler> logger)
     : IRequestHandler<ConfirmarPedidoWebCommand, PedidoConfirmadoDto>
 {
@@ -63,6 +65,8 @@ public sealed class ConfirmarPedidoWebHandler(
         {
             case TipoResultadoVerificacion.Correcto:
                 pedido.Confirmar();
+                // Sólo en la transición real (el 200 de un pedido ya confirmado sale antes): jobs y pedido, juntos (021/RF-10..RF-12).
+                await trabajosImpresion.AgregarAsync(pedido, ct);
                 await verificaciones.GuardarCambiosAsync(ct);
                 await AvisarTableroAsync(pedido);
                 return Dto(pedido);

@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<ComprobadorUnicidadOpcion>();
         services.AddScoped<ConstructorMenuOfrecido>();
         services.AddScoped<ServicioCodigoPedido>();
+        services.AddScoped<Features.Impresion.CreadorTrabajosImpresion>();
         services.AddScoped<Features.Tablero.Acciones.AccionTablero>();
         services.AddSingleton(verificacion ?? new OpcionesVerificacion(ModoPruebas: false));
 
