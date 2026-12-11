@@ -32,7 +32,13 @@ export type RespuestaReenvioSimulada =
   | { tipo: 'limite'; detalle: string }
   | { tipo: 'red' };
 
-export type PeticionConfirmacion = { cuerpo: Record<string, unknown> | null; autorizacion: string | undefined };
+/** Respuesta de `POST …/pedidos/{id}/cancelacion` (018): el pedido cancelado, un 409 o un fallo de red. */
+export type RespuestaCancelacionSimulada =
+  | { tipo: 'cancelado'; pedido: PedidoPublicoSimulado }
+  | { tipo: 'conflicto'; detalle: string }
+  | { tipo: 'red' };
+
+export type PeticionConfirmacion ={ cuerpo: Record<string, unknown> | null; autorizacion: string | undefined };
 
 /** Toma la primera respuesta de la cola; la última se repite cuando la cola se agota. */
 function siguiente<T>(cola: T[]): T {
@@ -58,15 +64,18 @@ export async function simularConfirmacion(
     consulta: RespuestaConsultaSimulada[];
     confirmaciones?: RespuestaConfirmacionSimulada[];
     reenvios?: RespuestaReenvioSimulada[];
+    cancelaciones?: RespuestaCancelacionSimulada[];
   },
 ) {
   const consultas = [...opciones.consulta];
   const confirmaciones = [...(opciones.confirmaciones ?? [{ tipo: 'red' } as const])];
   const reenvios = [...(opciones.reenvios ?? [{ tipo: 'red' } as const])];
+  const cancelaciones = [...(opciones.cancelaciones ?? [{ tipo: 'red' } as const])];
   const peticiones = {
     consultas: [] as PeticionConfirmacion[],
     confirmaciones: [] as PeticionConfirmacion[],
     reenvios: [] as PeticionConfirmacion[],
+    cancelaciones: [] as PeticionConfirmacion[],
   };
   const base = `/api/r/${slugRestaurante}/s/${slugSucursal}/pedidos/${id}`;
 
@@ -130,6 +139,23 @@ export async function simularConfirmacion(
         return route.fulfill(problema(409, { title: 'Conflicto', detail: respuesta.detalle }));
       case 'limite':
         return route.fulfill(problema(429, { title: 'Demasiadas solicitudes', detail: respuesta.detalle }));
+      case 'red':
+        return route.abort('failed');
+    }
+  });
+
+  await page.route(new RegExp(`${base}/cancelacion$`), (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    peticiones.cancelaciones.push({
+      cuerpo: (route.request().postDataJSON() as Record<string, unknown> | null) ?? null,
+      autorizacion: route.request().headers()['authorization'],
+    });
+    const respuesta = siguiente(cancelaciones);
+    switch (respuesta.tipo) {
+      case 'cancelado':
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(respuesta.pedido) });
+      case 'conflicto':
+        return route.fulfill(problema(409, { title: 'Conflicto', detail: respuesta.detalle }));
       case 'red':
         return route.abort('failed');
     }
