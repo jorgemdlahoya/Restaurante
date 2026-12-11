@@ -181,4 +181,84 @@ public class TrabajoImpresionTests
         Assert.True(cambio);
         Assert.Equal(EstadoTrabajoImpresion.Impreso, t.Estado);
     }
+
+    [Fact(DisplayName = "022/RF-12: descartar un trabajo Pendiente o Fallido lo deja Descartado y devuelve true")]
+    public void DescartarPendienteOFallido()
+    {
+        var pendiente = Nuevo();
+        var luego = Ahora.AddSeconds(5);
+
+        Assert.True(pendiente.Descartar(luego));
+        Assert.Equal(EstadoTrabajoImpresion.Descartado, pendiente.Estado);
+        Assert.Equal(luego, pendiente.ActualizadoEn);
+
+        var dispositivo = Guid.NewGuid();
+        var fallido = Nuevo();
+        fallido.Reclamar(dispositivo, Ahora);
+        fallido.InformarResultado(dispositivo, false, Ahora.AddSeconds(1));
+        Assert.Equal(EstadoTrabajoImpresion.Fallido, fallido.Estado);
+
+        Assert.True(fallido.Descartar(Ahora.AddSeconds(2)));
+        Assert.Equal(EstadoTrabajoImpresion.Descartado, fallido.Estado);
+    }
+
+    [Fact(DisplayName = "022/RF-12: descartar un trabajo Enviado con reclamo vencido (más de 2 minutos) lo deja Descartado")]
+    public void DescartarEnviadoVencido()
+    {
+        var t = Nuevo();
+        t.Reclamar(Guid.NewGuid(), Ahora);
+
+        Assert.True(t.Descartar(Ahora.AddMinutes(2).AddSeconds(1)));
+        Assert.Equal(EstadoTrabajoImpresion.Descartado, t.Estado);
+    }
+
+    [Fact(DisplayName = "022/RF-13: descartar un trabajo Impreso o Enviado vigente no lo cambia y devuelve false")]
+    public void DescartarImpresoOEnviadoVigenteNoCambia()
+    {
+        var dispositivo = Guid.NewGuid();
+        var impreso = Nuevo();
+        impreso.Reclamar(dispositivo, Ahora);
+        impreso.InformarResultado(dispositivo, true, Ahora.AddSeconds(1));
+        var actualizadoImpreso = impreso.ActualizadoEn;
+
+        Assert.False(impreso.Descartar(Ahora.AddMinutes(10)));
+        Assert.Equal(EstadoTrabajoImpresion.Impreso, impreso.Estado);
+        Assert.Equal(actualizadoImpreso, impreso.ActualizadoEn);
+
+        var enviado = Nuevo();
+        enviado.Reclamar(dispositivo, Ahora);
+
+        Assert.False(enviado.Descartar(Ahora.AddMinutes(2)));
+        Assert.Equal(EstadoTrabajoImpresion.Enviado, enviado.Estado);
+        Assert.Equal(dispositivo, enviado.DispositivoId);
+        Assert.Equal(Ahora, enviado.ActualizadoEn);
+    }
+
+    [Fact(DisplayName = "022/RF-12: descartar un trabajo ya Descartado devuelve false")]
+    public void DescartarYaDescartado()
+    {
+        var t = Nuevo();
+        t.Descartar(Ahora);
+
+        Assert.False(t.Descartar(Ahora.AddSeconds(1)));
+        Assert.Equal(EstadoTrabajoImpresion.Descartado, t.Estado);
+        Assert.Equal(Ahora, t.ActualizadoEn);
+    }
+
+    [Fact(DisplayName = "022/RF-12: un trabajo Descartado no está disponible (EstaDisponible false)")]
+    public void DescartadoNoEstaDisponible()
+    {
+        var t = Nuevo();
+        t.Descartar(Ahora);
+
+        Assert.False(t.EstaDisponible(Ahora));
+        Assert.False(t.EstaDisponible(Ahora.AddHours(1)));
+    }
+
+    [Fact(DisplayName = "022/RF-12: PedidoCanceladoException expone el mensaje de cancelación")]
+    public void MensajeDePedidoCancelado()
+    {
+        Assert.Equal("El pedido de este trabajo fue cancelado.", PedidoCanceladoException.Mensaje);
+        Assert.Equal(PedidoCanceladoException.Mensaje, new PedidoCanceladoException().Message);
+    }
 }
