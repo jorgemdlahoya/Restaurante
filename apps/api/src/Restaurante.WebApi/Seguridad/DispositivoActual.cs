@@ -16,6 +16,9 @@ public sealed class DispositivoActual(IHttpContextAccessor accesor) : IDispositi
     public EstacionImpresion Estaciones =>
         (EstacionImpresion)int.Parse(Claim(AutenticacionDispositivo.ClaimEstaciones), CultureInfo.InvariantCulture);
 
+    public AnchoPapel Ancho =>
+        (AnchoPapel)int.Parse(Claim(AutenticacionDispositivo.ClaimAncho), CultureInfo.InvariantCulture);
+
     private string Claim(string tipo) =>
         accesor.HttpContext?.User.FindFirst(tipo)?.Value
         ?? throw new InvalidOperationException("No hay un dispositivo autenticado en la petición actual.");

@@ -86,11 +86,11 @@ public sealed class ColaImpresionApiTests : IDisposable
     /// <summary>Registra una impresora por el endpoint de administración y devuelve su id y su código.</summary>
     private async Task<(Guid Id, string Codigo)> ImpresoraAsync(
         string estaciones = "\"Cocina\"", string slug = "resto-a", string sucursal = "centro",
-        RestauranteEntidad? restaurante = null)
+        RestauranteEntidad? restaurante = null, int ancho = 58)
     {
         var respuesta = await Admin(restaurante).PostAsync(
             $"/api/r/{slug}/s/{sucursal}/impresoras",
-            new StringContent($$"""{ "nombre": "Barra {{Guid.NewGuid():N}}", "ancho": 58, "estaciones": [{{estaciones}}] }""",
+            new StringContent($$"""{ "nombre": "Barra {{Guid.NewGuid():N}}", "ancho": {{ancho}}, "estaciones": [{{estaciones}}] }""",
                 Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
         var json = await LeerAsync(respuesta);
@@ -106,10 +106,17 @@ public sealed class ColaImpresionApiTests : IDisposable
         var pedido = Pedido.Crear(destino.RestauranteId, destino.Id, numero, new DateOnly(2026, 12, 10), CanalPedido.Web,
             "José Ñúñez", "+525512345678", [new LineaValidada(variante, Array.Empty<OpcionOfrecida>(), 1, 30m)],
             Guid.NewGuid(), creadoEn ?? Ahora.AddMinutes(-1));
+        _fabrica.Pedidos.Pedidos.Add(pedido);
         var trabajo = TrabajoImpresion.Crear(pedido, estacion, creadoEn ?? Ahora.AddMinutes(-1));
         _fabrica.Impresion.Trabajos.Add(trabajo);
         return trabajo;
     }
+
+    /// <summary>Cancela el pedido del trabajo (el cliente cancela antes de confirmar).</summary>
+    private void CancelarPedido(TrabajoImpresion trabajo) =>
+        _fabrica.Pedidos.Pedidos.Single(p => p.Id == trabajo.PedidoId).CancelarPorCliente(Ahora);
+
+    private static byte[] Ticket(JsonElement json) => Convert.FromBase64String(json.GetProperty("ticket").GetString()!);
 
     private static async Task AssertNoAutorizadoAsync(HttpResponseMessage respuesta)
     {
@@ -361,6 +368,128 @@ public sealed class ColaImpresionApiTests : IDisposable
             Assert.True(requisito.TryGetProperty("Dispositivo", out _));
             Assert.False(requisito.TryGetProperty("Bearer", out _));
         });
+    }
+
+    private const string Cancelado = "El pedido de este trabajo fue cancelado.";
+
+    [Fact(DisplayName = "022/RF-01: reclamar devuelve el trabajo Enviado y un ticket base64 que empieza por 1B 40")]
+    public async Task Reclamo_trae_el_ticket()
+    {
+        var (_, codigo) = await ImpresoraAsync();
+        var trabajo = Trabajo(numero: 12);
+
+        var respuesta = await Telefono(codigo).PostAsync($"{Trabajos}/{trabajo.Id}/reclamo", null);
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        var json = await LeerAsync(respuesta);
+        Assert.Equal(
+            ["estacion", "estado", "id", "intentos", "numeroOrden", "pedidoId", "ticket"],
+            json.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("Enviado", json.GetProperty("estado").GetString());
+        var bytes = Ticket(json);
+        Assert.Equal([0x1B, 0x40], bytes[..2]);
+        Assert.Equal([0x1D, 0x56, 0x42, 0x03], bytes[^4..]);
+        Assert.Contains("ORDEN #12", Encoding.ASCII.GetString(bytes), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "022/RF-02: un dispositivo de 80 mm recibe el ticket de 48 columnas y uno de 58 mm el de 32")]
+    public async Task Reclamo_usa_el_ancho_del_dispositivo()
+    {
+        var (_, codigo58) = await ImpresoraAsync(ancho: 58);
+        var (_, codigo80) = await ImpresoraAsync(ancho: 80);
+        var uno = Trabajo(numero: 1);
+        var dos = Trabajo(numero: 2);
+
+        var ticket58 = Encoding.ASCII.GetString(Ticket(await LeerAsync(
+            await Telefono(codigo58).PostAsync($"{Trabajos}/{uno.Id}/reclamo", null))));
+        var ticket80 = Encoding.ASCII.GetString(Ticket(await LeerAsync(
+            await Telefono(codigo80).PostAsync($"{Trabajos}/{dos.Id}/reclamo", null))));
+
+        Assert.Contains(new string('-', 32) + "\n", ticket58, StringComparison.Ordinal);
+        Assert.DoesNotContain(new string('-', 33), ticket58, StringComparison.Ordinal);
+        Assert.Contains(new string('-', 48) + "\n", ticket80, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "022/RF-12: reclamar un trabajo cuyo pedido está Cancelada lo deja Descartado, no arma ticket y responde 409 con el detalle \"El pedido de este trabajo fue cancelado.\"")]
+    public async Task Reclamo_de_pedido_cancelado_da_409()
+    {
+        var (_, codigo) = await ImpresoraAsync();
+        var trabajo = Trabajo();
+        CancelarPedido(trabajo);
+
+        var respuesta = await Telefono(codigo).PostAsync($"{Trabajos}/{trabajo.Id}/reclamo", null);
+
+        await AssertConflictoAsync(respuesta, Cancelado);
+        Assert.Equal("application/problem+json", respuesta.Content.Headers.ContentType?.MediaType);
+        Assert.False((await LeerAsync(respuesta)).TryGetProperty("ticket", out _));
+        Assert.Equal(EstadoTrabajoImpresion.Descartado, trabajo.Estado);
+        Assert.Equal(0, trabajo.Intentos);
+    }
+
+    [Fact(DisplayName = "022/RF-12: el mismo dispositivo que repite el reclamo vigente de un pedido cancelado después recibe 409")]
+    public async Task Repetir_reclamo_con_pedido_cancelado_da_409()
+    {
+        var (id, codigo) = await ImpresoraAsync();
+        var trabajo = Trabajo();
+        var telefono = Telefono(codigo);
+        Assert.Equal(HttpStatusCode.OK, (await telefono.PostAsync($"{Trabajos}/{trabajo.Id}/reclamo", null)).StatusCode);
+        CancelarPedido(trabajo);
+
+        var repetido = await telefono.PostAsync($"{Trabajos}/{trabajo.Id}/reclamo", null);
+
+        await AssertConflictoAsync(repetido, Cancelado);
+        Assert.Equal(EstadoTrabajoImpresion.Enviado, trabajo.Estado);
+        Assert.Equal(id, trabajo.DispositivoId);
+    }
+
+    [Fact(DisplayName = "022/RF-13: si el trabajo es Enviado vigente de otro dispositivo y el pedido se canceló, responde 409 de cancelación sin cambiar el trabajo")]
+    public async Task Enviado_de_otro_con_pedido_cancelado_da_409_de_cancelacion()
+    {
+        var (idA, codigoA) = await ImpresoraAsync();
+        var (_, codigoB) = await ImpresoraAsync();
+        var trabajo = Trabajo();
+        Assert.Equal(HttpStatusCode.OK, (await Telefono(codigoA).PostAsync($"{Trabajos}/{trabajo.Id}/reclamo", null)).StatusCode);
+        CancelarPedido(trabajo);
+
+        var respuesta = await Telefono(codigoB).PostAsync($"{Trabajos}/{trabajo.Id}/reclamo", null);
+
+        await AssertConflictoAsync(respuesta, Cancelado);
+        Assert.Equal(EstadoTrabajoImpresion.Enviado, trabajo.Estado);
+        Assert.Equal(idA, trabajo.DispositivoId);
+        Assert.Equal(1, trabajo.Intentos);
+    }
+
+    [Fact(DisplayName = "022/RNF-02: el reclamo no registra el nombre del cliente ni el ticket")]
+    public async Task El_reclamo_no_registra_cliente_ni_ticket()
+    {
+        var (_, codigo) = await ImpresoraAsync();
+        var trabajo = Trabajo();
+        var cancelado = Trabajo(numero: 2);
+        CancelarPedido(cancelado);
+        var telefono = Telefono(codigo);
+
+        var respuesta = await telefono.PostAsync($"{Trabajos}/{trabajo.Id}/reclamo", null);
+        await telefono.PostAsync($"{Trabajos}/{cancelado.Id}/reclamo", null);
+
+        var ticket = (await LeerAsync(respuesta)).GetProperty("ticket").GetString()!;
+        var mensajes = _logs.Mensajes.ToList();
+        Assert.NotEmpty(mensajes);
+        Assert.DoesNotContain(mensajes, m => m.Contains("José", StringComparison.Ordinal) || m.Contains("Ñúñez", StringComparison.Ordinal));
+        Assert.DoesNotContain(mensajes, m => m.Contains(ticket, StringComparison.Ordinal));
+    }
+
+    [Fact(DisplayName = "022/RF-01: Swagger documenta el reclamo con TrabajoReclamadoDto y el 409")]
+    public async Task Swagger_documenta_el_reclamo()
+    {
+        var raiz = await LeerAsync(await _fabrica.CreateClient().GetAsync("/swagger/v1/swagger.json"));
+
+        var reclamo = raiz.GetProperty("paths")
+            .GetProperty("/api/r/{slug}/s/{sucursal}/impresion/trabajos/{id}/reclamo").GetProperty("post");
+        var respuestas = reclamo.GetProperty("responses");
+        var esquema = respuestas.GetProperty("200").GetProperty("content").GetProperty("application/json")
+            .GetProperty("schema").GetProperty("$ref").GetString();
+        Assert.EndsWith("/TrabajoReclamadoDto", esquema, StringComparison.Ordinal);
+        Assert.True(respuestas.GetProperty("409").GetProperty("content").TryGetProperty("application/problem+json", out _));
     }
 
     private static StringContent Impreso(bool impreso) =>

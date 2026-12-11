@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.Impresion.Tickets;
 using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.Infrastructure.Persistencia;
@@ -70,6 +71,12 @@ public sealed class PedidoRepository(RestauranteDbContext contexto) : IPedidoRep
         contexto.Sucursales.AsNoTracking()
             .Where(s => s.Id == contexto.SucursalContextoId)
             .Select(s => s.ZonaHoraria)
+            .SingleAsync(ct);
+
+    public Task<DatosTicketSucursal> ObtenerDatosTicketSucursalAsync(CancellationToken ct) =>
+        contexto.Sucursales.AsNoTracking()
+            .Where(s => s.Id == contexto.SucursalContextoId)
+            .Select(s => new DatosTicketSucursal(s.Nombre, s.ZonaHoraria))
             .SingleAsync(ct);
 
     public void DescartarCambios() => contexto.ChangeTracker.Clear();

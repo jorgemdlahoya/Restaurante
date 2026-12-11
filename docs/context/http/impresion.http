@@ -89,10 +89,19 @@ X-Codigo-Dispositivo: {{codigo}}
 ### Id del primer trabajo disponible
 @trabajoId = {{trabajos.response.body.$[0].id}}
 
-### Reclamar un trabajo (021/RF-15, RF-16).
-# Responde 200 con el trabajo Enviado a nombre de esta impresora (intentos + 1); repetirlo responde 200 sin cambios.
+### Reclamar un trabajo (021/RF-15, RF-16; 022/RF-01, RF-02, RF-12, RF-13).
+# Responde 200 con el trabajo Enviado a nombre de esta impresora (intentos + 1) y el ticket listo para imprimir:
+# { id, pedidoId, numeroOrden, estacion, estado, intentos, ticket }. `ticket` son los bytes ESC/POS (CP858, empiezan por
+# 1B 40 y terminan en 1D 56 42 03) en base64 estándar, de 32 columnas si la impresora es de 58 mm y de 48 si es de
+# 80 mm; el teléfono los manda tal cual a la impresora. Repetirlo responde 200 con el mismo ticket y sin cambiar el
+# trabajo. Para verlo como texto: `echo "<ticket>" | base64 -d | iconv -f CP858 -t UTF-8` (los bytes de control se ven
+# como basura al inicio y al final).
 # 409 "El trabajo ya lo tomó otro dispositivo." si otra impresora lo tiene vigente, ya se imprimió o ganó un reclamo
 # simultáneo. Un trabajo de otra sucursal o de una estación que la impresora no atiende responde 404.
+# 409 "El pedido de este trabajo fue cancelado." (sin ticket) si el pedido está Cancelada o el trabajo ya está
+# Descartado: el trabajo queda Descartado y desaparece de la cola. También lo recibe quien repite el reclamo de un
+# trabajo vigente cuyo pedido se canceló después, y quien reclama un trabajo Enviado vigente de otra impresora cuyo
+# pedido se canceló (en ese caso el trabajo no cambia: el teléfono que lo tiene ya recibió su ticket).
 POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresion/trabajos/{{trabajoId}}/reclamo
 X-Codigo-Dispositivo: {{codigo}}
 

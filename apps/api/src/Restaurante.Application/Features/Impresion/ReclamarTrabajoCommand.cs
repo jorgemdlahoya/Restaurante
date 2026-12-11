@@ -1,11 +1,13 @@
 using MediatR;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.Impresion.Tickets;
 using Restaurante.Domain.Impresion;
+using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.Application.Features.Impresion;
 
-public sealed record ReclamarTrabajoCommand(Guid Id) : IRequest<TrabajoImpresionDto>;
+public sealed record ReclamarTrabajoCommand(Guid Id) : IRequest<TrabajoReclamadoDto>;
 
 /// <summary>
 /// Reclama un trabajo para el dispositivo: pasa a <c>Enviado</c> a su nombre y suma un intento (021/RF-15); si ya era
@@ -14,13 +16,31 @@ public sealed record ReclamarTrabajoCommand(Guid Id) : IRequest<TrabajoImpresion
 /// RNF-01) el otro ganó: 409 con el mismo mensaje, sin reintentar. Un trabajo de otra sucursal o de una estación que el
 /// dispositivo no atiende no existe para él (404, RF-18).
 /// </summary>
+/// <remarks>
+/// 022: si el pedido está <c>Cancelada</c> o el trabajo ya <c>Descartado</c>, se descarta el trabajo (si procede) y se
+/// lanza <see cref="PedidoCanceladoException"/> (409, RF-12, RF-13), antes de cualquier otra comprobación. Si no, el
+/// ticket se arma y codifica con el ancho del dispositivo ANTES de reclamar y guardar: si armarlo falla, el trabajo no
+/// queda <c>Enviado</c> sin que el teléfono tenga su ticket (RF-01, RF-02). Sólo se registran ids (RNF-02).
+/// </remarks>
 public sealed class ReclamarTrabajoHandler(
-    ITrabajoImpresionRepository trabajos, IDispositivoActual dispositivo, IReloj reloj)
-    : IRequestHandler<ReclamarTrabajoCommand, TrabajoImpresionDto>
+    ITrabajoImpresionRepository trabajos, IPedidoRepository pedidos, IDispositivoActual dispositivo, IReloj reloj)
+    : IRequestHandler<ReclamarTrabajoCommand, TrabajoReclamadoDto>
 {
-    public async Task<TrabajoImpresionDto> Handle(ReclamarTrabajoCommand request, CancellationToken ct)
+    public async Task<TrabajoReclamadoDto> Handle(ReclamarTrabajoCommand request, CancellationToken ct)
     {
         var trabajo = await ColaImpresion.ObtenerDelDispositivoAsync(trabajos, dispositivo, request.Id, ct);
+        var pedido = await pedidos.ObtenerPorIdAsync(trabajo.PedidoId, ct)
+            ?? throw new NoEncontradoException(MensajesColaImpresion.NoEncontrado);
+
+        if (pedido.Estado == EstadoPedido.Cancelada || trabajo.Estado == EstadoTrabajoImpresion.Descartado)
+        {
+            await DescartarAsync(trabajo, ct);
+            throw new PedidoCanceladoException();
+        }
+
+        var sucursal = await pedidos.ObtenerDatosTicketSucursalAsync(ct);
+        var ticket = CodificadorEscPos.Codificar(
+            GeneradorTicket.Armar(pedido, sucursal, trabajo.Estacion, dispositivo.Ancho));
 
         if (trabajo.Reclamar(dispositivo.Id, reloj.Ahora))
         {
@@ -34,7 +54,28 @@ public sealed class ReclamarTrabajoHandler(
             }
         }
 
-        return TrabajoImpresionDto.Desde(trabajo);
+        return TrabajoReclamadoDto.Desde(trabajo, ticket);
+    }
+
+    /// <summary>
+    /// Deja el trabajo <c>Descartado</c> si procede. Si otro reclamo lo cambió a la vez (xmin), la respuesta sigue
+    /// siendo la de cancelación: el pedido está cancelado de todos modos.
+    /// </summary>
+    private async Task DescartarAsync(TrabajoImpresion trabajo, CancellationToken ct)
+    {
+        if (!trabajo.Descartar(reloj.Ahora))
+        {
+            return;
+        }
+
+        try
+        {
+            await trabajos.GuardarCambiosAsync(ct);
+        }
+        catch (ConflictoConcurrenciaException)
+        {
+            // Sin acción: el 409 de cancelación se responde igual.
+        }
     }
 }
 

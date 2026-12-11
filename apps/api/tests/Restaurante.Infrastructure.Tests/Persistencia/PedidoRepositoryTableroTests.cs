@@ -151,4 +151,19 @@ public sealed class PedidoRepositoryTableroTests(PostgresFixture postgres)
         Assert.Equal(EstadoPedido.Entregada, final.Estado);
         Assert.Equal(primero, final.PagadoEn);
     }
+
+    [Fact(DisplayName = "022/RF-05: ObtenerDatosTicketSucursalAsync devuelve el nombre y la zona horaria de la sucursal del contexto")]
+    public async Task Datos_de_la_sucursal_para_el_ticket()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (r, s) = await SemillaVerificacion.SembrarAsync(cadena, "tab-022-sucursal");
+
+        await using var ctx = PostgresFixture.CrearContexto(cadena, r, s);
+        var datos = await new PedidoRepository(ctx).ObtenerDatosTicketSucursalAsync(CancellationToken.None);
+
+        var esperado = await ctx.Sucursales.AsNoTracking().SingleAsync(x => x.Id == s);
+        Assert.Equal(esperado.Nombre, datos.Nombre);
+        Assert.False(string.IsNullOrWhiteSpace(datos.Nombre));
+        Assert.Equal("America/Mexico_City", datos.ZonaHoraria);
+    }
 }
