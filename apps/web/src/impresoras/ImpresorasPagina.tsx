@@ -245,13 +245,18 @@ function Impresoras({ slugRestaurante }: { slugRestaurante: string }) {
           onCancelar={() => setConfirmacion(null)}
         />
       )}
-      {codigo && <DialogoCodigo nombre={codigo.nombre} codigo={codigo.codigo} onCerrar={() => {
+      {codigo && (
+        <DialogoCodigo
+          nombre={codigo.nombre}
+          codigo={codigo.codigo}
+          onCerrar={() => {
             // El código no debe quedar en la caché de mutaciones tras cerrar el diálogo.
             setCodigo(null);
             guardar.reset();
             confirmar.reset();
           }}
-        />}
+        />
+      )}
     </>
   );
 }
