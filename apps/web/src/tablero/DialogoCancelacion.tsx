@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent as EventoTeclado } from 'react';
 import { formatearPrecio } from '../menu/precio';
 import type { MotivoCancelacion } from './apiTablero';
 import estilos from './DialogoCancelacion.module.css';
@@ -46,7 +46,7 @@ export function DialogoCancelacion({ numero, total, pagado, enviando, onConfirma
     if (enviando) contenedor.current?.focus();
   }, [enviando]);
 
-  const atraparTab = (e: KeyboardEvent<HTMLDivElement>) => {
+  const atraparTab = (e: EventoTeclado<HTMLDivElement>) => {
     if (e.key !== 'Tab') return;
     const dialogo = contenedor.current;
     if (!dialogo) return;

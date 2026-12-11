@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router';
 import type { Rol } from '../api/auth';
 import { mensajeDeError } from '../menu/mensajeError';
+import { formatearPrecio } from '../menu/precio';
 import type { Identidad } from '../restaurante/api';
 import { MarcoRestaurante } from '../restaurante/MarcoRestaurante';
 import { RutaProtegida } from '../rutas/RutaProtegida';
@@ -28,13 +29,15 @@ export const VACIO_CAJA = 'No hay pedidos activos';
 
 type AccionCaja = 'pago' | 'entrega';
 
-type AvisoCancelacion = { numero: number; telefono: string; avisoEnviado: boolean };
+/** `devolver`: total a devolver al cliente cuando el pedido ya estaba cobrado al cancelarse. */
+type AvisoCancelacion = { numero: number; telefono: string; avisoEnviado: boolean; devolver?: number };
 
-/** Texto del aviso tras cancelar (018/RF-12). */
-export function textoAvisoCancelacion({ numero, telefono, avisoEnviado }: AvisoCancelacion) {
-  return avisoEnviado
+/** Texto del aviso tras cancelar (018/RF-12); con el pedido cobrado añade la devolución (018/RF-03). */
+export function textoAvisoCancelacion({ numero, telefono, avisoEnviado, devolver }: AvisoCancelacion) {
+  const base = avisoEnviado
     ? `Pedido #${numero} cancelado. Se avisó al cliente.`
     : `Pedido #${numero} cancelado. No se pudo avisar al cliente: llámale al ${telefono}.`;
+  return devolver === undefined ? base : `${base} Devuelve ${formatearPrecio(devolver)} al cliente.`;
 }
 
 /** `/r/{slug}/tablero/caja`: pedidos activos de una sucursal para cobrar y entregar (RF-12, RF-16, RF-17). */
@@ -51,7 +54,7 @@ export function TableroCajaPagina() {
   );
 }
 
-function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: string; sucursal: string }) {
+export function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: string; sucursal: string }) {
   const { sesion } = useSesion();
   const token = sesion?.token ?? '';
   const consultas = useQueryClient();
@@ -59,9 +62,11 @@ function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: string; s
   const [errorAccion, setErrorAccion] = useState<{ id: string; mensaje: string } | null>(null);
   const [porCobrar, setPorCobrar] = useState<Pedido | null>(null);
   const cancelarCobro = useCallback(() => setPorCobrar(null), []);
-  const [porCancelar, setPorCancelar] = useState<Pedido | null>(null);
+  // Sólo el id: el pedido del diálogo se deriva de la lista viva, así que un cobro o una cancelación de otra caja
+  // se reflejan en él (018/RF-03) y, si el pedido desaparece, el diálogo se cierra.
+  const [idPorCancelar, setIdPorCancelar] = useState<string | null>(null);
   const [aviso, setAviso] = useState<AvisoCancelacion | null>(null);
-  const volverDeCancelar = useCallback(() => setPorCancelar(null), []);
+  const volverDeCancelar = useCallback(() => setIdPorCancelar(null), []);
 
   const tablero = useQuery({ queryKey: clave, queryFn: () => obtenerCaja(token, slugRestaurante, sucursal) });
 
@@ -78,18 +83,27 @@ function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: string; s
       cancelarPedido(token, slugRestaurante, sucursal, pedido.id, { motivo, detalle }),
     onMutate: () => setErrorAccion(null),
     onSuccess: (respuesta, { pedido }) =>
-      setAviso({ numero: pedido.numero, telefono: pedido.telefonoCliente, avisoEnviado: respuesta.avisoEnviado }),
+      setAviso({
+        numero: pedido.numero,
+        telefono: pedido.telefonoCliente,
+        avisoEnviado: respuesta.avisoEnviado,
+        devolver: respuesta.pagado ? pedido.total : undefined,
+      }),
     onError: (e, { pedido }) => setErrorAccion({ id: pedido.id, mensaje: mensajeDeAccion(e) }),
     onSettled: () => {
-      setPorCancelar(null);
+      setIdPorCancelar(null);
       return consultas.invalidateQueries({ queryKey: clave });
     },
   });
 
   const pedidos = tablero.data?.pedidos;
+  const porCancelar = idPorCancelar === null ? undefined : pedidos?.find((p) => p.id === idPorCancelar);
   useEffect(() => {
     if (errorAccion && pedidos && !pedidos.some((p) => p.id === errorAccion.id)) setErrorAccion(null);
   }, [pedidos, errorAccion]);
+  useEffect(() => {
+    if (idPorCancelar !== null && pedidos && !pedidos.some((p) => p.id === idPorCancelar)) setIdPorCancelar(null);
+  }, [pedidos, idPorCancelar]);
 
   const avisoCancelacion = aviso && (
     <div role="status" className={estilos.avisoCancelacion}>
@@ -127,7 +141,7 @@ function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: string; s
             error={errorAccion?.id === pedido.id ? errorAccion.mensaje : undefined}
             onCobrar={() => setPorCobrar(pedido)}
             onEntregar={() => accion.mutate({ id: pedido.id, tipo: 'entrega' })}
-            onCancelar={() => setPorCancelar(pedido)}
+            onCancelar={() => setIdPorCancelar(pedido.id)}
           />
         ))}
       </div>
