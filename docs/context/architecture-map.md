@@ -708,3 +708,14 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   "Pedido #{numero} cancelado".
 - Concurrencia: la expiración masiva (`PedidoRepository.ExpirarPendientesAsync`, `ExecuteUpdate`) cambia `xmin`; la cancelación del cliente que
   leyó antes choca al guardar, recarga, ve `Expirada` y responde 409 (prueba `CancelacionClienteConcurrenciaTests`, PostgreSQL real).
+
+## Aviso de orden lista (feature 020)
+
+- `Pedido.AvisoListaFallido` (Domain, `MarcarAvisoListaFallido()`) con la columna `aviso_lista_fallido` (migración `AgregarAvisoListaFallido`,
+  falso por defecto).
+- `MarcarListaHandler` (`Application/Features/Tablero/Acciones`): tras `AccionTablero.AplicarAsync` y sólo si hubo cambio, envía por
+  `IEnviadorWhatsApp` el texto de `MensajeLista.Texto(nombre, numero)` desde el número de la sucursal; si devuelve `false` o lanza, registra
+  sólo el id del pedido y llama a `AccionTablero.MarcarAsync`. La respuesta (`AccionTableroDto`) se toma antes y no cambia (017).
+- `AccionTablero.MarcarAsync(id, marca)`: marca sin cambiar estado ni pago, con un reintento por `xmin`, aviso `actualizado` y sin lanzar.
+- `ObtenerTableroCajaHandler` mapea `PedidoCajaDto.AvisoListaFallido` → JSON `avisoListaFallido` en `GET …/tablero/caja`.
+- Pruebas: `Restaurante.WebApi.Tests/Tablero/AvisoListaTableroTests` (`FabricaApi.WhatsApp`, `EnviadorWhatsAppPrueba`).

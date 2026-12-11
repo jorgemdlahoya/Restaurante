@@ -19,5 +19,6 @@ public sealed class ObtenerTableroCajaHandler(IPedidoRepository pedidos)
 
     private static PedidoCajaDto Mapear(Pedido p) => new(
         p.Id, p.Numero, p.Canal.ToString(), p.Estado.ToString(), p.CreadoEn, p.NombreCliente, p.TelefonoCliente,
-        p.Total, p.Pagado, p.PagadoEn);
+        p.Total, p.Pagado, p.PagadoEn,
+        p.AvisoListaFallido);
 }

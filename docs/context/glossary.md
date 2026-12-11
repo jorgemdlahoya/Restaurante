@@ -343,7 +343,7 @@ fallo de una vuelta se registra y no lo detiene).
 - **TableroCocinaDto / TableroCajaDto** (017/RF-01, RF-02, RF-03, RF-10, RF-11): `GET /api/r/{slug}/s/{sucursal}/tablero/cocina` →
   `{ zonaHoraria, pedidos: [{ id, numero, canal, estado, creadoEn, lineas: [{ cantidad, nombrePlatillo, nombreVariante, opciones: [{ nombreGrupo,
   nombreOpcion }] }] }] }` (pedidos `Confirmada` y `EnPreparacion`; administradores y cocinero, cajero 403) y `GET …/tablero/caja` →
-  `{ zonaHoraria, pedidos: [{ id, numero, canal, estado, creadoEn, nombreCliente, telefonoCliente, total, pagado, pagadoEn }] }` (`Confirmada`,
+  `{ zonaHoraria, pedidos: [{ id, numero, canal, estado, creadoEn, nombreCliente, telefonoCliente, total, pagado, pagadoEn, avisoListaFallido }] }` (`Confirmada`,
   `EnPreparacion`, `ListaParaEntrega`; administradores y cajero, cocinero 403). Orden por `creadoEn` ascendente y sin acotar por día; `canal` y
   `estado` como nombre del enum; 401 sin token y 404 `Sucursal no disponible` si la sucursal no es del personal.
 - **TableroHub / PedidoCambio** (017/RF-18, RF-19, RF-20, RNF-02, RNF-03): hub SignalR en `/api/r/{slug}/s/{sucursal}/tablero/tiempo-real`
@@ -363,3 +363,10 @@ fallo de una vuelta se registra y no lo detiene).
   `Otro`) llega como texto exacto del enum (`CancelacionPeticion.MotivoComoEnum`: ausente → nulo, desconocido → valor fuera del enum; ambos los
   rechaza el validador con 400 en `motivo`). Textos guardados (`TextosMotivoCancelacion`): `Se agotó un ingrediente`, `El cliente lo pidió`,
   `Pedido duplicado`, `La sucursal no puede atenderlo` y, con `Otro`, el `detalle` recortado (1–200). Cliente: `Cancelado por el cliente`.
+- **Aviso de orden lista** (020/RF-01, RF-04): al marcar Lista (`POST …/tablero/pedidos/{id}/lista`) y sólo si el pedido cambió, el cliente recibe
+  por WhatsApp, desde el número de la sucursal, `¡Hola {nombre}! Tu orden #{numero} está lista. Ya puedes pasar a recogerla.`
+  (`MensajeLista.Texto(nombre, numero)`). Un doble clic envía un solo mensaje; la respuesta a Cocina es la de 017 aunque el envío falle.
+- **Aviso de lista fallido** (020/RF-05, RF-06): `Pedido.AvisoListaFallido` (columna `aviso_lista_fallido`, falso por defecto) se enciende si el
+  envío devuelve `false` o lanza, mediante `AccionTablero.MarcarAsync(id, marca)` (con un reintento, aviso `actualizado`, sin lanzar nunca; un
+  fallo se registra sólo con el id). `GET …/tablero/caja` lo devuelve como `avisoListaFallido`; Caja muestra `⚠ No se pudo avisar por WhatsApp —
+  vocear al cliente` sólo en `ListaParaEntrega`.

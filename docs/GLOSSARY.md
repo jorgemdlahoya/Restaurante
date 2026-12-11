@@ -836,7 +836,7 @@ Consultas del tablero de una sucursal (017/RF-01, RF-02, RF-03, RF-10, RF-11), a
 `TableroCocinaDto(ZonaHoraria, Pedidos: PedidoCocinaDto(Id, Numero, Canal, Estado, CreadoEn, Lineas: LineaCocinaDto(Cantidad, NombrePlatillo,
 NombreVariante, Opciones: OpcionCocinaDto(NombreGrupo, NombreOpcion))))` con los pedidos `Confirmada` y `EnPreparacion`, sin cliente ni importes
 (`administrador_general`, `administrador_sucursal`, `cocinero`; el cajero recibe 403). `GET …/tablero/caja` → `TableroCajaDto(ZonaHoraria, Pedidos:
-PedidoCajaDto(Id, Numero, Canal, Estado, CreadoEn, NombreCliente, TelefonoCliente, Total, Pagado, PagadoEn))` con `Confirmada`, `EnPreparacion` y
+PedidoCajaDto(Id, Numero, Canal, Estado, CreadoEn, NombreCliente, TelefonoCliente, Total, Pagado, PagadoEn, AvisoListaFallido))` con `Confirmada`, `EnPreparacion` y
 `ListaParaEntrega`, sin líneas (`administrador_general`, `administrador_sucursal`, `cajero`; el cocinero recibe 403). `Canal` y `Estado` salen
 como nombre del enum. Sin token 401; sucursal no asignada, inactiva o de otro restaurante 404 `Sucursal no disponible`. Query/handler:
 `ObtenerTableroCocinaQuery`/`ObtenerTableroCocinaHandler` y `ObtenerTableroCajaQuery`/`ObtenerTableroCajaHandler` (`Application/Features/Tablero/`),
@@ -873,3 +873,16 @@ lo envía como su nombre exacto en `motivo`: `IngredienteAgotado` → `Se agotó
 caracteres, `Pedido.MaxMotivoCancelacion`). `TextosMotivoCancelacion` da el texto y el mensaje. Un motivo ausente o desconocido lo rechaza el
 validador con 400 (error en `motivo`). El cliente siempre guarda `Cancelado por el cliente` (`Pedido.MotivoCanceladoPorCliente`). Ningún log ni
 aviso en tiempo real lleva el motivo (sólo el id del pedido).
+
+## Aviso de orden lista / Aviso de lista fallido (MensajeLista, AccionTablero.MarcarAsync)
+
+Aviso de orden lista (020): cuando Cocina marca un pedido como lista (`POST …/tablero/pedidos/{id}/lista`), el sistema escribe al cliente por
+WhatsApp desde el número de la sucursal `¡Hola {nombre}! Tu orden #{numero} está lista. Ya puedes pasar a recogerla.` (`MensajeLista.Texto(nombre,
+numero)`, `Application/Features/Tablero/Acciones`). Se envía sólo si el pedido cambió de estado: marcar Lista dos veces seguidas manda un solo
+mensaje. La respuesta a Cocina es siempre la de 017, también si el envío falla.
+
+Aviso de lista fallido: marca `Pedido.AvisoListaFallido` (columna `aviso_lista_fallido`, falso por defecto y en pedidos anteriores a la migración)
+que se enciende cuando el envío devuelve `false` o lanza. `AccionTablero.MarcarAsync(id, marca)` guarda esa marca sin el token de la petición, con un
+reintento y aviso `actualizado` a los tableros, y nunca lanza: un fallo al guardar se registra sólo con el id del pedido. `GET …/tablero/caja` lo
+expone como `avisoListaFallido` en cada `PedidoCajaDto`; Caja muestra `⚠ No se pudo avisar por WhatsApp — vocear al cliente` únicamente en pedidos
+`ListaParaEntrega` con la marca. Ningún log lleva nombre, teléfono, texto ni la excepción del enviador (Art. 1.5).
