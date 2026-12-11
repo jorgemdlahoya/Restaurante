@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.Impresion;
 using Restaurante.Application.Features.Pedidos.Verificacion;
 using Restaurante.Domain.Pedidos;
 
@@ -13,7 +14,9 @@ namespace Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 /// (409 «Pide un código nuevo») → verificar: correcto confirma y guarda pedido y verificación juntos (200); incorrecto
 /// guarda el intento y responde 400; vencido responde 409 sin descontar (016/RF-05..RF-08, RF-13, RF-14).
 /// Sólo la confirmación que pasa de <c>PendienteConfirmacion</c> a <c>Confirmada</c>, ya guardada, avisa
-/// <see cref="TipoCambioTablero.Nuevo"/> a los tableros de la sucursal del pedido (017/RF-18).
+/// <see cref="TipoCambioTablero.Nuevo"/> a los tableros de la sucursal del pedido (017/RF-18). En esa misma transición
+/// agrega los trabajos de impresión (uno por estación atendida) junto con el pedido, en una sola transacción, y,
+/// ya guardado, avisa a la cola de impresión si se creó alguno (021/RF-10..RF-12, RF-19, RF-20).
 /// Ante un conflicto de concurrencia recarga y repite todo hasta <see cref="MaxRecargas"/> veces; después, 409
 /// «Inténtalo de nuevo» (016/RNF-02). Si al repetir el pedido ya está <c>Expirada</c> o <c>Confirmada</c>, el orden de
 /// arriba da la respuesta coherente con lo que quedó guardado.
@@ -31,6 +34,8 @@ public sealed class ConfirmarPedidoWebHandler(
     IVerificacionPedidoRepository verificaciones,
     IReloj reloj,
     INotificadorTablero notificador,
+    CreadorTrabajosImpresion trabajosImpresion,
+    INotificadorImpresion notificadorImpresion,
     ILogger<ConfirmarPedidoWebHandler> logger)
     : IRequestHandler<ConfirmarPedidoWebCommand, PedidoConfirmadoDto>
 {
@@ -63,8 +68,15 @@ public sealed class ConfirmarPedidoWebHandler(
         {
             case TipoResultadoVerificacion.Correcto:
                 pedido.Confirmar();
+                // Sólo en la transición real (el 200 de un pedido ya confirmado sale antes): jobs y pedido, juntos (021/RF-10..RF-12).
+                var trabajosCreados = await trabajosImpresion.AgregarAsync(pedido, ct);
                 await verificaciones.GuardarCambiosAsync(ct);
                 await AvisarTableroAsync(pedido);
+                if (trabajosCreados.Count > 0)
+                {
+                    await AvisarImpresionAsync(pedido);
+                }
+
                 return Dto(pedido);
             case TipoResultadoVerificacion.Incorrecto:
                 await verificaciones.GuardarCambiosAsync(ct);
@@ -97,6 +109,24 @@ public sealed class ConfirmarPedidoWebHandler(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "No se pudo avisar al tablero del pedido confirmado {PedidoId}", pedido.Id);
+        }
+    }
+
+    /// <summary>
+    /// Avisa a los teléfonos de impresión de la sucursal que hay un pedido nuevo con trabajos, ya guardado (021/RF-19).
+    /// Sin el token de la petición, como el aviso a los tableros; un fallo sólo se registra (id del pedido) y la
+    /// confirmación responde igual (021/RF-20).
+    /// </summary>
+    private async Task AvisarImpresionAsync(Pedido pedido)
+    {
+        try
+        {
+            await notificadorImpresion.NuevoPedidoGuardadoAsync(
+                pedido.RestauranteId, pedido.SucursalId, pedido.Id, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "No se pudo avisar a los teléfonos de impresión del pedido {PedidoId}", pedido.Id);
         }
     }
 

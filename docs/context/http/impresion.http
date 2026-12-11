@@ -1,0 +1,120 @@
+@baseUrl = http://localhost:5000
+@slug = la-esquina
+@sucursal = centro
+# Autocontenido: la petición "login" de abajo produce @token. Ejecútala primero, con las credenciales de un
+# administrador general o de un administrador de sucursal asignado a la sucursal. Sustituir los marcadores sólo en
+# local; no commitear datos reales ni códigos de vinculación.
+
+### Iniciar sesión. Produce el token de este archivo.
+# @name login
+POST {{baseUrl}}/api/r/{{slug}}/auth/login
+Content-Type: application/json
+
+{
+  "nombreUsuario": "<NOMBRE_USUARIO>",
+  "contrasena": "<CONTRASENA>"
+}
+
+### Token capturado para las peticiones siguientes
+@token = {{login.response.body.$.token}}
+
+### Impresoras (feature 021). Roles: administrador general y administrador de sucursal; cajero y cocinero reciben 403,
+# sin sesión 401. Una sucursal no asignada, inactiva o de otro restaurante recibe 404 "Sucursal no disponible".
+
+### Listar impresoras (021/RF-01, RF-07).
+# Responde 200 con [{ id, nombre, ancho: 58|80, estaciones: ["Mostrador","Cocina"] }], por nombre sin distinguir
+# mayúsculas. Nunca incluye el código de vinculación.
+GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresoras
+Authorization: Bearer {{token}}
+
+### Registrar una impresora (021/RF-02, RF-03).
+# Responde 201 con Location y { id, nombre, ancho, estaciones, codigoVinculacion }. El código (43 caracteres) se muestra
+# una sola vez: cópialo ahora en la app de impresión; no se vuelve a mostrar. `ancho` es 58 u 80 (58 si se omite);
+# `estaciones` lleva al menos una de "Mostrador" o "Cocina".
+# 400 "Datos inválidos" con errores por campo (nombre, ancho, estaciones); 409 si el nombre ya existe en la sucursal.
+# @name crear
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresoras
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Barra",
+  "ancho": 58,
+  "estaciones": ["Mostrador", "Cocina"]
+}
+
+### Id de la impresora creada
+@impresoraId = {{crear.response.body.$.id}}
+
+### Editar una impresora (021/RF-04).
+# Responde 200 con { id, nombre, ancho, estaciones } sin código; el código de vinculación no cambia.
+PUT {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresoras/{{impresoraId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Barra principal",
+  "ancho": 80,
+  "estaciones": ["Mostrador"]
+}
+
+### Regenerar el código de vinculación (021/RF-05).
+# Responde 200 con { id, nombre, ancho, estaciones, codigoVinculacion }. El código anterior deja de valer y el
+# teléfono no imprime hasta capturar el nuevo; el nuevo se muestra una sola vez.
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresoras/{{impresoraId}}/codigo
+Authorization: Bearer {{token}}
+
+### Dar de baja una impresora (021/RF-06).
+# Responde 204. Borrado lógico: el teléfono deja de imprimir y el nombre queda libre. Una impresora de otra sucursal o
+# de otro restaurante, o ya dada de baja, responde 404.
+DELETE {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresoras/{{impresoraId}}
+Authorization: Bearer {{token}}
+
+### ---------------------------------------------------------------------------------------------------------------------
+### Cola del teléfono (feature 021, RF-13 a RF-18). La app de impresión se autentica SÓLO con el código de vinculación en
+# la cabecera X-Codigo-Dispositivo (esquema "Dispositivo"); un token de usuario no sirve aquí y el código no sirve en
+# ningún otro endpoint. Sin código, con uno desconocido, anterior a regenerar, de una impresora dada de baja o de otra
+# sucursal: 401 "Dispositivo no autorizado" (sin decir el motivo). Sustituye el marcador sólo en local; nunca commitees
+# un código real.
+@codigo = <CODIGO_VINCULACION>
+
+### Listar los trabajos disponibles (021/RF-14).
+# Responde 200 con [{ id, pedidoId, numeroOrden, estacion: "Mostrador"|"Cocina", estado, intentos }]: trabajos
+# Pendiente, Fallido o Enviado con un reclamo de hace más de 2 minutos, de las estaciones que atiende la impresora, del
+# más antiguo al más reciente.
+# @name trabajos
+GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresion/trabajos
+X-Codigo-Dispositivo: {{codigo}}
+
+### Id del primer trabajo disponible
+@trabajoId = {{trabajos.response.body.$[0].id}}
+
+### Reclamar un trabajo (021/RF-15, RF-16).
+# Responde 200 con el trabajo Enviado a nombre de esta impresora (intentos + 1); repetirlo responde 200 sin cambios.
+# 409 "El trabajo ya lo tomó otro dispositivo." si otra impresora lo tiene vigente, ya se imprimió o ganó un reclamo
+# simultáneo. Un trabajo de otra sucursal o de una estación que la impresora no atiende responde 404.
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresion/trabajos/{{trabajoId}}/reclamo
+X-Codigo-Dispositivo: {{codigo}}
+
+### Informar el resultado (021/RF-17).
+# `impreso`: true → Impreso, false → Fallido (vuelve a la cola). Responde 200 con el trabajo; repetir el mismo resultado
+# responde 200 sin cambios. 409 "El trabajo no está reclamado por este dispositivo." si no está Enviado a su nombre;
+# 400 "Datos inválidos" si falta `impreso`; 404 como en el reclamo.
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresion/trabajos/{{trabajoId}}/resultado
+X-Codigo-Dispositivo: {{codigo}}
+Content-Type: application/json
+
+{
+  "impreso": true
+}
+
+### Negociación del hub de tiempo real del teléfono (021/RF-19, RF-20).
+# El cliente de SignalR la hace solo; aquí sirve para comprobar acceso. Se autentica con `X-Codigo-Dispositivo` (no con
+# JWT): sin cabecera o con un código no vigente de esta sucursal responde 401 "Dispositivo no autorizado"; sucursal
+# ajena 404. Después la conexión recibe el evento "NuevoPedidoGuardado" { pedidoId } cuando se confirma un pedido web
+# de esta sucursal que creó trabajos de impresión; el teléfono consulta entonces su cola con GET …/impresion/trabajos.
+# Limitación conocida: la autenticación ocurre solo al conectar; un teléfono dado de baja o con el código regenerado
+# que ya esté conectado sigue recibiendo el evento (solo un id de pedido, sin acceso a la cola por HTTP) hasta que se
+# desconecte. Cerrar esas conexiones queda diferido (PRN-03).
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/impresion/tiempo-real/negotiate?negotiateVersion=1
+X-Codigo-Dispositivo: {{codigo}}

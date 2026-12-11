@@ -5,6 +5,7 @@ import { MENSAJE_SIN_SUCURSALES } from './LoginRestaurante';
 import type { Rol } from '../api/auth';
 import { RutaProtegida } from '../rutas/RutaProtegida';
 import { useSesion } from '../sesion/ProveedorSesion';
+import { ROLES_IMPRESORAS } from '../impresoras/ImpresorasPagina';
 import { ROLES_CAJA } from '../tablero/TableroCajaPagina';
 import { ROLES_COCINA } from '../tablero/TableroCocinaPagina';
 import type { Identidad } from './api';
@@ -71,6 +72,12 @@ function ContenidoInicio({ identidad }: { identidad: Identidad }) {
           {ROLES_CAJA.includes(sesion.rol) && (
             <Link className={estilos.enlace} to={`/r/${identidad.slug}/tablero/caja`}>
               Caja
+            </Link>
+          )}
+          {/* 021/RF-09: las impresoras de la sucursal, sólo para los administradores. */}
+          {ROLES_IMPRESORAS.includes(sesion.rol) && (
+            <Link className={estilos.enlace} to={`/r/${identidad.slug}/impresoras`}>
+              Impresoras
             </Link>
           )}
           {gestionaUsuarios && (

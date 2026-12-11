@@ -106,6 +106,9 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
 
     public AlmacenDisponibilidad Disponibilidad { get; } = new();
 
+    /// <summary>Impresoras y trabajos de impresión (021) compartidos por todas las peticiones.</summary>
+    public AlmacenImpresion Impresion { get; } = new();
+
     /// <summary>Pedidos y consentimientos (015) compartidos por todas las peticiones.</summary>
     public AlmacenPedidos Pedidos { get; } = new();
 
@@ -346,6 +349,12 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
             servicios.AddScoped<ICierreTemporalRepository>(sp =>
                 new CierreTemporalRepositoryEnMemoria(
                     Cierres, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
+            servicios.RemoveAll<IDispositivoImpresionRepository>();
+            servicios.AddScoped<IDispositivoImpresionRepository>(sp => new DispositivoImpresionRepositoryEnMemoria(
+                Impresion, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
+            servicios.RemoveAll<ITrabajoImpresionRepository>();
+            servicios.AddScoped<ITrabajoImpresionRepository>(sp => new TrabajoImpresionRepositoryEnMemoria(
+                Impresion, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
             servicios.RemoveAll<IRestauranteRepository>();
             servicios.AddSingleton<IRestauranteRepository>(Restaurantes);
             servicios.RemoveAll<IPedidoRepository>();

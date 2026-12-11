@@ -66,6 +66,8 @@ app.UseAuthorization();
 app.MapControllers();
 // Avisos en tiempo real del tablero de la sucursal (017/RF-18); el token también en ?access_token= (RNF-02).
 app.MapHub<TableroHub>(TableroHub.Ruta);
+// Avisos a los teléfonos de impresión (021/RF-19); se autentican con el código en la cabecera X-Codigo-Dispositivo.
+app.MapHub<ImpresionHub>(ImpresionHub.Ruta);
 app.MapHealthChecks("/health"); // anónimo (RF-07): no es una acción de controller.
 
 // 3. Migraciones (opcionales) y administrador inicial.

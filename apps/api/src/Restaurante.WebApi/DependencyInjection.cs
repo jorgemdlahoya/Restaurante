@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.IdentityModel.Tokens;
@@ -59,8 +60,13 @@ public static partial class DependencyInjection
         // Avisos en tiempo real de los tableros (017/RF-18): TableroHub + notificador que nunca lanza (RF-20).
         services.AddSignalR();
         services.AddSingleton<INotificadorTablero, NotificadorTableroSignalR>();
-        // [Authorize] del hub (sólo lo usa TableroHub; los controllers siguen con [RequiereRol]).
+        // Avisos a los teléfonos de impresión (021/RF-19): ImpresionHub + notificador que nunca lanza (RF-20).
+        services.AddSingleton<INotificadorImpresion, NotificadorImpresionSignalR>();
+        // [Authorize] del hub y de la cola del teléfono (ImpresionController, esquema Dispositivo); los demás controllers
+        // siguen con [RequiereRol].
         services.AddAuthorization();
+        // Impresora autenticada con su código de vinculación (021/RF-13): la leen los handlers de la cola del teléfono.
+        services.AddScoped<IDispositivoActual, DispositivoActual>();
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -96,7 +102,10 @@ public static partial class DependencyInjection
                         return Task.CompletedTask;
                     },
                 };
-            });
+            })
+            // Código de vinculación del teléfono (021/RF-13). No es el esquema por defecto: sólo lo evalúan los
+            // endpoints que lo piden en [Authorize(AuthenticationSchemes = "Dispositivo")].
+            .AddScheme<AuthenticationSchemeOptions, AutenticacionDispositivo>(AutenticacionDispositivo.Esquema, null);
 
         return services;
     }
@@ -124,8 +133,16 @@ public static partial class DependencyInjection
                 BearerFormat = "JWT",
                 Description = "Token JWT obtenido en POST /api/r/{slug}/auth/login o /api/plataforma/auth/login.",
             });
-            // Sin requisito global: lo añade sólo a las acciones con [RequiereRol].
+            o.AddSecurityDefinition(RequisitoDispositivoOperationFilter.EsquemaDispositivo, new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.ApiKey,
+                In = ParameterLocation.Header,
+                Name = AutenticacionDispositivo.Cabecera,
+                Description = "Código de vinculación de la impresora (app de impresión), mostrado al crearla o regenerarlo.",
+            });
+            // Sin requisito global: lo añade sólo a las acciones con [RequiereRol] o con el esquema Dispositivo.
             o.OperationFilter<RequisitoBearerOperationFilter>();
+            o.OperationFilter<RequisitoDispositivoOperationFilter>();
         });
 
         return services;

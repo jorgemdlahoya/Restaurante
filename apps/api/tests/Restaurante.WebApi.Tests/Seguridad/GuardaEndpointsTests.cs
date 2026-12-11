@@ -1,6 +1,8 @@
 using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Restaurante.WebApi.Filtros;
+using Restaurante.WebApi.Seguridad;
 using Restaurante.WebApi.Tests.Infraestructura;
 
 namespace Restaurante.WebApi.Tests.Seguridad;
@@ -18,9 +20,12 @@ public class GuardaEndpointsTests
                 .Select(m => $"{t.FullName}.{m.Name}"))
             .ToList();
 
+    // El esquema Dispositivo (021/RF-13) también es una decisión explícita: sólo la app de impresión con su código.
     private static bool TieneDecision(MemberInfo miembro) =>
         miembro.IsDefined(typeof(RequiereRolAttribute), inherit: true)
-        || miembro.IsDefined(typeof(EndpointAnonimoAttribute), inherit: true);
+        || miembro.IsDefined(typeof(EndpointAnonimoAttribute), inherit: true)
+        || miembro.GetCustomAttributes<AuthorizeAttribute>(inherit: true)
+            .Any(a => a.AuthenticationSchemes == AutenticacionDispositivo.Esquema);
 
     [Fact(DisplayName = "001/RF-05: todo endpoint de la API exige rol salvo los anónimos permitidos")]
     public void Todo_endpoint_exige_rol_salvo_los_anonimos_permitidos()
@@ -29,7 +34,7 @@ public class GuardaEndpointsTests
 
         Assert.True(
             infractores.Count == 0,
-            "Endpoints sin [RequiereRol] ni [EndpointAnonimo]: " + string.Join(", ", infractores));
+            "Endpoints sin [RequiereRol], [EndpointAnonimo] ni [Authorize(AuthenticationSchemes = \"Dispositivo\")]: " + string.Join(", ", infractores));
     }
 
     [Fact(DisplayName = "001/RF-05: la guarda detecta un endpoint sin rol ni marca anónima")]
