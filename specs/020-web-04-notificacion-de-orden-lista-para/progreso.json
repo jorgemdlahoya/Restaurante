@@ -1,0 +1,30 @@
+{
+  "tareas": {
+    "T-01": {
+      "estado": "hecha",
+      "fecha": "2026-12-11T04:41:12",
+      "commit": "f0c47ff40d63f27dc6809c019d0a230de27b72cc"
+    },
+    "T-02": {
+      "estado": "hecha",
+      "fecha": "2026-12-11T05:01:33",
+      "commit": "fd2ff026aeb4d7e4ed193bcc5ea1e39ca998a812"
+    },
+    "T-03": {
+      "estado": "hecha",
+      "fecha": "2026-12-11T05:11:57",
+      "commit": "39fdfb69aed5fdf468907cfc1b59c4cdfdf5d36d"
+    },
+    "T-04": {
+      "estado": "hecha",
+      "fecha": "2026-12-11T05:21:05",
+      "commit": "a26ffaaa249e58054703a3812a1bdd81cb461a4c"
+    },
+    "T-05": {
+      "estado": "hecha",
+      "fecha": "2026-12-11T12:11:23",
+      "commit": "811805f5cd0a347794809059135c1f67fa34ce2d"
+    }
+  },
+  "aceptadas": {}
+}

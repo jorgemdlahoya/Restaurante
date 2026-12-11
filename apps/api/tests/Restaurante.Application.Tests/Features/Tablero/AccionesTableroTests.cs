@@ -19,17 +19,24 @@ public sealed class AccionesTableroTests
     private readonly LoggerGrabador<AccionTablero> _log = new();
     private readonly RelojFijoProveedor _tiempo = new(Ahora);
     private readonly AccionTablero _accion;
+    private readonly SucursalRepositoryEnMemoria _sucursales;
+    private readonly Guid _sucursalId;
 
     public AccionesTableroTests()
     {
         _repo = new PedidoRepositoryEnMemoria(_almacen);
         _accion = new AccionTablero(_repo, _notificador, _log);
+        var restauranteId = Guid.NewGuid();
+        _sucursales = new SucursalRepositoryEnMemoria(new ContextoRestauranteFalso(restauranteId));
+        var sucursal = SucursalesDePrueba.Crear(restauranteId, "centro", "Centro", "CEN", "+525599990000");
+        _sucursales.Sucursales.Add(sucursal);
+        _sucursalId = sucursal.Id;
     }
 
     private Pedido Sembrar(EstadoPedido estado, bool pagado = false)
     {
         var variante = new VarianteOfrecida(Guid.NewGuid(), Guid.NewGuid(), "Tacos", "Orden", false, 130m, []);
-        var pedido = Pedido.Crear(Guid.NewGuid(), Guid.NewGuid(), 1, new DateOnly(2026, 12, 8), CanalPedido.Web,
+        var pedido = Pedido.Crear(Guid.NewGuid(), _sucursalId, 1, new DateOnly(2026, 12, 8), CanalPedido.Web,
             "Ana López", "+525512345678", [new LineaValidada(variante, [], 1, 130m)], Guid.NewGuid(), Creado);
         if (pagado)
         {
@@ -65,7 +72,7 @@ public sealed class AccionesTableroTests
     {
         var pedido = Sembrar(EstadoPedido.EnPreparacion);
 
-        var dto = await new MarcarListaHandler(_accion)
+        var dto = await new MarcarListaHandler(_accion, _sucursales, new EnviadorWhatsAppPrueba(), new LoggerGrabador<MarcarListaHandler>())
             .Handle(new MarcarListaCommand(pedido.Id), CancellationToken.None);
 
         Assert.Equal("ListaParaEntrega", dto.Estado);
@@ -107,7 +114,7 @@ public sealed class AccionesTableroTests
     public async Task Pedido_inexistente_lanza_no_encontrado()
     {
         await Assert.ThrowsAsync<NoEncontradoException>(() =>
-            new MarcarListaHandler(_accion).Handle(new MarcarListaCommand(Guid.NewGuid()), CancellationToken.None));
+            new MarcarListaHandler(_accion, _sucursales, new EnviadorWhatsAppPrueba(), new LoggerGrabador<MarcarListaHandler>()).Handle(new MarcarListaCommand(Guid.NewGuid()), CancellationToken.None));
 
         Assert.Empty(_notificador.Avisos);
     }

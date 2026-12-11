@@ -95,8 +95,8 @@ public sealed class AccionesTableroTests : IDisposable
         Assert.Equal(JsonValueKind.Null, json.GetProperty("pagadoEn").ValueKind);
     }
 
-    [Fact(DisplayName = "017/RF-07: POST lista pasa a Lista para entregar y no envía nada al cliente")]
-    public async Task Lista_no_envia_nada_al_cliente()
+    [Fact(DisplayName = "017/RF-07: POST lista pasa a Lista para entregar")]
+    public async Task Lista_pasa_a_lista_para_entregar()
     {
         var pedido = Sembrar(_restaurante, _centro, EstadoPedido.EnPreparacion);
 
@@ -105,7 +105,6 @@ public sealed class AccionesTableroTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
         Assert.Equal("ListaParaEntrega", (await LeerAsync(respuesta)).GetProperty("estado").GetString());
-        Assert.Empty(_fabrica.WhatsApp.Mensajes);
     }
 
     [Fact(DisplayName = "017/RF-13: POST pago fija pagado y pagadoEn y repetirlo conserva la hora")]

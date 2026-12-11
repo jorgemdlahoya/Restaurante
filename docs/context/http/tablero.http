@@ -31,7 +31,9 @@ Authorization: Bearer {{token}}
 ### Tablero de Caja (017/RF-10, RF-11, RF-03).
 # Roles: administrador general, administrador de sucursal y cajero; el cocinero recibe 403, sin sesión 401.
 # Responde 200 con { zonaHoraria, pedidos: [{ id, numero, canal, estado, creadoEn, nombreCliente, telefonoCliente,
-#   total, pagado, pagadoEn }] }. Pedidos Confirmada, EnPreparacion y ListaParaEntrega de la sucursal, de cualquier
+#   total, pagado, pagadoEn, avisoListaFallido }] }. `avisoListaFallido` (020/RF-06) es true si el WhatsApp de orden
+#   lista no llegó al cliente (Caja muestra "⚠ No se pudo avisar por WhatsApp — vocear al cliente" sólo en
+#   ListaParaEntrega); false por defecto, también en pedidos anteriores a la migración. Pedidos Confirmada, EnPreparacion y ListaParaEntrega de la sucursal, de cualquier
 # día, por creadoEn ascendente. No incluye líneas. Mismo 404 por sucursal que Cocina.
 GET {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/caja
 Authorization: Bearer {{token}}
@@ -56,7 +58,11 @@ POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/prep
 Authorization: Bearer {{token}}
 
 ### Cocina: marcar lista para entregar (017/RF-07, RF-08).
-# Mismos roles y errores. En preparación → Lista para entregar; no escribe nada al cliente.
+# Mismos roles y errores. En preparación → Lista para entregar y envía al cliente el WhatsApp de orden lista (020/RF-01):
+# "¡Hola {nombre}! Tu orden #{numero} está lista. Ya puedes pasar a recogerla." Si el envío falla (devuelve false,
+# lanza o no se encuentra la sucursal del pedido), la respuesta sigue siendo la misma 200 de 017 (020/RF-04) y el pedido
+# queda marcado con avisoListaFallido (020/RF-05); tras guardar la marca se avisa a los tableros en tiempo real
+# (020/RF-08). Repetir la acción no reenvía el mensaje.
 # Un pedido Nuevo responde 400 "El pedido no se puede pasar de Nuevo a Lista para entregar".
 POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/lista
 Authorization: Bearer {{token}}

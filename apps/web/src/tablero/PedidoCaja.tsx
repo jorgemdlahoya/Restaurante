@@ -4,6 +4,7 @@ import estilos from './PedidoCaja.module.css';
 import { horaEnZona, NOMBRES_CANAL, NOMBRES_ESTADO } from './presentacion';
 
 export const AVISO_COBRA_ANTES = 'Cobra antes de entregar';
+export const AVISO_VOCEAR = '⚠ No se pudo avisar por WhatsApp — vocear al cliente';
 
 type Props = {
   pedido: Pedido;
@@ -17,7 +18,7 @@ type Props = {
   onCancelar: () => void;
 };
 
-/** Un pedido en la vista Caja (017/RF-12, RF-16, RF-17; 018/RF-01). */
+/** Un pedido en la vista Caja (017/RF-12, RF-16, RF-17; 018/RF-01; 020/RF-07). */
 export function PedidoCaja({ pedido, zonaHoraria, ocupado, error, onCobrar, onEntregar, onCancelar }: Props) {
   const lista = pedido.estado === 'ListaParaEntrega';
   const cancelable = pedido.estado === 'Confirmada' || pedido.estado === 'EnPreparacion';
@@ -38,6 +39,11 @@ export function PedidoCaja({ pedido, zonaHoraria, ocupado, error, onCobrar, onEn
         <span>{pedido.telefonoCliente}</span>
       </p>
       <p className={estilos.total}>{formatearPrecio(pedido.total)}</p>
+      {lista && pedido.avisoListaFallido && (
+        <p role="status" className={estilos.avisoVocear}>
+          {AVISO_VOCEAR}
+        </p>
+      )}
       {error && (
         <p role="alert" className={estilos.error}>
           {error}

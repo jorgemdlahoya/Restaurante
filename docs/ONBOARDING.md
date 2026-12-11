@@ -305,6 +305,17 @@ Peticiones de ejemplo en `docs/context/http/tablero.http` y `docs/context/http/p
     - el cliente envía su pedido y, sin escribir el código, lo cancela desde la página (`Cancelar pedido` →
       `Sí, cancelar`): ve `Pedido #1 cancelado` y la Cocina, abierta todo el tiempo, nunca lo muestra (tampoco
       tras recargar). **Requiere `WHATSAPP_MODO_PRUEBAS=true`.**
+  - `avisoLista.spec.ts` (020/RF-01, RF-06): con un restaurante nuevo por prueba, Cocina pulsa `Iniciar preparación`
+    y `Lista`; Caja muestra `Lista para entregar` y no la etiqueta `⚠ No se pudo avisar por WhatsApp — vocear al
+    cliente` (tampoco tras recargar), y `GET /api/r/<slug>/s/centro/tablero/caja` devuelve `avisoListaFallido: false`
+    (el enviador provisional siempre da el envío por aceptado). **Requiere `WHATSAPP_MODO_PRUEBAS=true`.**
+
+  **Cómo comprobar el aviso de orden lista (020) en local:** con la API en marcha, marca un pedido como `Lista` en
+  Cocina y busca en el log de la API la línea `WhatsApp desde <número de la sucursal> a •••NNNN (N caracteres)` (teléfono del cliente
+  enmascarado, sin nombre ni texto): es el aviso `¡Hola {nombre}! Tu orden #{numero} está lista. Ya puedes pasar a
+  recogerla.`. Marcar `Lista` otra vez no genera una segunda línea. La etiqueta `⚠ No se pudo avisar por WhatsApp —
+  vocear al cliente` sólo aparece en Caja, en pedidos `Lista para entregar`, si el envío falla (con el enviador
+  provisional no ocurre); cuando aparece, hay que avisar al cliente a voces.
 
   **La aceptación final (suite `e2e-stack`) necesita el modo de pruebas de WhatsApp encendido en la API del
   servidor donde corre.** En el `.env` de ese servidor pon `WHATSAPP_MODO_PRUEBAS=true` y recrea la API para que lo

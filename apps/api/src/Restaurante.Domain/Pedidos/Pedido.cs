@@ -55,6 +55,13 @@ public sealed class Pedido : IEntidadDeSucursal
     public DateTimeOffset? CanceladoEn { get; private set; }
     public Guid? CanceladoPorUsuarioId { get; private set; }
     public string? MotivoCancelacion { get; private set; }
+
+    /// <summary>Verdadero si el aviso de orden lista por WhatsApp no pudo enviarse (020/RF-05).</summary>
+    public bool AvisoListaFallido { get; private set; }
+
+    /// <summary>Marca el aviso de orden lista como fallido; es idempotente y válido en cualquier estado (020/RF-05).</summary>
+    public void MarcarAvisoListaFallido() => AvisoListaFallido = true;
+
     public IReadOnlyList<LineaPedido> Lineas => _lineas;
 
     /// <summary>Tiempo que el cliente tiene para confirmar el pedido con su código (016/RF-13).</summary>

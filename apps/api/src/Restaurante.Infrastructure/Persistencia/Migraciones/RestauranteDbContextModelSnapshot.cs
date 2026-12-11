@@ -601,6 +601,12 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AvisoListaFallido")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("aviso_lista_fallido");
+
                     b.Property<string>("Canal")
                         .IsRequired()
                         .HasMaxLength(20)

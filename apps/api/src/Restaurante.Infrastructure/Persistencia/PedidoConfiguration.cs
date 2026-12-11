@@ -40,6 +40,9 @@ public sealed class PedidoConfiguration : IEntityTypeConfiguration<Pedido>
         builder.Property(p => p.CanceladoPorUsuarioId).HasColumnName("cancelado_por_usuario_id");
         builder.Property(p => p.MotivoCancelacion).HasColumnName("motivo_cancelacion").HasMaxLength(Pedido.MaxMotivoCancelacion);
 
+        // 020: marca de aviso de orden lista fallido.
+        builder.Property(p => p.AvisoListaFallido).HasColumnName("aviso_lista_fallido").HasDefaultValue(false).IsRequired();
+
         // 016: la carrera confirmar/expirar se resuelve con concurrencia optimista sobre xmin (columna de sistema).
         builder.Property<uint>("xmin").IsRowVersion();
 

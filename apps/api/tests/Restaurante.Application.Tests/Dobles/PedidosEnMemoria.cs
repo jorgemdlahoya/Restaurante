@@ -113,13 +113,13 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
         if (pedido is not null)
         {
             // Como el seguimiento de EF: recuerda lo leído para poder revertirlo con DescartarCambios.
-            _leidos[pedido] = (pedido.Estado, pedido.Pagado, pedido.PagadoEn);
+            _leidos[pedido] = (pedido.Estado, pedido.Pagado, pedido.PagadoEn, pedido.AvisoListaFallido);
         }
 
         return Task.FromResult(pedido);
     }
 
-    private readonly Dictionary<Pedido, (EstadoPedido Estado, bool Pagado, DateTimeOffset? PagadoEn)> _leidos = new();
+    private readonly Dictionary<Pedido, (EstadoPedido Estado, bool Pagado, DateTimeOffset? PagadoEn, bool Aviso)> _leidos = new();
 
     /// <summary>Guardados que chocarán seguidos con <see cref="ConflictoConcurrenciaException"/> (017/RNF-05).</summary>
     public int ChoquesPendientes { get; set; }
@@ -152,8 +152,9 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
 
     public void DescartarCambios()
     {
-        foreach (var (pedido, (estado, pagado, pagadoEn)) in _leidos)
+        foreach (var (pedido, (estado, pagado, pagadoEn, aviso)) in _leidos)
         {
+            typeof(Pedido).GetProperty(nameof(Pedido.AvisoListaFallido))!.SetValue(pedido, aviso);
             typeof(Pedido).GetProperty(nameof(Pedido.Estado))!.SetValue(pedido, estado);
             typeof(Pedido).GetProperty(nameof(Pedido.Pagado))!.SetValue(pedido, pagado);
             typeof(Pedido).GetProperty(nameof(Pedido.PagadoEn))!.SetValue(pedido, pagadoEn);
