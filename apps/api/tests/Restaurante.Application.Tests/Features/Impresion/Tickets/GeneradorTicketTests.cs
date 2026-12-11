@@ -175,4 +175,87 @@ public class GeneradorTicketTests
         Assert.All(renglones[inicio..fin], r => Assert.True(r.Length <= 32, r));
         Assert.Equal("Cliente: " + nombre, string.Join(' ', renglones[inicio..fin].Select(r => r.Trim())));
     }
+
+    [Fact(DisplayName = "022/RF-09: un platillo con emoji y otro con acento NFD dejan su precio terminando en la columna 32")]
+    public void Precio_alineado_con_emoji_y_NFD()
+    {
+        var pedido = Armado(
+        [
+            Linea("Tacos 🌮", "Regular", 45m, 2),
+            Linea("Café de olla", "Regular", 25m, 1),
+            Linea("Agua", "Regular", 15m, 1),
+        ]);
+
+        var renglones = Texto(pedido, EstacionImpresion.Mostrador, AnchoPapel.Mm58).Split('\n');
+
+        Assert.All(renglones, r => Assert.True(r.Length <= 32, r));
+        var conPrecio = renglones
+            .Where(r => (r.Length > 0 && char.IsDigit(r[0])) || r.StartsWith("TOTAL", StringComparison.Ordinal))
+            .ToList();
+        Assert.Equal(4, conPrecio.Count);
+        Assert.All(conPrecio, r =>
+        {
+            Assert.Equal(32, r.Length);
+            Assert.Equal(32, TextoImprimible.Codificar(r).Length); // columnas impresas = Length
+            Assert.Matches(@"\$[\d,]+\.\d\d$", r);
+        });
+        Assert.Contains(renglones, r => r.StartsWith("2 Tacos ? ", StringComparison.Ordinal));
+        Assert.Contains(renglones, r => r.StartsWith("1 Café de olla ", StringComparison.Ordinal));
+    }
+
+    [Fact(DisplayName = "022/RNF-03: el ticket de Mostrador y el de Cocina de 80 mm coinciden con su instantánea")]
+    public void Instantanea_80mm()
+    {
+        const string mostrador =
+            "                SUCURSAL CENTRO\n" +
+            "                   MOSTRADOR\n" +
+            "       ORDEN #12\n" +
+            "Web · 11/12/2026 14:35\n" +
+            "Cliente: Ana López\n" +
+            "------------------------------------------------\n" +
+            "2 Tacos al pastor                         $90.00\n" +
+            "  Orden de 5\n" +
+            "  + Extra queso\n" +
+            "1 Agua de horchata con canela de la       $25.00\n" +
+            "  casa\n" +
+            "  Grande\n" +
+            "------------------------------------------------\n" +
+            "TOTAL                                    $115.00\n" +
+            "IVA incluido: $15.86\n" +
+            "Pago al recoger en caja";
+
+        const string cocina =
+            "                SUCURSAL CENTRO\n" +
+            "                     COCINA\n" +
+            "       ORDEN #12\n" +
+            "Web · 11/12/2026 14:35\n" +
+            "Cliente: Ana López\n" +
+            "------------------------------------------------\n" +
+            "2 Tacos al pastor\n" +
+            "  Orden de 5\n" +
+            "  + Extra queso\n" +
+            "1 Agua de horchata con canela de la casa\n" +
+            "  Grande";
+
+        Assert.Equal(mostrador, Texto(PedidoReferencia(), EstacionImpresion.Mostrador, AnchoPapel.Mm80));
+        var textoCocina = Texto(PedidoReferencia(), EstacionImpresion.Cocina, AnchoPapel.Mm80);
+        Assert.Equal(cocina, textoCocina);
+        Assert.DoesNotContain("$", textoCocina);
+    }
+
+    [Theory(DisplayName = "022/RNF-03: armar y codificar dos veces el mismo pedido da los mismos bytes")]
+    [InlineData(AnchoPapel.Mm58, EstacionImpresion.Mostrador)]
+    [InlineData(AnchoPapel.Mm58, EstacionImpresion.Cocina)]
+    [InlineData(AnchoPapel.Mm80, EstacionImpresion.Mostrador)]
+    [InlineData(AnchoPapel.Mm80, EstacionImpresion.Cocina)]
+    public void Determinista(AnchoPapel ancho, EstacionImpresion estacion)
+    {
+        var pedido = PedidoReferencia();
+
+        var primero = CodificadorEscPos.Codificar(GeneradorTicket.Armar(pedido, Sucursal, estacion, ancho));
+        var segundo = CodificadorEscPos.Codificar(GeneradorTicket.Armar(pedido, Sucursal, estacion, ancho));
+
+        Assert.NotEmpty(primero);
+        Assert.Equal(primero, segundo);
+    }
 }

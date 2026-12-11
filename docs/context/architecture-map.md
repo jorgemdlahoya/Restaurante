@@ -765,7 +765,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `WebApi/Seguridad/AutenticacionDispositivo`: `AuthenticationHandler` del esquema `Dispositivo` (registrado con `AddScheme`; el esquema por defecto sigue
   siendo el JWT). Corre al autorizar —después de `MiddlewareContextoSucursal`—, lee `SucursalFijada` de `Items` (sin ella falla), calcula la huella de
   `X-Codigo-Dispositivo` con `IGeneradorCodigoVinculacion.Huella` y busca la impresora activa con `IDispositivoImpresionRepository.ObtenerPorHuellaAsync`
-  (filtros de restaurante, sucursal y bajas). Emite los claims `dispositivo_id` y `estaciones`; el desafío escribe el 401 "Dispositivo no autorizado" con
+  (filtros de restaurante, sucursal y bajas). Emite los claims `dispositivo_id`, `estaciones` y `ancho` (ancho del papel, 022); el desafío escribe el 401 "Dispositivo no autorizado" con
   `RespuestasProblema` y `WWW-Authenticate: Dispositivo`. Nunca registra el código (RNF-02).
 - `WebApi/Seguridad/DispositivoActual` (scoped) implementa `Application/Abstracciones/IDispositivoActual` desde esos claims.
 - `WebApi/Controllers/ImpresionController` (`api/r/{slug}/s/{sucursal}/impresion/trabajos`, `[Authorize(AuthenticationSchemes = "Dispositivo")]`):
@@ -815,7 +815,8 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `Application/Features/Impresion/Tickets/`: `GeneradorTicket.Armar(pedido, DatosTicketSucursal, estacion, ancho)` produce un `Ticket` (renglones con
   `AlineacionRenglon` y `EstiloRenglon`; `ComoTexto()` para pruebas y depuración) con `MaquetadorColumnas` (ancho 32/48, columna de precio, continuaciones con
   sangría de 2) y `FormatoMonto` (cultura invariante, `$1,234.50`, IVA `TasaIva` = 16). `CodificadorEscPos.Codificar(ticket)` lo convierte a bytes CP858
-  (NFC antes de codificar; un `?` por carácter no representable). Funciones puras: sin acceso a datos ni logs del contenido (Art. 1.5).
+  (NFC antes de codificar; un `?` por carácter no representable). `TextoImprimible.Sanear` aplica ese saneado a los textos del pedido ANTES de
+  maquetar, para que `Length` sea igual a las columnas impresas y el precio quede alineado. Funciones puras: sin acceso a datos ni logs del contenido (Art. 1.5).
 - Reclamo (`ReclamarTrabajoCommand`): carga el pedido con `IPedidoRepository.ObtenerPorIdAsync` y `ObtenerDatosTicketSucursalAsync`, arma y codifica el ticket ANTES de reclamar
   con el ancho de la impresora (`IDispositivoActual.Ancho`) y responde `TrabajoReclamadoDto { id, pedidoId, numeroOrden, estacion,
   estado, intentos, ticket }` (base64). Pedido `Cancelada` o trabajo `Descartado` → `PedidoCanceladoException` → 409 "El pedido de este

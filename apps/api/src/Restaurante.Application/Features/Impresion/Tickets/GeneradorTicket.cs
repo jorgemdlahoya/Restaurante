@@ -44,30 +44,30 @@ public static class GeneradorTicket
         }
 
         // Encabezado (RF-05).
-        foreach (var parte in MaquetadorColumnas.Envolver(sucursal.Nombre, columnas))
+        foreach (var parte in MaquetadorColumnas.Envolver(TextoImprimible.Sanear(sucursal.Nombre), columnas))
             renglones.Add(new RenglonTicket(parte.Trim(), AlineacionRenglon.Centro));
         renglones.Add(new RenglonTicket(conPrecios ? "MOSTRADOR" : "COCINA", AlineacionRenglon.Centro));
         renglones.Add(new RenglonTicket(
             "ORDEN #" + pedido.Numero.ToString(CultureInfo.InvariantCulture),
             AlineacionRenglon.Centro, EstiloRenglon.DobleTamano));
         renglones.Add(new RenglonTicket(CanalYFecha(pedido, sucursal)));
-        Izquierda(MaquetadorColumnas.Envolver("Cliente: " + pedido.NombreCliente, columnas));
+        Izquierda(MaquetadorColumnas.Envolver("Cliente: " + TextoImprimible.Sanear(pedido.NombreCliente), columnas));
         var guiones = new string('-', columnas);
         renglones.Add(new RenglonTicket(guiones));
 
         // Líneas (RF-06, RF-07, RF-09).
         foreach (var linea in lineas)
         {
-            var texto = linea.Cantidad.ToString(CultureInfo.InvariantCulture) + " " + linea.NombrePlatillo;
+            var texto = linea.Cantidad.ToString(CultureInfo.InvariantCulture) + " " + TextoImprimible.Sanear(linea.NombrePlatillo);
             Izquierda(conPrecios
                 ? MaquetadorColumnas.ConPrecio(texto, FormatoMonto.Formatear(linea.Subtotal), columnas, anchoPrecio)
                 : MaquetadorColumnas.Envolver(texto, columnas));
 
             if (!string.IsNullOrWhiteSpace(linea.NombreVariante) && linea.NombreVariante != Variante.NombreRegular)
-                Izquierda(Sangrado(linea.NombreVariante));
+                Izquierda(Sangrado(TextoImprimible.Sanear(linea.NombreVariante)));
 
             foreach (var opcion in linea.Opciones.OrderBy(o => o.Orden))
-                Izquierda(Sangrado(opcion.NombreOpcion, "+ "));
+                Izquierda(Sangrado(TextoImprimible.Sanear(opcion.NombreOpcion), "+ "));
         }
 
         // Cierre del Mostrador (RF-10).

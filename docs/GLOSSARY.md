@@ -915,8 +915,8 @@ Reclamo: `POST …/impresion/trabajos/{id}/reclamo` pasa el trabajo a `Enviado` 
 `TrabajoImpresion.VigenciaReclamo` (2 minutos), tras los cuales otro teléfono puede retomarlo. Repetirlo el mismo teléfono responde igual; si otro lo
 tiene vigente, ya se imprimió o ganó un reclamo simultáneo (concurrencia optimista `xmin`), 409 "El trabajo ya lo tomó otro dispositivo.". El
 resultado se informa con `POST …/{id}/resultado` `{ "impreso": true|false }` (`Impreso` o `Fallido`); si el trabajo no está reclamado por ese
-teléfono, 409 "El trabajo no está reclamado por este dispositivo.". El dispositivo autenticado llega a Application por `IDispositivoActual` (id y
-estaciones, de los claims `dispositivo_id` y `estaciones`).
+teléfono, 409 "El trabajo no está reclamado por este dispositivo.". El dispositivo autenticado llega a Application por `IDispositivoActual` (id,
+estaciones y ancho, de los claims `dispositivo_id`, `estaciones` y `ancho` (ancho del papel, 022)).
 
 ## Ticket / ESC/POS / Página de códigos / Trabajo descartado (GeneradorTicket, CodificadorEscPos, TrabajoReclamadoDto)
 
