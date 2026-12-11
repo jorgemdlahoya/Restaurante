@@ -23,6 +23,7 @@ function pedido(parcial: Partial<Pedido> = {}): Pedido {
 function dibujar(p: Pedido, extra: { ocupado?: boolean; error?: string } = {}) {
   const onCobrar = vi.fn();
   const onEntregar = vi.fn();
+  const onCancelar = vi.fn();
   render(
     <PedidoCaja
       pedido={p}
@@ -31,9 +32,10 @@ function dibujar(p: Pedido, extra: { ocupado?: boolean; error?: string } = {}) {
       error={extra.error}
       onCobrar={onCobrar}
       onEntregar={onEntregar}
+      onCancelar={onCancelar}
     />,
   );
-  return { onCobrar, onEntregar, articulo: screen.getByRole('article', { name: 'Pedido #41' }) };
+  return { onCobrar, onEntregar, onCancelar, articulo: screen.getByRole('article', { name: 'Pedido #41' }) };
 }
 
 describe('PedidoCaja', () => {
@@ -86,5 +88,18 @@ describe('PedidoCaja', () => {
 
     expect(screen.queryByRole('button', { name: 'Entregada' })).toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent('Cobra el pedido antes de entregarlo');
+  });
+
+  it.each(['Confirmada', 'EnPreparacion'] as const)('018/RF-01: en %s muestra Cancelar y abre el diálogo', async (estado) => {
+    const { onCancelar } = dibujar(pedido({ estado }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(onCancelar).toHaveBeenCalledTimes(1);
+  });
+
+  it('018/RF-01: en Lista para entregar no muestra Cancelar', () => {
+    dibujar(pedido({ estado: 'ListaParaEntrega' }));
+
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull();
   });
 });

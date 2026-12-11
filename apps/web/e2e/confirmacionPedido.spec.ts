@@ -338,12 +338,14 @@ for (const estado of ['EnPreparacion', 'ListaParaEntrega', 'Entregada']) {
   });
 }
 
-test('016/RF-18: un pedido cancelado explica que ya no se puede confirmar', async ({ page }) => {
+// 018/RF-17 sustituye el texto genérico por "Pedido #N cancelado" para los pedidos cancelados.
+test('016/RF-18: un pedido cancelado no se puede confirmar y muestra Pedido #N cancelado', async ({ page }) => {
   await abrirConfirmacion(page, {
     consulta: [consultaDe(pedidoPublico({ estado: 'Cancelada', verificacion: null }))],
   });
 
-  await expect(page.getByText('Este pedido ya no se puede confirmar')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pedido #7 cancelado' })).toBeVisible();
+  await expect(page.getByText('Este pedido ya no se puede confirmar')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /confirmado/ })).toHaveCount(0);
   await expect(campoCodigo(page)).toHaveCount(0);
 });

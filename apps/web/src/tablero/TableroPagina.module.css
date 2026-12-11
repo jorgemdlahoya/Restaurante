@@ -10,6 +10,37 @@
   align-items: stretch;
 }
 
+.avisoCancelacion {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-radius: 0.5rem;
+  border: 2px solid var(--color-principal);
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.avisoCancelacion > span {
+  flex: 1;
+}
+
+.cerrarAviso {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 700;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-principal);
+  cursor: pointer;
+}
+
 .vacio {
   margin: 2rem 0;
   font-size: 1.25rem;

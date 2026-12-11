@@ -125,6 +125,11 @@ export function reenviarCodigo(slug: string, sucursal: string, id: string): Prom
   return pedirApi<CodigoReenviado>(`${rutaPedido(slug, sucursal, id)}/codigo`, { method: 'POST' });
 }
 
+/** El cliente cancela su pedido (018/RF-15); sin token ni cuerpo. */
+export function cancelarPedido(slug: string, sucursal: string, id: string): Promise<PedidoPublico> {
+  return pedirApi<PedidoPublico>(`${rutaPedido(slug, sucursal, id)}/cancelacion`, { method: 'POST' });
+}
+
 /** Intentos que quedan según la extensión `intentosRestantes` del 400, o `null` si el error no la trae. */
 export function intentosRestantes(error: ErrorApi): number | null {
   const valor = error.extensiones.intentosRestantes;

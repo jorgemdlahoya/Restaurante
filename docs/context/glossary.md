@@ -352,3 +352,14 @@ fallo de una vuelta se registra y no lo detiene).
   pedido. `INotificadorTablero` (`TipoCambioTablero { Nuevo, Actualizado }`) → `NotificadorTableroSignalR`, nunca lanza (registra el id del pedido).
   Confirmar un pedido web pendiente avisa `nuevo`. `?access_token=` sólo vale en la ruta del hub. `SucursalFijada` lleva la sucursal al hub por
   `HttpContext.Items`.
+- **Cancelación** (018/RF-04..RF-08, RF-15, RF-16, RNF-05): `Pedido` → `Cancelada` con `CanceladoEn`, `CanceladoPorUsuarioId` (nulo si fue el
+  cliente) y `MotivoCancelacion`; conserva `Pagado`. Caja: `POST …/tablero/pedidos/{id}/cancelacion` `{ motivo, detalle }` (administradores y
+  cajero; cocinero 403, sin token 401) sobre `Confirmada`/`EnPreparacion` → `{ id, estado, pagado, avisoEnviado }` y WhatsApp `Tu pedido
+  #{numero} fue cancelado. Motivo: {motivo}.`; otro estado 400 `El pedido no se puede pasar de {estado} a Cancelada`; 404 `Pedido no
+  encontrado`; 409 `El pedido cambió. Actualiza el tablero`. Cliente: `POST …/pedidos/{id}/cancelacion` anónimo, sin cuerpo, sólo
+  `PendienteConfirmacion` vigente → el DTO de `GET pedidos/{id}`; 409 `Este pedido ya no se puede cancelar` / `Tu pedido expiró. Vuelve a
+  hacerlo` / `Inténtalo de nuevo`. Contra la expiración masiva (`ExecuteUpdate`) gana quien guarda primero por `xmin`.
+- **Motivo de cancelación** (018/RF-04, RF-06): `MotivoCancelacion` (`IngredienteAgotado`, `PedidoCliente`, `Duplicado`, `SucursalNoAtiende`,
+  `Otro`) llega como texto exacto del enum (`CancelacionPeticion.MotivoComoEnum`: ausente → nulo, desconocido → valor fuera del enum; ambos los
+  rechaza el validador con 400 en `motivo`). Textos guardados (`TextosMotivoCancelacion`): `Se agotó un ingrediente`, `El cliente lo pidió`,
+  `Pedido duplicado`, `La sucursal no puede atenderlo` y, con `Otro`, el `detalle` recortado (1–200). Cliente: `Cancelado por el cliente`.

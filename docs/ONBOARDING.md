@@ -170,6 +170,25 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
 
 Peticiones de ejemplo en `docs/context/http/tablero.http`.
 
+### Probar la cancelación de pedidos en local (018)
+
+Con el mismo entorno que el tablero (API con `WHATSAPP_MODO_PRUEBAS=true` y `npm run dev`):
+
+1. **Desde Caja:** con un pedido `Nuevo` o `En preparación` (confírmalo y, si quieres, pulsa `Iniciar
+   preparación` en Cocina), pulsa `Cancelar` en su tarjeta de Caja, elige un motivo (`Otro` pide escribirlo,
+   hasta 200 caracteres) y `Sí, cancelar pedido`. El pedido sale de Cocina y de Caja sin recargar y Caja muestra
+   `Pedido #N cancelado. Se avisó al cliente.`; el WhatsApp al cliente (`Tu pedido #N fue cancelado. Motivo: …`)
+   lo escribe en el log `EnviadorWhatsAppRegistro`, que siempre lo da por enviado. Si el envío fallara, el aviso
+   diría `… No se pudo avisar al cliente: llámale al {teléfono}.`. Si el pedido ya estaba cobrado, el diálogo
+   recuerda devolver el total.
+2. **Desde el cliente:** envía un pedido y, en la página del código (`/r/<slug>/s/<sucursal>/pedido/<id>/confirmar`),
+   pulsa `Cancelar pedido` → `Sí, cancelar` antes de confirmarlo: la página muestra `Pedido #N cancelado` y el
+   pedido nunca llega a los tableros.
+
+Si levantas la API con `dotnet run`, exporta también `AVISOS_PRIVACIDAD_DIR=$PWD/apps/api/avisos` (desde la raíz):
+sin el aviso de privacidad la página `Tu pedido` no muestra el formulario y no se puede enviar el pedido.
+Peticiones de ejemplo en `docs/context/http/tablero.http` y `docs/context/http/pedidos.http`.
+
 ## Ejecutar las pruebas
 
 - **Suite habitual** (`comando_test` de `harness.config.json`; no necesita Docker):
@@ -277,6 +296,14 @@ Peticiones de ejemplo en `docs/context/http/tablero.http`.
     sin recargar en menos de 2 s tras confirmar; Cocina lo pasa a `En preparación` y a `Lista` y Caja lo refleja
     sin recargar (`Lista para entregar`); en Caja `Entregada` está deshabilitado hasta cobrar con `Pagado` →
     `Sí, cobrado`, y al entregar el pedido sale de ambos tableros. **Requiere `WHATSAPP_MODO_PRUEBAS=true`.**
+  - `cancelacion.spec.ts` (018/RF-09, RF-10, RF-15, RNF-01), con un restaurante nuevo por prueba:
+    - el administrador general abre `Cocina` y `Caja` en dos páginas; el cliente confirma su pedido, Cocina pulsa
+      `Iniciar preparación` y Caja lo cancela (`Cancelar` → `Se agotó un ingrediente` → `Sí, cancelar pedido`).
+      El pedido sale de la Cocina abierta sin recargar en menos de 2 s desde el clic y Caja muestra
+      `Pedido #1 cancelado. Se avisó al cliente.` (el enviador provisional de WhatsApp acepta el aviso);
+    - el cliente envía su pedido y, sin escribir el código, lo cancela desde la página (`Cancelar pedido` →
+      `Sí, cancelar`): ve `Pedido #1 cancelado` y la Cocina, abierta todo el tiempo, nunca lo muestra (tampoco
+      tras recargar). **Requiere `WHATSAPP_MODO_PRUEBAS=true`.**
 
   **La aceptación final (suite `e2e-stack`) necesita el modo de pruebas de WhatsApp encendido en la API del
   servidor donde corre.** En el `.env` de ese servidor pon `WHATSAPP_MODO_PRUEBAS=true` y recrea la API para que lo

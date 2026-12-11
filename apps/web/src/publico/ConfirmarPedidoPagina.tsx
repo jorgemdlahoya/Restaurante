@@ -6,6 +6,7 @@ import { formatearPrecio } from '../menu/precio';
 import type { Identidad } from '../restaurante/api';
 import { claveDirectorio, obtenerDirectorio } from './api';
 import {
+  cancelarPedido,
   confirmarPedido,
   obtenerPedido,
   reenviarCodigo,
@@ -26,6 +27,7 @@ export const AVISO_LISTO = 'Te avisaremos por WhatsApp cuando esté listo para r
 export const TIENES_PRISA = '¿Tienes prisa? Escríbenos';
 export const PEDIDO_NO_ENCONTRADO = 'Pedido no encontrado';
 export const SIN_REENVIOS = 'Ya no puedes pedir más códigos para este pedido';
+export const ERROR_RED_CANCELAR = 'No se pudo cancelar el pedido. Inténtalo de nuevo.';
 
 /** Estados en que el pedido ya fue confirmado (016/RF-18): se muestra la vista de confirmado. */
 const ESTADOS_CONFIRMADOS = new Set(['Confirmada', 'EnPreparacion', 'ListaParaEntrega', 'Entregada']);
@@ -61,6 +63,8 @@ export function ConfirmarPedidoPagina() {
   // 016/RF-17: en modo de pruebas el servidor devuelve el código; se muestra el último recibido.
   const [codigoPrueba, setCodigoPrueba] = useState<string | undefined>(estadoInicial.codigoPrueba);
   const confirmando = useRef(false);
+  const [preguntaCancelar, setPreguntaCancelar] = useState(false);
+  const [errorCancelacion, setErrorCancelacion] = useState<string | null>(null);
 
   const pedido = useQuery({
     queryKey: clave,
@@ -119,6 +123,22 @@ export function ConfirmarPedidoPagina() {
     },
   });
 
+  // 018/RF-15, RF-16: el cliente cancela su pedido pendiente; si ya no lo está, se vuelve a consultar su estado.
+  const cancelacion = useMutation({
+    mutationFn: () => cancelarPedido(slug, slugSucursal, id),
+    onSuccess: (respuesta) => {
+      setErrorCancelacion(null);
+      setPreguntaCancelar(false);
+      consultas.setQueryData<PedidoPublico>(clave, respuesta);
+    },
+    onError: (error) => {
+      setPreguntaCancelar(false);
+      setErrorCancelacion(error instanceof ErrorApi ? (error.detalle ?? error.titulo) : ERROR_RED_CANCELAR);
+      if (error instanceof ErrorApi && (error.estado === 409 || error.estado === 404))
+        void consultas.invalidateQueries({ queryKey: clave });
+    },
+  });
+
   function alConfirmar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (confirmando.current) return;
@@ -165,7 +185,19 @@ export function ConfirmarPedidoPagina() {
           </section>
         )}
 
-        {datos && !ESTADOS_CONFIRMADOS.has(datos.estado) && datos.estado !== 'PendienteConfirmacion' && (
+        {datos?.estado === 'Cancelada' && (
+          <section className={estilos.tarjeta} aria-live="polite">
+            <h1 className={estilos.titulo}>Pedido #{datos.numero} cancelado</h1>
+            <Link className={estilos.enlace} to={enlaceMenu}>
+              Ver el menú
+            </Link>
+          </section>
+        )}
+
+        {datos &&
+          !ESTADOS_CONFIRMADOS.has(datos.estado) &&
+          datos.estado !== 'PendienteConfirmacion' &&
+          datos.estado !== 'Cancelada' && (
           <section className={estilos.tarjeta} aria-live="polite">
             <h1 className={estilos.titulo}>Pedido #{datos.numero}</h1>
             <p className={estilos.aviso}>{datos.estado === 'Expirada' ? PEDIDO_EXPIRADO : 'Este pedido ya no se puede confirmar'}</p>
@@ -239,6 +271,46 @@ export function ConfirmarPedidoPagina() {
             {errorReenvio && !(sinReenvios && errorReenvio === SIN_REENVIOS) && (
               <p role="alert" className={estilos.error}>
                 {errorReenvio}
+              </p>
+            )}
+
+            {preguntaCancelar ? (
+              <div className={estilos.pregunta}>
+                <p className={estilos.textoPregunta}>¿Seguro que quieres cancelar el pedido #{datos.numero}?</p>
+                <div className={estilos.botonesPregunta}>
+                  <button
+                    type="button"
+                    className={estilos.volver}
+                    disabled={cancelacion.isPending}
+                    onClick={() => setPreguntaCancelar(false)}
+                  >
+                    Volver
+                  </button>
+                  <button
+                    type="button"
+                    className={estilos.peligro}
+                    disabled={cancelacion.isPending}
+                    onClick={() => cancelacion.mutate()}
+                  >
+                    {cancelacion.isPending ? 'Cancelando…' : 'Sí, cancelar'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className={estilos.cancelar}
+                onClick={() => {
+                  setErrorCancelacion(null);
+                  setPreguntaCancelar(true);
+                }}
+              >
+                Cancelar pedido
+              </button>
+            )}
+            {errorCancelacion && (
+              <p role="alert" className={estilos.error}>
+                {errorCancelacion}
               </p>
             )}
 

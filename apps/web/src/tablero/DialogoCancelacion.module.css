@@ -1,0 +1,120 @@
+.fondo {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--color-oscuro) 50%, transparent);
+  z-index: 10;
+  overflow-y: auto;
+}
+
+.dialogo {
+  width: min(100%, 30rem);
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+}
+
+.dialogo:focus {
+  outline: none;
+}
+
+.titulo {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+  color: var(--color-oscuro);
+}
+
+.advertencia {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--color-acento) 15%, var(--color-fondo));
+  color: var(--color-texto);
+}
+
+.motivos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: none;
+}
+
+.leyenda {
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+}
+
+.opcion {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.opcion input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-principal);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0 0 1rem;
+  font-weight: 700;
+}
+
+.texto {
+  font: inherit;
+  font-weight: 400;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--color-oscuro) 30%, transparent);
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  resize: vertical;
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.peligro,
+.secundario {
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.peligro {
+  border: none;
+  background: var(--color-acento);
+  color: var(--color-fondo);
+}
+
+.secundario {
+  border: 2px solid var(--color-principal);
+  background: var(--color-fondo);
+  color: var(--color-principal);
+}
+
+.peligro:disabled,
+.secundario:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

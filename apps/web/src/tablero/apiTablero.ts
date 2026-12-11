@@ -49,6 +49,12 @@ export type TableroCaja = { zonaHoraria: string; pedidos: PedidoCaja[] };
 /** Respuesta de cualquier acción sobre un pedido. */
 export type AccionTablero = { id: string; estado: EstadoPedido; pagado: boolean; pagadoEn: string | null };
 
+/** Motivo de cancelación elegido en Caja: nombre del enum del servidor (018/RF-02). */
+export type MotivoCancelacion = 'IngredienteAgotado' | 'PedidoCliente' | 'Duplicado' | 'SucursalNoAtiende' | 'Otro';
+
+/** Respuesta de la cancelación desde Caja (018/RF-04). */
+export type CancelacionTablero = { id: string; estado: EstadoPedido; pagado: boolean; avisoEnviado: boolean };
+
 export type VistaTablero = 'cocina' | 'caja';
 
 /** Clave de consulta de una vista del tablero de una sucursal. */
@@ -88,6 +94,22 @@ export const marcarLista = (token: string, slug: string, sucursal: string, id: s
 /** Registra el cobro del pedido (RF-13). */
 export const marcarPagado = (token: string, slug: string, sucursal: string, id: string) =>
   accionar(token, slug, sucursal, id, 'pago');
+
+/** Cancela el pedido desde Caja con un motivo (018/RF-04); `detalle` sólo aplica a `Otro`. */
+export function cancelarPedido(
+  token: string,
+  slug: string,
+  sucursal: string,
+  id: string,
+  cuerpo: { motivo: MotivoCancelacion; detalle: string | null },
+): Promise<CancelacionTablero> {
+  return pedirApi<CancelacionTablero>(`${raiz(slug, sucursal)}/pedidos/${encodeURIComponent(id)}/cancelacion`, {
+    method: 'POST',
+    token,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(cuerpo),
+  });
+}
 
 /** ListaParaEntrega → Entregada (RF-14). */
 export const entregar = (token: string, slug: string, sucursal: string, id: string) =>

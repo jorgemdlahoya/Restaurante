@@ -13,11 +13,14 @@ type Props = {
   /** Abre la confirmación de cobro (RF-16). */
   onCobrar: () => void;
   onEntregar: () => void;
+  /** Abre el diálogo de cancelación (018/RF-01, RF-02). */
+  onCancelar: () => void;
 };
 
-/** Un pedido en la vista Caja (RF-12, RF-16, RF-17). */
-export function PedidoCaja({ pedido, zonaHoraria, ocupado, error, onCobrar, onEntregar }: Props) {
+/** Un pedido en la vista Caja (017/RF-12, RF-16, RF-17; 018/RF-01). */
+export function PedidoCaja({ pedido, zonaHoraria, ocupado, error, onCobrar, onEntregar, onCancelar }: Props) {
   const lista = pedido.estado === 'ListaParaEntrega';
+  const cancelable = pedido.estado === 'Confirmada' || pedido.estado === 'EnPreparacion';
   const idAviso = `cobra-antes-${pedido.id}`;
   return (
     <article aria-label={`Pedido #${pedido.numero}`} className={estilos.pedido}>
@@ -55,6 +58,11 @@ export function PedidoCaja({ pedido, zonaHoraria, ocupado, error, onCobrar, onEn
             onClick={onEntregar}
           >
             Entregada
+          </button>
+        )}
+        {cancelable && (
+          <button type="button" className={estilos.cancelar} disabled={ocupado} onClick={onCancelar}>
+            Cancelar
           </button>
         )}
       </div>

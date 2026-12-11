@@ -18,7 +18,7 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -607,6 +607,14 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(20)")
                         .HasColumnName("canal");
 
+                    b.Property<DateTimeOffset?>("CanceladoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelado_en");
+
+                    b.Property<Guid?>("CanceladoPorUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancelado_por_usuario_id");
+
                     b.Property<Guid>("ClaveIdempotencia")
                         .HasColumnType("uuid")
                         .HasColumnName("clave_idempotencia");
@@ -624,6 +632,11 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                     b.Property<DateOnly>("FechaLocal")
                         .HasColumnType("date")
                         .HasColumnName("fecha_local");
+
+                    b.Property<string>("MotivoCancelacion")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("motivo_cancelacion");
 
                     b.Property<string>("NombreCliente")
                         .IsRequired()
