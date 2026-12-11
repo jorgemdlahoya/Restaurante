@@ -1,9 +1,51 @@
 using MediatR;
+using Microsoft.Extensions.Logging;
+using Restaurante.Application.Abstracciones;
+using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.Application.Features.Tablero.Acciones;
 
-public sealed class MarcarListaHandler(AccionTablero accion) : IRequestHandler<MarcarListaCommand, AccionTableroDto>
+/// <summary>
+/// Marca el pedido como lista (017/RF-07). Sólo si el pedido cambió avisa al cliente por WhatsApp desde el número de
+/// la sucursal (020/RF-01, RF-02); un envío fallido no cambia la respuesta (RF-04) y marca el pedido para que Caja
+/// vocee al cliente (RF-05). El log lleva sólo el id del pedido (RF-09).
+/// </summary>
+public sealed class MarcarListaHandler(
+    AccionTablero accion,
+    ISucursalRepository sucursales,
+    IEnviadorWhatsApp enviador,
+    ILogger<MarcarListaHandler> logger)
+    : IRequestHandler<MarcarListaCommand, AccionTableroDto>
 {
-    public Task<AccionTableroDto> Handle(MarcarListaCommand request, CancellationToken cancellationToken) =>
-        accion.EjecutarAsync(request.PedidoId, p => p.MarcarLista(), cancellationToken);
+    public async Task<AccionTableroDto> Handle(MarcarListaCommand request, CancellationToken cancellationToken)
+    {
+        var (pedido, cambio) = await accion.AplicarAsync(request.PedidoId, p => p.MarcarLista(), cancellationToken);
+
+        if (cambio && !await AvisarClienteAsync(pedido))
+        {
+            logger.LogWarning("No se pudo avisar por WhatsApp que el pedido {PedidoId} está lista", pedido.Id);
+            await accion.MarcarAsync(pedido.Id, p => p.MarcarAvisoListaFallido());
+        }
+
+        return new AccionTableroDto(pedido.Id, pedido.Estado.ToString(), pedido.Pagado, pedido.PagadoEn);
+    }
+
+    /// <summary>
+    /// Sin el token de la petición: el pedido ya está listo y guardado. Cualquier excepción cuenta como envío
+    /// fallido y no se adjunta al log porque su mensaje podría incluir el teléfono o el texto (Art. 1.5).
+    /// </summary>
+    private async Task<bool> AvisarClienteAsync(Pedido pedido)
+    {
+        try
+        {
+            var sucursal = await sucursales.ObtenerPorIdAsync(pedido.SucursalId, CancellationToken.None);
+            return sucursal is not null && await enviador.EnviarAsync(
+                sucursal.WhatsApp, pedido.TelefonoCliente,
+                MensajeLista.Texto(pedido.NombreCliente, pedido.Numero), CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
 }

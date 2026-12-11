@@ -33,18 +33,47 @@ public sealed class AccionTablero(
     /// lo suyo sólo tras un cambio real (018/RF-10). Una transición que lanza en la recarga (p. ej. otro cajero ya
     /// canceló) propaga su excepción (018/RNF-05).
     /// </summary>
-    public async Task<(Pedido Pedido, bool Cambio)> AplicarAsync(
-        Guid pedidoId, Action<Pedido> transicion, CancellationToken ct)
+    public Task<(Pedido Pedido, bool Cambio)> AplicarAsync(
+        Guid pedidoId, Action<Pedido> transicion, CancellationToken ct) =>
+        AplicarConReintentoAsync(pedidoId, p =>
+        {
+            var (estado, pagado) = (p.Estado, p.Pagado);
+            transicion(p);
+            return p.Estado != estado || p.Pagado != pagado;
+        }, ct);
+
+    /// <summary>
+    /// Aplica una marca que no cambia el estado ni el pago (020/RF-05), como <see cref="AplicarAsync"/> (carga,
+    /// guardado con un reintento y aviso <see cref="TipoCambioTablero.Actualizado"/>) pero sin el token de la petición
+    /// y sin lanzar: la acción principal ya está guardada. Un pedido inexistente o un segundo conflicto se registran
+    /// con sólo el id del pedido (020/RNF-02).
+    /// </summary>
+    public async Task MarcarAsync(Guid pedidoId, Action<Pedido> marca)
+    {
+        try
+        {
+            await AplicarConReintentoAsync(pedidoId, p =>
+            {
+                var antes = p.AvisoListaFallido;
+                marca(p);
+                return p.AvisoListaFallido != antes;
+            }, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is NoEncontradoException or ConflictoException)
+        {
+            logger.LogWarning("No se pudo guardar la marca del pedido {PedidoId}", pedidoId);
+        }
+    }
+
+    private async Task<(Pedido Pedido, bool Cambio)> AplicarConReintentoAsync(
+        Guid pedidoId, Func<Pedido, bool> aplica, CancellationToken ct)
     {
         for (var intento = 1; ; intento++)
         {
             var pedido = await pedidos.ObtenerPorIdAsync(pedidoId, ct)
                 ?? throw new NoEncontradoException("Pedido no encontrado");
-            var (estado, pagado) = (pedido.Estado, pedido.Pagado);
 
-            transicion(pedido);
-
-            if (pedido.Estado == estado && pedido.Pagado == pagado)
+            if (!aplica(pedido))
             {
                 return (pedido, false);
             }
