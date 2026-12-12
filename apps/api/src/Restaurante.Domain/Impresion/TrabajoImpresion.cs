@@ -49,13 +49,33 @@ public sealed class TrabajoImpresion : IEntidadDeSucursal
         return new TrabajoImpresion(pedido, estacion, ahora);
     }
 
-    /// <summary>Disponible si está Pendiente o Fallido, o si su reclamo venció; un trabajo Impreso nunca lo está.</summary>
+    /// <summary>
+    /// Disponible si está Pendiente o Fallido, o si su reclamo venció; un trabajo Impreso o Descartado nunca lo está.
+    /// </summary>
     public bool EstaDisponible(DateTimeOffset ahora) => Estado switch
     {
         EstadoTrabajoImpresion.Pendiente or EstadoTrabajoImpresion.Fallido => true,
         EstadoTrabajoImpresion.Enviado => ahora - ReclamadoEn!.Value > VigenciaReclamo,
+        EstadoTrabajoImpresion.Impreso or EstadoTrabajoImpresion.Descartado => false,
         _ => false,
     };
+
+    /// <summary>
+    /// Descarta el trabajo (el pedido se canceló). Pasa a Descartado desde Pendiente, Fallido o Enviado con reclamo
+    /// vencido y devuelve true; no toca un trabajo Impreso, Enviado vigente ni ya Descartado (devuelve false).
+    /// </summary>
+    public bool Descartar(DateTimeOffset ahora)
+    {
+        if (Estado is EstadoTrabajoImpresion.Impreso or EstadoTrabajoImpresion.Descartado ||
+            !EstaDisponible(ahora))
+        {
+            return false;
+        }
+
+        Estado = EstadoTrabajoImpresion.Descartado;
+        ActualizadoEn = ahora;
+        return true;
+    }
 
     /// <summary>
     /// Reclama el trabajo para el dispositivo. Devuelve false si ya era suyo y vigente (sin cambios); lanza

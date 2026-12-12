@@ -152,6 +152,9 @@ public sealed class AccionesTableroConcurrenciaTests(PostgresFixture postgres)
 
         public Task<string> ObtenerZonaHorariaSucursalAsync(CancellationToken ct) => real.ObtenerZonaHorariaSucursalAsync(ct);
 
+        public Task<Restaurante.Application.Features.Impresion.Tickets.DatosTicketSucursal> ObtenerDatosTicketSucursalAsync(CancellationToken ct) =>
+            real.ObtenerDatosTicketSucursalAsync(ct);
+
         public void DescartarCambios() => real.DescartarCambios();
 
         public void Agregar(Pedido pedido) => real.Agregar(pedido);

@@ -17,6 +17,10 @@ public class ColaImpresionTests
     private readonly TrabajosImpresionEnMemoria _trabajos = new();
     private readonly RelojFijo _reloj = new(Ahora);
     private readonly DispositivoFalso _dispositivo = new(Guid.NewGuid(), EstacionImpresion.Cocina);
+    private readonly AlmacenPedidos _almacen = new();
+    private readonly PedidoRepositoryEnMemoria _pedidos;
+
+    public ColaImpresionTests() => _pedidos = new PedidoRepositoryEnMemoria(_almacen);
 
     private TrabajoImpresion Trabajo(EstacionImpresion estacion, DateTimeOffset creadoEn, int numero = 1)
     {
@@ -24,17 +28,24 @@ public class ColaImpresionTests
         var pedido = Pedido.Crear(_restauranteId, _sucursalId, numero, DateOnly.FromDateTime(creadoEn.UtcDateTime),
             CanalPedido.Web, "José Ñúñez", "+525512345678",
             [new LineaValidada(variante, Array.Empty<OpcionOfrecida>(), 1, 30m)], Guid.NewGuid(), creadoEn);
+        _almacen.Pedidos.Add(pedido);
         var trabajo = TrabajoImpresion.Crear(pedido, estacion, creadoEn);
         _trabajos.Agregar(trabajo);
         return trabajo;
     }
 
+    /// <summary>Cancela el pedido del trabajo (el cliente cancela antes de confirmar).</summary>
+    private void CancelarPedido(TrabajoImpresion trabajo) =>
+        _almacen.Pedidos.Single(p => p.Id == trabajo.PedidoId).CancelarPorCliente(Ahora);
+
+    private static byte[] Bytes(TrabajoReclamadoDto dto) => Convert.FromBase64String(dto.Ticket);
+
     private Task<IReadOnlyList<TrabajoImpresionDto>> ListarAsync() =>
         new ListarTrabajosDisponiblesHandler(_trabajos, _dispositivo, _reloj)
             .Handle(new ListarTrabajosDisponiblesQuery(), CancellationToken.None);
 
-    private Task<TrabajoImpresionDto> ReclamarAsync(Guid id, ITrabajoImpresionRepository? repo = null) =>
-        new ReclamarTrabajoHandler(repo ?? _trabajos, _dispositivo, _reloj)
+    private Task<TrabajoReclamadoDto> ReclamarAsync(Guid id, ITrabajoImpresionRepository? repo = null) =>
+        new ReclamarTrabajoHandler(repo ?? _trabajos, _pedidos, _dispositivo, _reloj)
             .Handle(new ReclamarTrabajoCommand(id), CancellationToken.None);
 
     private Task<TrabajoImpresionDto> InformarAsync(Guid id, bool impreso) =>
@@ -141,11 +152,127 @@ public class ColaImpresionTests
         Assert.Equal(EstadoTrabajoImpresion.Pendiente, mostrador.Estado);
     }
 
+    [Fact(DisplayName = "022/RF-01: reclamar devuelve el trabajo Enviado y un ticket base64 que empieza por 1B 40")]
+    public async Task Reclamar_entrega_el_ticket()
+    {
+        var trabajo = Trabajo(EstacionImpresion.Cocina, Ahora.AddMinutes(-1), numero: 12);
+
+        var dto = await ReclamarAsync(trabajo.Id);
+
+        Assert.Equal("Enviado", dto.Estado);
+        Assert.Equal(1, dto.Intentos);
+        Assert.Equal(12, dto.NumeroOrden);
+        Assert.Equal("Cocina", dto.Estacion);
+        Assert.Equal(trabajo.PedidoId, dto.PedidoId);
+        var bytes = Bytes(dto);
+        Assert.Equal([0x1B, 0x40], bytes[..2]);
+        Assert.Equal([0x1D, 0x56, 0x42, 0x03], bytes[^4..]);
+    }
+
+    [Fact(DisplayName = "022/RF-02: un dispositivo de 80 mm recibe el ticket de 48 columnas y uno de 58 mm el de 32")]
+    public async Task Ticket_con_el_ancho_del_dispositivo()
+    {
+        var trabajo58 = Trabajo(EstacionImpresion.Cocina, Ahora.AddMinutes(-1), numero: 1);
+        var trabajo80 = Trabajo(EstacionImpresion.Cocina, Ahora.AddMinutes(-1), numero: 2);
+
+        _dispositivo.Ancho = AnchoPapel.Mm58;
+        var ticket58 = System.Text.Encoding.ASCII.GetString(Bytes(await ReclamarAsync(trabajo58.Id)));
+        _dispositivo.Ancho = AnchoPapel.Mm80;
+        var ticket80 = System.Text.Encoding.ASCII.GetString(Bytes(await ReclamarAsync(trabajo80.Id)));
+
+        Assert.Contains(new string('-', 32) + "\n", ticket58);
+        Assert.DoesNotContain(new string('-', 33), ticket58);
+        Assert.Contains(new string('-', 48) + "\n", ticket80);
+    }
+
+    [Fact(DisplayName = "022/RF-12: reclamar un trabajo cuyo pedido está Cancelada lo deja Descartado, no arma ticket y lanza PedidoCanceladoException")]
+    public async Task Pedido_cancelado_descarta_el_trabajo()
+    {
+        var trabajo = Trabajo(EstacionImpresion.Cocina, Ahora.AddMinutes(-1));
+        CancelarPedido(trabajo);
+
+        var error = await Assert.ThrowsAsync<PedidoCanceladoException>(() => ReclamarAsync(trabajo.Id));
+
+        Assert.Equal("El pedido de este trabajo fue cancelado.", error.Message);
+        Assert.Equal(EstadoTrabajoImpresion.Descartado, trabajo.Estado);
+        Assert.Equal(0, trabajo.Intentos);
+        Assert.Null(trabajo.DispositivoId);
+        Assert.Equal(0, _pedidos.ConsultasDatosTicket);
+    }
+
+    [Fact(DisplayName = "022/RF-12: reclamar un trabajo ya Descartado lanza PedidoCanceladoException")]
+    public async Task Trabajo_descartado_sigue_dando_409()
+    {
+        var trabajo = Trabajo(EstacionImpresion.Cocina, Ahora.AddMinutes(-1));
+        Assert.True(trabajo.Descartar(Ahora));
+
+        await Assert.ThrowsAsync<PedidoCanceladoException>(() => ReclamarAsync(trabajo.Id));
+
+        Assert.Equal(EstadoTrabajoImpresion.Descartado, trabajo.Estado);
+        Assert.Equal(0, _pedidos.ConsultasDatosTicket);
+    }
+
+    [Fact(DisplayName = "022/RF-12: el mismo dispositivo que repite el reclamo vigente de un pedido cancelado después recibe 409")]
+    public async Task Repetir_reclamo_vigente_con_pedido_cancelado_da_409()
+    {
+        var trabajo = Trabajo(EstacionImpresion.Cocina, Ahora.AddMinutes(-1));
+        var primero = await ReclamarAsync(trabajo.Id);
+        Assert.NotEmpty(primero.Ticket);
+        CancelarPedido(trabajo);
+        var consultas = _pedidos.ConsultasDatosTicket;
+
+        await Assert.ThrowsAsync<PedidoCanceladoException>(() => ReclamarAsync(trabajo.Id));
+
+        Assert.Equal(EstadoTrabajoImpresion.Enviado, trabajo.Estado);
+        Assert.Equal(1, trabajo.Intentos);
+        Assert.Equal(consultas, _pedidos.ConsultasDatosTicket);
+    }
+
+    [Fact(DisplayName = "022/RF-13: si el trabajo es Enviado vigente de otro dispositivo y el pedido se canceló, responde 409 de cancelación sin cambiar el trabajo")]
+    public async Task Enviado_vigente_de_otro_con_pedido_cancelado()
+    {
+        var trabajo = Trabajo(EstacionImpresion.Cocina, Ahora.AddMinutes(-1));
+        var otro = Guid.NewGuid();
+        trabajo.Reclamar(otro, Ahora.AddSeconds(-30));
+        CancelarPedido(trabajo);
+
+        await Assert.ThrowsAsync<PedidoCanceladoException>(() => ReclamarAsync(trabajo.Id));
+
+        Assert.Equal(EstadoTrabajoImpresion.Enviado, trabajo.Estado);
+        Assert.Equal(otro, trabajo.DispositivoId);
+        Assert.Equal(1, trabajo.Intentos);
+    }
+
+    [Fact(DisplayName = "022/RF-12: si al descartar hay conflicto de concurrencia, la respuesta sigue siendo la de cancelación")]
+    public async Task Conflicto_al_descartar_sigue_siendo_cancelacion()
+    {
+        var trabajo = Trabajo(EstacionImpresion.Cocina, Ahora.AddMinutes(-1));
+        CancelarPedido(trabajo);
+
+        await Assert.ThrowsAsync<PedidoCanceladoException>(() =>
+            ReclamarAsync(trabajo.Id, new TrabajosQueChocan(_trabajos)));
+    }
+
+    [Fact(DisplayName = "022/RF-01: si armar el ticket falla, el trabajo no queda Enviado")]
+    public async Task Si_armar_falla_no_queda_enviado()
+    {
+        var trabajo = Trabajo(EstacionImpresion.Cocina, Ahora.AddMinutes(-1));
+        _pedidos.ZonaHoraria = "Zona/Inexistente";
+
+        await Assert.ThrowsAnyAsync<Exception>(() => ReclamarAsync(trabajo.Id));
+
+        Assert.Equal(EstadoTrabajoImpresion.Pendiente, trabajo.Estado);
+        Assert.Equal(0, trabajo.Intentos);
+        Assert.Null(trabajo.DispositivoId);
+    }
+
     private sealed class DispositivoFalso(Guid id, EstacionImpresion estaciones) : IDispositivoActual
     {
         public Guid Id { get; } = id;
 
         public EstacionImpresion Estaciones { get; } = estaciones;
+
+        public AnchoPapel Ancho { get; set; } = AnchoPapel.Mm58;
     }
 
     /// <summary>Repositorio cuyo guardado simula que otro reclamo ganó (xmin cambiado).</summary>

@@ -354,7 +354,7 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
                 Impresion, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
             servicios.RemoveAll<ITrabajoImpresionRepository>();
             servicios.AddScoped<ITrabajoImpresionRepository>(sp => new TrabajoImpresionRepositoryEnMemoria(
-                Impresion, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
+                Impresion, Pedidos, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
             servicios.RemoveAll<IRestauranteRepository>();
             servicios.AddSingleton<IRestauranteRepository>(Restaurantes);
             servicios.RemoveAll<IPedidoRepository>();

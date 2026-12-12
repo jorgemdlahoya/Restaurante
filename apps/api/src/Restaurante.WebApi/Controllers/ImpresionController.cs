@@ -33,12 +33,15 @@ public sealed class ImpresionController(IMediator mediador) : ControllerBase
 
     /// <summary>
     /// Reclama el trabajo: pasa a Enviado a nombre de la impresora y suma un intento; repetirlo responde lo mismo
-    /// (021/RF-15). 409 "El trabajo ya lo tomó otro dispositivo." si otro lo tiene vigente o ya se imprimió (RF-16).
+    /// (021/RF-15). Responde además el campo <c>ticket</c>: los bytes ESC/POS del ticket, en base64, con el ancho del
+    /// papel de la impresora (022/RF-01, RF-02). 409 "El trabajo ya lo tomó otro dispositivo." si otro lo tiene vigente
+    /// o ya se imprimió (021/RF-16); 409 "El pedido de este trabajo fue cancelado." si el pedido se canceló, sin ticket
+    /// (022/RF-12, RF-13).
     /// </summary>
     [HttpPost("{id:guid}/reclamo")]
-    [ProducesResponseType<TrabajoImpresionDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<TrabajoReclamadoDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
-    public async Task<ActionResult<TrabajoImpresionDto>> Reclamar(Guid id, CancellationToken ct) =>
+    public async Task<ActionResult<TrabajoReclamadoDto>> Reclamar(Guid id, CancellationToken ct) =>
         Ok(await mediador.Send(new ReclamarTrabajoCommand(id), ct));
 
     /// <summary>

@@ -150,6 +150,18 @@ public sealed class PedidoRepositoryEnMemoria(AlmacenPedidos almacen) : IPedidoR
 
     public Task<string> ObtenerZonaHorariaSucursalAsync(CancellationToken ct) => Task.FromResult(ZonaHoraria);
 
+    /// <summary>Nombre que devuelve <see cref="ObtenerDatosTicketSucursalAsync"/>.</summary>
+    public string NombreSucursal { get; set; } = "SUCURSAL CENTRO";
+
+    /// <summary>Veces que se pidieron los datos de la sucursal para un ticket.</summary>
+    public int ConsultasDatosTicket { get; private set; }
+
+    public Task<Restaurante.Application.Features.Impresion.Tickets.DatosTicketSucursal> ObtenerDatosTicketSucursalAsync(CancellationToken ct)
+    {
+        ConsultasDatosTicket++;
+        return Task.FromResult(new Restaurante.Application.Features.Impresion.Tickets.DatosTicketSucursal(NombreSucursal, ZonaHoraria));
+    }
+
     public void DescartarCambios()
     {
         foreach (var (pedido, (estado, pagado, pagadoEn, aviso)) in _leidos)

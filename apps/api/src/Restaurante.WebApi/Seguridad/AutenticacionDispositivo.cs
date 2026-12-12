@@ -12,7 +12,8 @@ namespace Restaurante.WebApi.Seguridad;
 /// Esquema de autenticación <see cref="Esquema"/> de la app de impresión (021/RF-13). Lee el código de vinculación de la
 /// cabecera <see cref="Cabecera"/>, calcula su huella y busca una impresora activa con esa huella en la sucursal que
 /// fijó <see cref="MiddlewareContextoSucursal"/> (<see cref="SucursalFijada"/> en <c>Items</c>). Si la encuentra, el
-/// principal lleva los claims <see cref="ClaimDispositivo"/> y <see cref="ClaimEstaciones"/>; si no, el desafío responde
+/// principal lleva los claims <see cref="ClaimDispositivo"/>, <see cref="ClaimEstaciones"/> y <see cref="ClaimAncho"/>
+/// (el ancho del papel, para el ticket de 022); si no, el desafío responde
 /// 401 "Dispositivo no autorizado" sin decir el motivo.
 /// </summary>
 /// <remarks>
@@ -32,6 +33,7 @@ public sealed class AutenticacionDispositivo(
     public const string Cabecera = "X-Codigo-Dispositivo";
     public const string ClaimDispositivo = "dispositivo_id";
     public const string ClaimEstaciones = "estaciones";
+    public const string ClaimAncho = "ancho";
     public const string TituloNoAutorizado = "Dispositivo no autorizado";
     public const string DetalleNoAutorizado = "Captura en la app de impresión el código de vinculación vigente.";
 
@@ -62,6 +64,7 @@ public sealed class AutenticacionDispositivo(
             [
                 new Claim(ClaimDispositivo, dispositivo.Id.ToString("D")),
                 new Claim(ClaimEstaciones, ((int)dispositivo.Estaciones).ToString(CultureInfo.InvariantCulture)),
+                new Claim(ClaimAncho, ((int)dispositivo.Ancho).ToString(CultureInfo.InvariantCulture)),
             ],
             Esquema);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identidad), Esquema));

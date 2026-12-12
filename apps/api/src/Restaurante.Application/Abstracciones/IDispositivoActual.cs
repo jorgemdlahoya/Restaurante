@@ -12,4 +12,7 @@ public interface IDispositivoActual
 
     /// <summary>Estaciones que atiende la impresora.</summary>
     EstacionImpresion Estaciones { get; }
+
+    /// <summary>Ancho del papel de la impresora: fija las columnas del ticket (022/RF-02).</summary>
+    AnchoPapel Ancho { get; }
 }

@@ -383,3 +383,12 @@ fallo de una vuelta se registra y no lo detiene).
 - **Reclamo**: `POST …/trabajos/{id}/reclamo` deja el trabajo `Enviado` a nombre del teléfono durante `VigenciaReclamo` (2 min) y suma un intento;
   repetido → igual; de otro vigente, impreso o perdido por concurrencia → 409 "El trabajo ya lo tomó otro dispositivo.". `POST …/{id}/resultado`
   `{ impreso }` → `Impreso`/`Fallido`; sin reclamo propio → 409 "El trabajo no está reclamado por este dispositivo.".
+- **Ticket** (022/RF-01 a RF-10): comprobante de un trabajo de impresión para una estación, armado por `GeneradorTicket` al reclamar (no se guarda ni se
+  registra, Art. 1.5). Mostrador: cuenta con precios, `TOTAL`, `IVA incluido: $X` (total × 16/116, 2 decimales) y `Pago al recoger en caja`; Cocina: sin `$`.
+  Cabecera con sucursal, estación, `ORDEN #N`, canal, fecha local `dd/MM/yyyy HH:mm` y `Cliente: <nombre>`. 32 columnas en 58 mm, 48 en 80 mm.
+- **ESC/POS**: comandos de las impresoras térmicas. `CodificadorEscPos` emite `1B 40` + `1B 74 13` al inicio, `0A` por renglón y `1D 56 42 03` al final;
+  el reclamo los devuelve en `TrabajoReclamadoDto.ticket` (base64 estándar).
+- **Página de códigos**: tabla byte → carácter de la impresora; el ticket usa CP858 (igual que ASCII en 0x20–0x7E). Lo no representable sale como un `?`
+  por carácter (un emoji es un solo `?`); el texto se normaliza a NFC antes de codificar.
+- **Trabajo descartado**: `EstadoTrabajoImpresion.Descartado`, por cancelación del pedido antes de imprimir. Reclamarlo → 409 "El pedido de este trabajo
+  fue cancelado."; la cola no lo muestra.

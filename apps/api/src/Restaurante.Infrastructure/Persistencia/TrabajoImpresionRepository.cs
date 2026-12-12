@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Domain.Impresion;
+using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.Infrastructure.Persistencia;
 
@@ -21,8 +22,11 @@ public sealed class TrabajoImpresionRepository(RestauranteDbContext contexto) : 
             }
         }
 
+        // 022/RF-11: ni los Descartado ni los de un pedido Cancelada (los filtros globales acotan la sucursal).
         return await contexto.TrabajosImpresion.AsNoTracking()
-            .Where(t => t.Estado != EstadoTrabajoImpresion.Impreso && buscadas.Contains(t.Estacion))
+            .Where(t => t.Estado != EstadoTrabajoImpresion.Impreso && t.Estado != EstadoTrabajoImpresion.Descartado
+                && buscadas.Contains(t.Estacion)
+                && contexto.Pedidos.Any(p => p.Id == t.PedidoId && p.Estado != EstadoPedido.Cancelada))
             .OrderBy(t => t.CreadoEn).ThenBy(t => t.Id)
             .ToListAsync(ct);
     }

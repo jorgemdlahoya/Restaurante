@@ -58,6 +58,8 @@ async function vincularGrupo(page: Page, destino: string, grupo: string) {
 }
 
 test('015/RF-16: el cliente registra su pedido y recibe su número', async ({ page, browser }) => {
+  // Arma el menú completo y dos clientes por la interfaz: en el servidor rebasa los 30 s por defecto.
+  test.setTimeout(90_000);
   // La plataforma crea el restaurante y su administrador crea la sucursal Centro, abierta.
   const { slug } = await crearRestauranteConSucursalAbierta(page, 'e2e-ped');
 

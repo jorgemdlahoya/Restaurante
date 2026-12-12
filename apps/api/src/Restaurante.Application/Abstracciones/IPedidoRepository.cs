@@ -1,3 +1,4 @@
+using Restaurante.Application.Features.Impresion.Tickets;
 using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.Application.Abstracciones;
@@ -27,6 +28,9 @@ public interface IPedidoRepository
 
     /// <summary>Zona horaria (IANA) de la sucursal del contexto.</summary>
     Task<string> ObtenerZonaHorariaSucursalAsync(CancellationToken ct);
+
+    /// <summary>Nombre y zona horaria (IANA) de la sucursal del contexto, para el ticket de impresión (022/RF-05).</summary>
+    Task<DatosTicketSucursal> ObtenerDatosTicketSucursalAsync(CancellationToken ct);
 
     /// <summary>Descarta el seguimiento de cambios: las siguientes lecturas traen la versión vigente de la base (017/RNF-05).</summary>
     void DescartarCambios();

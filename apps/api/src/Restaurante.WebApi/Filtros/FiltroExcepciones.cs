@@ -36,6 +36,7 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
             PedidoNoCobrableException e => Problema(StatusCodes.Status400BadRequest, "Solicitud inválida", e.Message),
             ConflictoException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             TrabajoNoDisponibleException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
+            PedidoCanceladoException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             TrabajoNoReclamadoException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             ReenviosAgotadosException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             DemasiadasSolicitudesException e => Problema(
