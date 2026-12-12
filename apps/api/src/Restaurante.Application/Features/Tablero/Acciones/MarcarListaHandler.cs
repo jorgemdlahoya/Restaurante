@@ -14,6 +14,7 @@ public sealed class MarcarListaHandler(
     AccionTablero accion,
     ISucursalRepository sucursales,
     IEnviadorWhatsApp enviador,
+    IBajaAvisosRepository bajas,
     ILogger<MarcarListaHandler> logger)
     : IRequestHandler<MarcarListaCommand, AccionTableroDto>
 {
@@ -42,7 +43,13 @@ public sealed class MarcarListaHandler(
         try
         {
             var sucursal = await sucursales.ObtenerPorIdAsync(pedido.SucursalId, CancellationToken.None);
-            return sucursal is not null && await enviador.EnviarAsync(
+            // 023/RF-21: con baja de avisos de esa sucursal no se envía y cuenta como aviso fallido para que Caja vocee.
+            if (sucursal is null || await bajas.EstaDadoDeBajaAsync(sucursal.Id, pedido.TelefonoCliente, CancellationToken.None))
+            {
+                return false;
+            }
+
+            return await enviador.EnviarAsync(
                 sucursal.WhatsApp, pedido.TelefonoCliente,
                 MensajeLista.Texto(pedido.NombreCliente, pedido.Numero), CancellationToken.None);
         }

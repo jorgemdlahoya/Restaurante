@@ -6,8 +6,10 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Features.WhatsApp.Recepcion;
 using Restaurante.Infrastructure.Persistencia;
 using Restaurante.Infrastructure.Seguridad;
+using Restaurante.Infrastructure.WhatsApp;
 using Restaurante.WebApi.Directorio;
 using Restaurante.WebApi.Filtros;
 using Restaurante.WebApi.Seguridad;
@@ -22,8 +24,16 @@ public static partial class DependencyInjection
     public const string NombreSaludBase = "base-de-datos";
 
     public static IServiceCollection AddWebApiServices(
-        this IServiceCollection services, string claveJwt, IReadOnlyList<string> origenesCors)
+        this IServiceCollection services,
+        string claveJwt,
+        IReadOnlyList<string> origenesCors,
+        OpcionesWebhookWhatsApp? webhookWhatsApp = null)
     {
+        // Webhook de WhatsApp (023/RF-08): sin token y secreto no existe (404). La firma se verifica con el secreto.
+        var opcionesWebhook = webhookWhatsApp ?? new OpcionesWebhookWhatsApp(null, null);
+        services.AddSingleton(opcionesWebhook);
+        services.AddSingleton<IVerificadorFirmaWhatsApp, VerificadorFirmaWhatsApp>();
+
         // Art. 1.4: sólo los orígenes de CORS_ALLOWED_ORIGINS; nunca AllowAnyOrigin.
         services.AddCors(o => o.AddPolicy(PoliticaCors, p => p
             .WithOrigins(origenesCors.ToArray())
@@ -57,6 +67,9 @@ public static partial class DependencyInjection
         services.AddScoped<IEstadoAtencionPorSucursal, EstadoAtencionPorSucursal>();
         // Expira cada 60 s los pedidos web sin confirmar a los 15 minutos (016/RF-12); un ámbito de DI por vuelta.
         services.AddHostedService<ServicioExpiracionPedidos>();
+        // Atiende cada 2 s la bandeja de entrada de WhatsApp y purga el buzón simulado (023/RF-07, RF-26).
+        services.AddSingleton<ProcesadorBandejaWhatsApp>();
+        services.AddHostedService<ServicioBandejaWhatsApp>();
         // Avisos en tiempo real de los tableros (017/RF-18): TableroHub + notificador que nunca lanza (RF-20).
         services.AddSignalR();
         services.AddSingleton<INotificadorTablero, NotificadorTableroSignalR>();

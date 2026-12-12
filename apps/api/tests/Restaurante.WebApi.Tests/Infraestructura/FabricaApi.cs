@@ -28,6 +28,43 @@ public sealed class ColeccionApi
     public const string Nombre = "Api";
 }
 
+/// <summary>Bajas de avisos de WhatsApp en memoria (023/RF-20); alta idempotente por (sucursal, teléfono).</summary>
+public sealed class BajasAvisosEnMemoria : IBajaAvisosRepository
+{
+    private readonly List<(Guid SucursalId, string Telefono)> _bajas = [];
+
+    public Task<bool> EstaDadoDeBajaAsync(Guid sucursalId, string telefono, CancellationToken ct)
+    {
+        lock (_bajas)
+        {
+            return Task.FromResult(_bajas.Contains((sucursalId, telefono)));
+        }
+    }
+
+    public Task DarDeBajaAsync(Guid restauranteId, Guid sucursalId, string telefono, DateTimeOffset ahora, CancellationToken ct)
+    {
+        lock (_bajas)
+        {
+            if (!_bajas.Contains((sucursalId, telefono)))
+            {
+                _bajas.Add((sucursalId, telefono));
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task QuitarAsync(Guid sucursalId, string telefono, CancellationToken ct)
+    {
+        lock (_bajas)
+        {
+            _bajas.Remove((sucursalId, telefono));
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
 internal sealed class SaludBaseDePrueba(Func<bool> accesible) : IHealthCheck
 {
     public Task<HealthCheckResult> CheckHealthAsync(
@@ -115,8 +152,27 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
     /// <summary>Enviador de WhatsApp de prueba (016): guarda los mensajes con el código; puede fallar o lanzar.</summary>
     public EnviadorWhatsAppPrueba WhatsApp { get; } = new();
 
+    /// <summary>Bajas de avisos de WhatsApp (023) compartidas por todas las peticiones.</summary>
+    public BajasAvisosEnMemoria Bajas { get; } = new();
+
+    /// <summary>Bandeja, conversaciones y buzón de WhatsApp (023) compartidos por todas las peticiones.</summary>
+    public AlmacenWhatsApp WhatsAppAlmacen { get; } = new();
+
     /// <summary>Ajuste del entorno que enciende el modo de pruebas de WhatsApp (016/RF-04): <c>new FabricaApi(AjustarModoPruebas)</c>.</summary>
     public static void AjustarModoPruebas(Dictionary<string, string?> entorno) => entorno["WHATSAPP_MODO_PRUEBAS"] = "true";
+
+    /// <summary>Token de verificación del webhook de WhatsApp que fija <see cref="AjustarWebhookWhatsApp"/> (023/RF-01).</summary>
+    public const string TokenWebhookWhatsApp = "token-prueba";
+
+    /// <summary>Secreto de la app de Meta que fija <see cref="AjustarWebhookWhatsApp"/> (023/RF-02).</summary>
+    public const string SecretoWebhookWhatsApp = "secreto-prueba";
+
+    /// <summary>Ajuste del entorno que habilita el webhook de WhatsApp (023/RF-08): token y secreto de prueba.</summary>
+    public static void AjustarWebhookWhatsApp(Dictionary<string, string?> entorno)
+    {
+        entorno["WHATSAPP_VERIFY_TOKEN"] = TokenWebhookWhatsApp;
+        entorno["WHATSAPP_APP_SECRET"] = SecretoWebhookWhatsApp;
+    }
 
     public RestauranteRepositoryEnMemoria Restaurantes { get; } = new();
 
@@ -211,6 +267,10 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
         ["ADMIN_PASSWORD"] = "Contrasena-de-prueba-1",
         // Explícita para no heredar la del desarrollador: el modo de pruebas sólo con AjustarModoPruebas.
         ["WHATSAPP_MODO_PRUEBAS"] = "false",
+        // Explícitas (023): el webhook sólo se habilita con AjustarWebhookWhatsApp; ausentes → 404.
+        ["WHATSAPP_VERIFY_TOKEN"] = null,
+        ["WHATSAPP_APP_SECRET"] = null,
+        ["WEB_PUBLIC_URL"] = null,
     };
 
     /// <summary>
@@ -366,12 +426,24 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
             servicios.AddScoped<IVerificacionPedidoRepository>(sp =>
                 new VerificacionPedidoRepositoryEnMemoria(
                     Pedidos, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
+            servicios.RemoveAll<IBajaAvisosRepository>();
+            servicios.AddSingleton<IBajaAvisosRepository>(Bajas);
+            servicios.RemoveAll<IBandejaWhatsAppRepository>();
+            servicios.AddScoped<IBandejaWhatsAppRepository>(sp => new BandejaWhatsAppRepositoryEnMemoria(
+                WhatsAppAlmacen, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
+            servicios.RemoveAll<IConversacionWhatsAppRepository>();
+            servicios.AddScoped<IConversacionWhatsAppRepository>(sp => new ConversacionWhatsAppRepositoryEnMemoria(
+                WhatsAppAlmacen, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
+            servicios.RemoveAll<IBuzonWhatsAppRepository>();
+            servicios.AddScoped<IBuzonWhatsAppRepository>(_ => new BuzonWhatsAppRepositoryEnMemoria(WhatsAppAlmacen));
             servicios.RemoveAll<IEnviadorWhatsApp>();
             servicios.AddSingleton<IEnviadorWhatsApp>(WhatsApp);
-            // Sin la expiración en segundo plano (016/RF-12): las pruebas envían el comando a mano.
+            // Sin los procesos en segundo plano (016/RF-12 expiración, 023/RF-07 bandeja de WhatsApp): las pruebas
+            // envían los comandos o llaman al procesador a mano.
             foreach (var registro in servicios.Where(d =>
                          d.ServiceType == typeof(IHostedService) &&
-                         d.ImplementationType == typeof(Restaurante.WebApi.Servicios.ServicioExpiracionPedidos)).ToList())
+                         (d.ImplementationType == typeof(Restaurante.WebApi.Servicios.ServicioExpiracionPedidos) ||
+                          d.ImplementationType == typeof(Restaurante.WebApi.Servicios.ServicioBandejaWhatsApp))).ToList())
             {
                 servicios.Remove(registro);
             }

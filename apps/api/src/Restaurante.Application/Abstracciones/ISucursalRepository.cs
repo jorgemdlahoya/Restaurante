@@ -2,6 +2,9 @@ using Restaurante.Domain.Sucursales;
 
 namespace Restaurante.Application.Abstracciones;
 
+/// <summary>Restaurante y sucursal que atienden un número de WhatsApp (023/RF-05).</summary>
+public sealed record SucursalDeWhatsApp(Guid RestauranteId, Guid SucursalId);
+
 /// <summary>Sucursales del restaurante del contexto (filtro global); el horario, de la sucursal del contexto.</summary>
 public interface ISucursalRepository
 {
@@ -25,6 +28,9 @@ public interface ISucursalRepository
 
     /// <summary>En toda la plataforma.</summary>
     Task<bool> ExistePhoneNumberIdAsync(string phoneNumberId, Guid? excluirId, CancellationToken ct);
+
+    /// <summary>Sin filtros de restaurante, incluidas las inactivas; <c>null</c> si ninguna tiene ese id (023/RF-05).</summary>
+    Task<SucursalDeWhatsApp?> ObtenerPorPhoneNumberIdAsync(string phoneNumberId, CancellationToken ct);
 
     void Agregar(Sucursal sucursal, IReadOnlyList<HorarioDia> horario);
 

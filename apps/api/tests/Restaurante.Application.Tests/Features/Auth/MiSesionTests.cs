@@ -121,6 +121,9 @@ public class MiSesionTests
         public Task<bool> ExistePhoneNumberIdAsync(string phoneNumberId, Guid? excluirId, CancellationToken ct) =>
             throw new NotSupportedException();
 
+        public Task<SucursalDeWhatsApp?> ObtenerPorPhoneNumberIdAsync(string phoneNumberId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public void Agregar(Sucursal sucursal, IReadOnlyList<HorarioDia> horario) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<HorarioDia>> ObtenerHorarioAsync(CancellationToken ct) => throw new NotSupportedException();

@@ -74,4 +74,26 @@ public sealed class ArranqueTests
             fabrica.EsperarSalidaDeArranque("Falta la variable de entorno ADMIN_USERNAME"));
         Assert.Empty(fabrica.Usuarios.Usuarios);
     }
+
+    [Fact(DisplayName = "023/RF-08: sin token o secreto el arranque avisa en el log que el webhook está desactivado")]
+    public void Sin_token_o_secreto_el_arranque_avisa()
+    {
+        using var fabrica = new FabricaApi(e => e["WHATSAPP_VERIFY_TOKEN"] = "token-que-no-debe-salir");
+
+        using var cliente = fabrica.CreateClient();
+
+        var salida = fabrica.EsperarSalidaDeArranque("webhook de WhatsApp está desactivado");
+        Assert.Contains("WHATSAPP_APP_SECRET", salida);
+        Assert.DoesNotContain("token-que-no-debe-salir", salida);
+    }
+
+    [Fact(DisplayName = "023/RF-08: con token y secreto el arranque no avisa que el webhook esté desactivado")]
+    public void Con_token_y_secreto_el_arranque_no_avisa()
+    {
+        using var fabrica = new FabricaApi(FabricaApi.AjustarWebhookWhatsApp);
+
+        using var cliente = fabrica.CreateClient();
+
+        Assert.DoesNotContain("webhook de WhatsApp está desactivado", fabrica.SalidaDeArranque);
+    }
 }

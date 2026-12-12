@@ -828,3 +828,21 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   ColaImpresionPersistenciaTests`, `Restaurante.WebApi.Tests/Impresion/ColaImpresionApiTests` y `apps/web/e2e-stack/ticket.spec.ts` (sistema completo:
   ticket de Mostrador y de Cocina decodificados, cancelación en caja y 409).
 - Ejemplos HTTP: `docs/context/http/impresion.http` (reclamo con el ticket).
+
+## Menú por WhatsApp: webhook, configuración y buzón (feature 023, T-09)
+
+- `Application/Abstracciones/IVerificadorFirmaWhatsApp` + `Infrastructure/WhatsApp/VerificadorFirmaWhatsApp` (singleton): HMAC-SHA256 del cuerpo exacto con
+  `WHATSAPP_APP_SECRET`, `FixedTimeEquals`. `Application/Features/WhatsApp/Recepcion/OpcionesWebhookWhatsApp(TokenVerificacion, SecretoApp)` (`Habilitado`).
+- `WebApi/Controllers/WebhookWhatsAppController` (`api/whatsapp/webhook`, `[EndpointAnonimo]`): sin restaurante ni sucursal en la ruta, así que
+  `MiddlewareContextoRestaurante`/`MiddlewareContextoSucursal` no intervienen (el tenant sale del `phone_number_id` en `RecibirMensajesWhatsAppCommand`).
+  OpenAPI con 200/401/403/404/413/500. El registro sólo lleva el tipo de la excepción (Art. 1.5).
+- `WebApi/Controllers/PruebasWhatsAppController` (`api/pruebas/whatsapp/mensajes`): 404 si `OpcionesVerificacion.ModoPruebas` es falso; envía
+  `Application/Features/WhatsApp/Buzon/ListarBuzonWhatsAppQuery` (validador del teléfono E.164 mexicano, DTO `MensajeBuzonWhatsAppDto`).
+- `WebApi/Configuracion/ConfiguracionEntorno`: `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` (opcionales) y `WEB_PUBLIC_URL` (opcional, validada; si falta,
+  `OrigenesCors[0]`) → `ResultadoConfiguracion.UrlWebPublica` llena `OpcionesWhatsApp`. `Program.cs` avisa al arrancar si el webhook queda desactivado.
+- `DependencyInjection.AddWebApiServices(..., OpcionesWebhookWhatsApp?)` registra las opciones y el verificador.
+- Pruebas: `Restaurante.WebApi.Tests/WhatsApp/WebhookWhatsAppTests`, `PruebasWhatsAppTests`, `Configuracion/ConfiguracionEntornoTests` y `ArranqueTests`,
+  `Restaurante.Infrastructure.Tests/WhatsApp/VerificadorFirmaWhatsAppTests`; `FabricaApi.AjustarWebhookWhatsApp` (token `token-prueba`, secreto `secreto-prueba`).
+- Ejemplos HTTP: `docs/context/http/whatsapp.http`; configuración: `.env.example`, `docker-compose.yml`, `docs/ONBOARDING.md`.
+- E2E con el sistema real (T-10): `apps/web/e2e-stack/whatsappMenu.spec.ts` firma el cuerpo con `WHATSAPP_APP_SECRET` (`node:crypto`, se salta si falta),
+  asigna el `phone_number_id` desde la edición de la sucursal y sondea `GET /api/pruebas/whatsapp/mensajes` (requiere `WHATSAPP_MODO_PRUEBAS=true`).

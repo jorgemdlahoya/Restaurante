@@ -121,4 +121,90 @@ public class ConfiguracionEntornoTests
         Assert.True(resultado.EsValida);
         Assert.Equal(["http://a", "http://b"], resultado.OrigenesCors);
     }
+
+    [Fact(DisplayName = "023/RF-08: WEB_PUBLIC_URL ausente usa el primer origen CORS")]
+    public void Url_web_publica_ausente_usa_el_primer_origen_cors()
+    {
+        var entorno = EntornoValido();
+        entorno["CORS_ALLOWED_ORIGINS"] = "https://app.example.com, http://localhost:5173";
+
+        var resultado = ConfiguracionEntorno.Cargar(entorno);
+
+        Assert.True(resultado.EsValida);
+        Assert.Equal("https://app.example.com", resultado.UrlWebPublica);
+    }
+
+    [Theory(DisplayName = "023/RF-08: WEB_PUBLIC_URL tiene prioridad sobre el origen CORS y se guarda sin barra final")]
+    [InlineData("https://menu.example.com", "https://menu.example.com")]
+    [InlineData("https://menu.example.com/", "https://menu.example.com")]
+    [InlineData("  http://localhost:8080  ", "http://localhost:8080")]
+    public void Url_web_publica_tiene_prioridad(string valor, string esperado)
+    {
+        var entorno = EntornoValido();
+        entorno["WEB_PUBLIC_URL"] = valor;
+
+        var resultado = ConfiguracionEntorno.Cargar(entorno);
+
+        Assert.True(resultado.EsValida);
+        Assert.Equal(esperado, resultado.UrlWebPublica);
+    }
+
+    [Theory(DisplayName = "023/RF-08: WEB_PUBLIC_URL inválida invalida la configuración sin mostrar el valor")]
+    [InlineData("menu.example.com")]
+    [InlineData("/ruta")]
+    [InlineData("ftp://menu.example.com")]
+    [InlineData("not a url")]
+    [InlineData("https://menu.example.com?x=secreto")]
+    [InlineData("https://menu.example.com/#frag")]
+    [InlineData("https://usuario:secreto@menu.example.com")]
+    [InlineData("https://secreto@menu.example.com")]
+    public void Url_web_publica_invalida(string valor)
+    {
+        var entorno = EntornoValido();
+        entorno["WEB_PUBLIC_URL"] = valor;
+
+        var resultado = ConfiguracionEntorno.Cargar(entorno);
+
+        Assert.False(resultado.EsValida);
+        Assert.Contains(resultado.Errores, e => e.Contains("WEB_PUBLIC_URL"));
+        Assert.DoesNotContain(resultado.Errores, e => e.Contains("secreto") || e.Contains(valor));
+    }
+
+    [Fact(DisplayName = "023/RF-08: WEB_PUBLIC_URL en blanco se trata como ausente")]
+    public void Url_web_publica_en_blanco_es_ausente()
+    {
+        var entorno = EntornoValido();
+        entorno["WEB_PUBLIC_URL"] = "   ";
+
+        var resultado = ConfiguracionEntorno.Cargar(entorno);
+
+        Assert.True(resultado.EsValida);
+        Assert.Equal("http://localhost:5173", resultado.UrlWebPublica);
+    }
+
+    [Fact(DisplayName = "023/RF-08: el token y el secreto del webhook son opcionales y se recortan")]
+    public void Token_y_secreto_del_webhook_son_opcionales()
+    {
+        var sin = ConfiguracionEntorno.Cargar(EntornoValido());
+        var entorno = EntornoValido();
+        entorno["WHATSAPP_VERIFY_TOKEN"] = "  token-x ";
+        entorno["WHATSAPP_APP_SECRET"] = "   ";
+
+        var con = ConfiguracionEntorno.Cargar(entorno);
+
+        Assert.True(sin.EsValida);
+        Assert.Null(sin.TokenVerificacionWhatsApp);
+        Assert.Null(sin.SecretoAppWhatsApp);
+        Assert.True(con.EsValida);
+        Assert.Equal("token-x", con.TokenVerificacionWhatsApp);
+        Assert.Null(con.SecretoAppWhatsApp);
+    }
+
+    [Fact(DisplayName = "023/RF-08: los nombres de las variables del webhook son los documentados")]
+    public void Nombres_de_las_variables_del_webhook()
+    {
+        Assert.Equal("WHATSAPP_VERIFY_TOKEN", ConfiguracionEntorno.VariableTokenVerificacionWhatsApp);
+        Assert.Equal("WHATSAPP_APP_SECRET", ConfiguracionEntorno.VariableSecretoAppWhatsApp);
+        Assert.Equal("WEB_PUBLIC_URL", ConfiguracionEntorno.VariableUrlWebPublica);
+    }
 }

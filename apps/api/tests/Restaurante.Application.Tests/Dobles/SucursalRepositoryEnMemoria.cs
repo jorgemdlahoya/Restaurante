@@ -44,6 +44,10 @@ public sealed class SucursalRepositoryEnMemoria(IContextoRestaurante? contexto =
     public Task<bool> ExistePhoneNumberIdAsync(string phoneNumberId, Guid? excluirId, CancellationToken ct) =>
         Task.FromResult(Sucursales.Any(s => s.Id != excluirId && s.PhoneNumberId == phoneNumberId));
 
+    public Task<SucursalDeWhatsApp?> ObtenerPorPhoneNumberIdAsync(string phoneNumberId, CancellationToken ct) =>
+        Task.FromResult(Sucursales.Where(s => s.PhoneNumberId == phoneNumberId)
+            .Select(s => new SucursalDeWhatsApp(s.RestauranteId, s.Id)).FirstOrDefault());
+
     public void Agregar(Sucursal sucursal, IReadOnlyList<HorarioDia> horario)
     {
         Sucursales.Add(sucursal);

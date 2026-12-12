@@ -23,6 +23,7 @@ public sealed class CancelarPedidoCajaTests
     private readonly NotificadorTableroEspia _notificador = new();
     private readonly SucursalRepositoryEnMemoria _sucursales;
     private readonly EnviadorWhatsAppPrueba _enviador = new();
+    private readonly BajasAvisosEnMemoria _bajas = new();
     private readonly LoggerGrabador<CancelarPedidoCajaHandler> _log = new();
     private readonly Guid _sucursalId;
     private readonly CancelarPedidoCajaHandler _handler;
@@ -37,7 +38,7 @@ public sealed class CancelarPedidoCajaTests
 
         var accion = new AccionTablero(_repo, _notificador, new LoggerGrabador<AccionTablero>());
         _handler = new CancelarPedidoCajaHandler(
-            accion, new UsuarioActualFalso(_usuarioId), new TiempoFijo(Ahora), _sucursales, _enviador, _log);
+            accion, new UsuarioActualFalso(_usuarioId), new TiempoFijo(Ahora), _sucursales, _enviador, _bajas, _log);
     }
 
     private Pedido Sembrar(EstadoPedido estado, int numero = 7)
@@ -118,6 +119,20 @@ public sealed class CancelarPedidoCajaTests
             (WhatsAppSucursal, TelefonoCliente, "Tu pedido #7 fue cancelado. Motivo: Se agotó un ingrediente."),
             mensaje);
         Assert.Empty(_log.Entradas);
+    }
+
+    [Fact(DisplayName = "023/RF-22: con baja activa, cancelar desde Caja no envía y responde AvisoEnviado = false")]
+    public async Task Con_baja_activa_no_envia_y_responde_aviso_no_enviado()
+    {
+        var pedido = Sembrar(EstadoPedido.Confirmada);
+        await _bajas.DarDeBajaAsync(_restauranteId, _sucursalId, TelefonoCliente, Creado, CancellationToken.None);
+
+        var dto = await Cancelar(pedido.Id, MotivoCancelacion.IngredienteAgotado);
+
+        Assert.False(dto.AvisoEnviado);
+        Assert.Equal("Cancelada", dto.Estado);
+        Assert.Equal(EstadoPedido.Cancelada, pedido.Estado);
+        Assert.Empty(_enviador.Mensajes);
     }
 
     [Fact(DisplayName = "018/RF-10: con Otro el motivo del mensaje es el detalle recortado")]

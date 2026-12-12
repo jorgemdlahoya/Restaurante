@@ -392,3 +392,12 @@ fallo de una vuelta se registra y no lo detiene).
   por carácter (un emoji es un solo `?`); el texto se normaliza a NFC antes de codificar.
 - **Trabajo descartado**: `EstadoTrabajoImpresion.Descartado`, por cancelación del pedido antes de imprimir. Reclamarlo → 409 "El pedido de este trabajo
   fue cancelado."; la cola no lo muestra.
+- **Webhook de WhatsApp** (023): `GET`/`POST /api/whatsapp/webhook`, anónimo. `GET` verifica con `WHATSAPP_VERIFY_TOKEN` y devuelve el `hub.challenge`; `POST`
+  exige `X-Hub-Signature-256` (HMAC-SHA256 con `WHATSAPP_APP_SECRET` sobre los bytes exactos, máx. 1 MB), guarda en la bandeja y responde 200 sin procesar.
+  Sin las dos variables responde 404.
+- **Bandeja de entrada** (WhatsApp, 023): mensajes recibidos por el webhook (`Pendiente`/`Procesado`/`Fallido`), atendidos cada 2 s en orden por conversación.
+- **Buzón simulado** (WhatsApp, 023): mensajes salientes del bot guardados con el JSON de la Cloud API (24 h). Se consulta con
+  `GET /api/pruebas/whatsapp/mensajes?telefono=` sólo con `WHATSAPP_MODO_PRUEBAS=true`.
+- **Conversación** (WhatsApp, 023): contexto de un cliente con una sucursal, vigente < 30 min desde su última actividad.
+- **Baja de avisos** (WhatsApp, 023): el cliente que escribe `BAJA` deja de recibir avisos de la sucursal hasta que haga otro pedido.
+- **`WEB_PUBLIC_URL`**: URL pública de la web para el aviso de privacidad del bot; si falta, el primer origen de `CORS_ALLOWED_ORIGINS`.

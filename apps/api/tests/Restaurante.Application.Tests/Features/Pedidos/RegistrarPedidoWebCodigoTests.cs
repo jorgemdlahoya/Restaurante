@@ -36,6 +36,7 @@ public partial class RegistrarPedidoWebCodigoTests
     private readonly PedidoRepositoryEnMemoria _pedidos;
     private readonly VerificacionPedidoRepositoryEnMemoria _verificaciones;
     private readonly EnviadorWhatsAppPrueba _whatsApp = new();
+    private readonly BajasAvisosEnMemoria _bajas = new();
     private readonly LoggerGrabador<ServicioCodigoPedido> _log = new();
     private readonly ProveedorAvisoFalso _aviso = new(new AvisoPrivacidad("2026-11-10", null, null, null, null, null, null));
     private readonly Sucursal _sucursal;
@@ -71,7 +72,7 @@ public partial class RegistrarPedidoWebCodigoTests
     private RegistrarPedidoWebHandler Handler(bool modoPruebas = false) =>
         new(_sucursales, _cierres, new ContextoSucursalFalso(_sucursal.Id), _reloj, _aviso,
             new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones), _pedidos,
-            new ConsentimientoRepositoryEnMemoria(_almacen), _verificaciones,
+            new ConsentimientoRepositoryEnMemoria(_almacen), _bajas, _verificaciones,
             new ServicioCodigoPedido(_whatsApp, _verificaciones, _sucursales, _restaurantes, _reloj, _log),
             new OpcionesVerificacion(modoPruebas));
 
@@ -121,6 +122,36 @@ public partial class RegistrarPedidoWebCodigoTests
         Assert.False(verificacion.UltimoEnvioFallido);
         var envio = Assert.Single(_almacen.Envios);
         Assert.Equal((resultado.Pedido.Id, Telefono, Ahora, true), (envio.PedidoId, envio.Telefono, envio.EnviadoEn, envio.Exito));
+    }
+
+    [Fact(DisplayName = "023/RF-23: registrar un pedido web quita la baja de ese teléfono en esa sucursal y envía el código")]
+    public async Task Registrar_quita_la_baja_de_ese_telefono_en_esa_sucursal()
+    {
+        var otraSucursal = Guid.NewGuid();
+        await _bajas.DarDeBajaAsync(_resto.Id, _sucursal.Id, Telefono, Ahora, CancellationToken.None);
+        await _bajas.DarDeBajaAsync(_resto.Id, otraSucursal, Telefono, Ahora, CancellationToken.None);
+        await _bajas.DarDeBajaAsync(_resto.Id, _sucursal.Id, "+525500000000", Ahora, CancellationToken.None);
+
+        var resultado = await RegistrarAsync();
+
+        Assert.False(await _bajas.EstaDadoDeBajaAsync(_sucursal.Id, Telefono, CancellationToken.None));
+        Assert.True(await _bajas.EstaDadoDeBajaAsync(otraSucursal, Telefono, CancellationToken.None));
+        Assert.True(await _bajas.EstaDadoDeBajaAsync(_sucursal.Id, "+525500000000", CancellationToken.None));
+        Assert.Single(_whatsApp.Mensajes);
+        Assert.True(resultado.Pedido.CodigoEnviado);
+    }
+
+    [Fact(DisplayName = "023/RF-23: con baja activa el código se envía igual")]
+    public async Task Con_baja_activa_el_codigo_se_envia_igual()
+    {
+        await _bajas.DarDeBajaAsync(_resto.Id, _sucursal.Id, Telefono, Ahora, CancellationToken.None);
+
+        var resultado = await RegistrarAsync();
+
+        var (_, telefonoCliente, texto) = Assert.Single(_whatsApp.Mensajes);
+        Assert.Equal(Telefono, telefonoCliente);
+        Assert.Contains("Tu código para confirmar el pedido", texto);
+        Assert.True(resultado.Pedido.CodigoEnviado);
     }
 
     [Fact(DisplayName = "016/RF-01: reejecutar la transacción deja una sola verificación y envía una vez")]
