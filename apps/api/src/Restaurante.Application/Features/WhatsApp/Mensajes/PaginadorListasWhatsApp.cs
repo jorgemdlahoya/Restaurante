@@ -1,0 +1,158 @@
+using System.Globalization;
+
+namespace Restaurante.Application.Features.WhatsApp.Mensajes;
+
+/// <summary>Lo que el cliente eligió en una lista, leído del id de la fila.</summary>
+public abstract record SeleccionLista
+{
+    public sealed record Categoria(Guid Id) : SeleccionLista;
+
+    public sealed record PaginaCategorias(int Pagina) : SeleccionLista;
+
+    public sealed record Platillo(Guid Id) : SeleccionLista;
+
+    public sealed record PaginaPlatillos(Guid CategoriaId, int Pagina) : SeleccionLista;
+
+    public sealed record VolverCategorias : SeleccionLista;
+}
+
+/// <summary>Reparte categorías y platillos en listas de a lo más 10 filas, con filas de navegación.</summary>
+public static class PaginadorListasWhatsApp
+{
+    public const string TituloVerMas = "Ver más ▸";
+    public const string TituloVolverInicio = "⬅ Volver al inicio";
+    public const string TituloVolverCategorias = "⬅ Volver a categorías";
+
+    private const int MaximoFilas = 10;
+    private const int ConVerMas = 9;
+    private const int ConVerMasYVolver = 8;
+
+    public static IReadOnlyList<FilaLista> Categorias(
+        IReadOnlyList<(Guid Id, string Titulo, string? Descripcion)> categorias, int pagina)
+    {
+        var paginas = Repartir(categorias.Count, volverEnPrimera: false);
+        var numero = Math.Clamp(pagina, 1, paginas.Count);
+        var (inicio, cantidad, verMas, volver) = paginas[numero - 1];
+
+        var filas = Items(categorias, inicio, cantidad, "cat");
+        if (verMas)
+        {
+            filas.Add(new FilaLista($"cats:{numero + 1}", TituloVerMas, null));
+        }
+
+        if (volver)
+        {
+            filas.Add(new FilaLista("cats:1", TituloVolverInicio, null));
+        }
+
+        return filas;
+    }
+
+    public static IReadOnlyList<FilaLista> Platillos(
+        Guid categoriaId, IReadOnlyList<(Guid Id, string Titulo, string? Descripcion)> platillos, int pagina)
+    {
+        var paginas = Repartir(platillos.Count, volverEnPrimera: true);
+        var numero = Math.Clamp(pagina, 1, paginas.Count);
+        var (inicio, cantidad, verMas, volver) = paginas[numero - 1];
+
+        var filas = Items(platillos, inicio, cantidad, "pla");
+        if (verMas)
+        {
+            filas.Add(new FilaLista($"plas:{categoriaId:N}:{numero + 1}", TituloVerMas, null));
+        }
+
+        if (volver)
+        {
+            filas.Add(new FilaLista("volver:cats", TituloVolverCategorias, null));
+        }
+
+        return filas;
+    }
+
+    public static bool TryLeerId(string id, out SeleccionLista? seleccion)
+    {
+        seleccion = null;
+        if (string.IsNullOrEmpty(id))
+        {
+            return false;
+        }
+
+        if (id == "volver:cats")
+        {
+            seleccion = new SeleccionLista.VolverCategorias();
+            return true;
+        }
+
+        switch (id.Split(':'))
+        {
+            case ["cat", var guid] when TryGuid(guid, out var cat):
+                seleccion = new SeleccionLista.Categoria(cat);
+                return true;
+            case ["pla", var guid] when TryGuid(guid, out var pla):
+                seleccion = new SeleccionLista.Platillo(pla);
+                return true;
+            case ["cats", var n] when TryPagina(n, out var paginaCats):
+                seleccion = new SeleccionLista.PaginaCategorias(paginaCats);
+                return true;
+            case ["plas", var guid, var n] when TryGuid(guid, out var categoria) && TryPagina(n, out var paginaPlas):
+                seleccion = new SeleccionLista.PaginaPlatillos(categoria, paginaPlas);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static List<FilaLista> Items(
+        IReadOnlyList<(Guid Id, string Titulo, string? Descripcion)> origen, int inicio, int cantidad, string prefijo)
+    {
+        var filas = new List<FilaLista>(MaximoFilas);
+        for (var i = inicio; i < inicio + cantidad; i++)
+        {
+            var (id, titulo, descripcion) = origen[i];
+            filas.Add(new FilaLista(
+                $"{prefijo}:{id:N}",
+                TextoWhatsApp.Recortar(titulo, TextoWhatsApp.LimiteTitulo),
+                string.IsNullOrWhiteSpace(descripcion) ? null : TextoWhatsApp.Recortar(descripcion, TextoWhatsApp.LimiteDescripcion)));
+        }
+
+        return filas;
+    }
+
+    /// <summary>
+    /// Calcula las páginas. Con <paramref name="volverEnPrimera"/> (platillos) todas llevan «Volver»; en categorías la
+    /// primera no, y si todo cabe en 10 filas no hay navegación.
+    /// </summary>
+    private static List<(int Inicio, int Cantidad, bool VerMas, bool Volver)> Repartir(int total, bool volverEnPrimera)
+    {
+        var paginas = new List<(int, int, bool, bool)>();
+        if (!volverEnPrimera && total <= MaximoFilas)
+        {
+            paginas.Add((0, total, false, false));
+            return paginas;
+        }
+
+        var inicio = 0;
+        var primera = true;
+        while (true)
+        {
+            var volver = volverEnPrimera || !primera;
+            var restantes = total - inicio;
+            if (restantes <= ConVerMas)
+            {
+                paginas.Add((inicio, restantes, false, volver));
+                return paginas;
+            }
+
+            var tope = volver ? ConVerMasYVolver : ConVerMas;
+            paginas.Add((inicio, tope, true, volver));
+            inicio += tope;
+            primera = false;
+        }
+    }
+
+    private static bool TryGuid(string valor, out Guid guid) =>
+        Guid.TryParseExact(valor, "N", out guid) && valor == guid.ToString("N");
+
+    private static bool TryPagina(string valor, out int pagina) =>
+        int.TryParse(valor, NumberStyles.None, CultureInfo.InvariantCulture, out pagina) && pagina >= 1;
+}
