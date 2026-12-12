@@ -844,3 +844,5 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - Pruebas: `Restaurante.WebApi.Tests/WhatsApp/WebhookWhatsAppTests`, `PruebasWhatsAppTests`, `Configuracion/ConfiguracionEntornoTests` y `ArranqueTests`,
   `Restaurante.Infrastructure.Tests/WhatsApp/VerificadorFirmaWhatsAppTests`; `FabricaApi.AjustarWebhookWhatsApp` (token `token-prueba`, secreto `secreto-prueba`).
 - Ejemplos HTTP: `docs/context/http/whatsapp.http`; configuración: `.env.example`, `docker-compose.yml`, `docs/ONBOARDING.md`.
+- E2E con el sistema real (T-10): `apps/web/e2e-stack/whatsappMenu.spec.ts` firma el cuerpo con `WHATSAPP_APP_SECRET` (`node:crypto`, se salta si falta),
+  asigna el `phone_number_id` desde la edición de la sucursal y sondea `GET /api/pruebas/whatsapp/mensajes` (requiere `WHATSAPP_MODO_PRUEBAS=true`).
