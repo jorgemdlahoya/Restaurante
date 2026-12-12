@@ -26,6 +26,7 @@ public sealed class RegistrarPedidoWebHandler(
     ConstructorMenuOfrecido constructorMenu,
     IPedidoRepository pedidos,
     IConsentimientoRepository consentimientos,
+    IBajaAvisosRepository bajas,
     IVerificacionPedidoRepository verificaciones,
     ServicioCodigoPedido servicioCodigo,
     OpcionesVerificacion opciones)
@@ -88,6 +89,8 @@ public sealed class RegistrarPedidoWebHandler(
                 var verificacion = VerificacionPedido.Crear(
                     sucursal.RestauranteId, sucursal.Id, pedido.Id, codigo, ahora, pedido.LimiteConfirmacion);
                 verificaciones.Agregar(verificacion);
+                // 023/RF-23: el consentimiento del pedido web reactiva los avisos de esa sucursal (misma transacción).
+                await bajas.QuitarAsync(sucursal.Id, telefono, ct);
                 await pedidos.GuardarCambiosAsync(ct);
                 return (pedido, verificacion);
             }, cancellationToken);

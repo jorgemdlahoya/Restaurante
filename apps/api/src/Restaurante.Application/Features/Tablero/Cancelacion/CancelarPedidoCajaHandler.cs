@@ -18,6 +18,7 @@ public sealed class CancelarPedidoCajaHandler(
     TimeProvider tiempo,
     ISucursalRepository sucursales,
     IEnviadorWhatsApp enviador,
+    IBajaAvisosRepository bajas,
     ILogger<CancelarPedidoCajaHandler> logger)
     : IRequestHandler<CancelarPedidoCajaCommand, CancelacionPedidoDto>
 {
@@ -44,7 +45,10 @@ public sealed class CancelarPedidoCajaHandler(
         try
         {
             var sucursal = await sucursales.ObtenerPorIdAsync(pedido.SucursalId, CancellationToken.None);
-            if (sucursal is not null && await enviador.EnviarAsync(
+            // 023/RF-22: con baja de avisos de esa sucursal no se envía y responde AvisoEnviado = false.
+            if (sucursal is not null
+                && !await bajas.EstaDadoDeBajaAsync(sucursal.Id, pedido.TelefonoCliente, CancellationToken.None)
+                && await enviador.EnviarAsync(
                     sucursal.WhatsApp, pedido.TelefonoCliente,
                     TextosMotivoCancelacion.Mensaje(pedido.Numero, motivo), CancellationToken.None))
             {

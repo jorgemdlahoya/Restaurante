@@ -80,7 +80,7 @@ public class RegistrarPedidoWebTests
 
     private RegistrarPedidoWebHandler Handler(Guid? sucursalId = null) =>
         new(_sucursales, _cierres, new ContextoSucursalFalso(sucursalId ?? _sucursal.Id), _reloj, _aviso,
-            new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones), _pedidos, _consentimientos,
+            new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones), _pedidos, _consentimientos, new BajasAvisosEnMemoria(),
             Verificaciones(), Servicio(), new OpcionesVerificacion(false));
 
     private VerificacionPedidoRepositoryEnMemoria Verificaciones() => new(_almacen, _restaurante);

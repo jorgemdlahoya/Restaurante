@@ -72,7 +72,7 @@ public sealed class AccionesTableroTests
     {
         var pedido = Sembrar(EstadoPedido.EnPreparacion);
 
-        var dto = await new MarcarListaHandler(_accion, _sucursales, new EnviadorWhatsAppPrueba(), new LoggerGrabador<MarcarListaHandler>())
+        var dto = await new MarcarListaHandler(_accion, _sucursales, new EnviadorWhatsAppPrueba(), new BajasAvisosEnMemoria(), new LoggerGrabador<MarcarListaHandler>())
             .Handle(new MarcarListaCommand(pedido.Id), CancellationToken.None);
 
         Assert.Equal("ListaParaEntrega", dto.Estado);
@@ -114,7 +114,7 @@ public sealed class AccionesTableroTests
     public async Task Pedido_inexistente_lanza_no_encontrado()
     {
         await Assert.ThrowsAsync<NoEncontradoException>(() =>
-            new MarcarListaHandler(_accion, _sucursales, new EnviadorWhatsAppPrueba(), new LoggerGrabador<MarcarListaHandler>()).Handle(new MarcarListaCommand(Guid.NewGuid()), CancellationToken.None));
+            new MarcarListaHandler(_accion, _sucursales, new EnviadorWhatsAppPrueba(), new BajasAvisosEnMemoria(), new LoggerGrabador<MarcarListaHandler>()).Handle(new MarcarListaCommand(Guid.NewGuid()), CancellationToken.None));
 
         Assert.Empty(_notificador.Avisos);
     }

@@ -20,6 +20,7 @@ public sealed class AvisoListaTests
     private readonly NotificadorTableroEspia _notificador = new();
     private readonly SucursalRepositoryEnMemoria _sucursales;
     private readonly EnviadorWhatsAppPrueba _enviador = new();
+    private readonly BajasAvisosEnMemoria _bajas = new();
     private readonly LoggerGrabador<MarcarListaHandler> _log = new();
     private readonly LoggerGrabador<AccionTablero> _logAccion = new();
     private readonly Guid _sucursalId;
@@ -34,7 +35,7 @@ public sealed class AvisoListaTests
         _sucursalId = sucursal.Id;
 
         var accion = new AccionTablero(_repo, _notificador, _logAccion);
-        _handler = new MarcarListaHandler(accion, _sucursales, _enviador, _log);
+        _handler = new MarcarListaHandler(accion, _sucursales, _enviador, _bajas, _log);
     }
 
     private Pedido Sembrar(EstadoPedido estado, int numero = 7, Guid? sucursalId = null)
@@ -87,7 +88,7 @@ public sealed class AvisoListaTests
         var pedido = Sembrar(EstadoPedido.EnPreparacion);
         var observado = new EnviadorObservador(_repo, _notificador);
         var handler = new MarcarListaHandler(
-            new AccionTablero(_repo, _notificador, _logAccion), _sucursales, observado, _log);
+            new AccionTablero(_repo, _notificador, _logAccion), _sucursales, observado, _bajas, _log);
 
         await handler.Handle(new MarcarListaCommand(pedido.Id), CancellationToken.None);
 
@@ -157,6 +158,58 @@ public sealed class AvisoListaTests
         // El segundo aviso llega después de guardar la marca.
         Assert.Equal([1, 2], guardadosAlAvisar);
         Assert.True(pedido.AvisoListaFallido);
+    }
+
+    [Fact(DisplayName = "023/RF-21: con baja activa, marcar lista no llama al enviador y deja AvisoListaFallido")]
+    public async Task Con_baja_activa_no_envia_y_marca_aviso_fallido()
+    {
+        var pedido = Sembrar(EstadoPedido.EnPreparacion);
+        await _bajas.DarDeBajaAsync(_restauranteId, _sucursalId, TelefonoCliente, Creado, CancellationToken.None);
+
+        var dto = await Lista(pedido.Id);
+
+        Assert.Empty(_enviador.Mensajes);
+        Assert.Equal("ListaParaEntrega", dto.Estado);
+        Assert.True(pedido.AvisoListaFallido);
+        var (_, mensaje, _) = Assert.Single(_log.Entradas);
+        Assert.DoesNotContain(TelefonoCliente, mensaje);
+    }
+
+    [Fact(DisplayName = "023/RF-21: la baja de otra sucursal no impide el aviso")]
+    public async Task La_baja_de_otra_sucursal_no_impide_el_aviso()
+    {
+        var pedido = Sembrar(EstadoPedido.EnPreparacion);
+        await _bajas.DarDeBajaAsync(_restauranteId, Guid.NewGuid(), TelefonoCliente, Creado, CancellationToken.None);
+
+        await Lista(pedido.Id);
+
+        Assert.Single(_enviador.Mensajes);
+        Assert.False(pedido.AvisoListaFallido);
+    }
+
+    [Fact(DisplayName = "023/RF-21: un error al consultar la baja cuenta como no enviado")]
+    public async Task Un_error_al_consultar_la_baja_cuenta_como_no_enviado()
+    {
+        var pedido = Sembrar(EstadoPedido.EnPreparacion);
+        var handler = new MarcarListaHandler(
+            new AccionTablero(_repo, _notificador, _logAccion), _sucursales, _enviador, new BajasQueLanzan(), _log);
+
+        var dto = await handler.Handle(new MarcarListaCommand(pedido.Id), CancellationToken.None);
+
+        Assert.Equal("ListaParaEntrega", dto.Estado);
+        Assert.Empty(_enviador.Mensajes);
+        Assert.True(pedido.AvisoListaFallido);
+    }
+
+    private sealed class BajasQueLanzan : IBajaAvisosRepository
+    {
+        public Task<bool> EstaDadoDeBajaAsync(Guid sucursalId, string telefono, CancellationToken ct) =>
+            throw new InvalidOperationException("fallo");
+
+        public Task DarDeBajaAsync(Guid restauranteId, Guid sucursalId, string telefono, DateTimeOffset ahora, CancellationToken ct) =>
+            Task.CompletedTask;
+
+        public Task QuitarAsync(Guid sucursalId, string telefono, CancellationToken ct) => Task.CompletedTask;
     }
 
     [Fact(DisplayName = "020/RF-05: un envío correcto no marca el pedido")]
@@ -308,7 +361,7 @@ public sealed class AvisoListaTests
             AlEnviar = () => typeof(Pedido).GetProperty(nameof(Pedido.Estado))!.SetValue(pedido, EstadoPedido.Entregada),
         };
         var handler = new MarcarListaHandler(
-            new AccionTablero(_repo, _notificador, _logAccion), _sucursales, enviador, _log);
+            new AccionTablero(_repo, _notificador, _logAccion), _sucursales, enviador, _bajas, _log);
 
         var dto = await handler.Handle(new MarcarListaCommand(pedido.Id), CancellationToken.None);
 

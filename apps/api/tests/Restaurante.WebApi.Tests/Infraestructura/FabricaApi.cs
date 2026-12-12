@@ -28,6 +28,43 @@ public sealed class ColeccionApi
     public const string Nombre = "Api";
 }
 
+/// <summary>Bajas de avisos de WhatsApp en memoria (023/RF-20); alta idempotente por (sucursal, teléfono).</summary>
+public sealed class BajasAvisosEnMemoria : IBajaAvisosRepository
+{
+    private readonly List<(Guid SucursalId, string Telefono)> _bajas = [];
+
+    public Task<bool> EstaDadoDeBajaAsync(Guid sucursalId, string telefono, CancellationToken ct)
+    {
+        lock (_bajas)
+        {
+            return Task.FromResult(_bajas.Contains((sucursalId, telefono)));
+        }
+    }
+
+    public Task DarDeBajaAsync(Guid restauranteId, Guid sucursalId, string telefono, DateTimeOffset ahora, CancellationToken ct)
+    {
+        lock (_bajas)
+        {
+            if (!_bajas.Contains((sucursalId, telefono)))
+            {
+                _bajas.Add((sucursalId, telefono));
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task QuitarAsync(Guid sucursalId, string telefono, CancellationToken ct)
+    {
+        lock (_bajas)
+        {
+            _bajas.Remove((sucursalId, telefono));
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
 internal sealed class SaludBaseDePrueba(Func<bool> accesible) : IHealthCheck
 {
     public Task<HealthCheckResult> CheckHealthAsync(
@@ -114,6 +151,9 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
 
     /// <summary>Enviador de WhatsApp de prueba (016): guarda los mensajes con el código; puede fallar o lanzar.</summary>
     public EnviadorWhatsAppPrueba WhatsApp { get; } = new();
+
+    /// <summary>Bajas de avisos de WhatsApp (023) compartidas por todas las peticiones.</summary>
+    public BajasAvisosEnMemoria Bajas { get; } = new();
 
     /// <summary>Ajuste del entorno que enciende el modo de pruebas de WhatsApp (016/RF-04): <c>new FabricaApi(AjustarModoPruebas)</c>.</summary>
     public static void AjustarModoPruebas(Dictionary<string, string?> entorno) => entorno["WHATSAPP_MODO_PRUEBAS"] = "true";
@@ -366,6 +406,8 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
             servicios.AddScoped<IVerificacionPedidoRepository>(sp =>
                 new VerificacionPedidoRepositoryEnMemoria(
                     Pedidos, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
+            servicios.RemoveAll<IBajaAvisosRepository>();
+            servicios.AddSingleton<IBajaAvisosRepository>(Bajas);
             servicios.RemoveAll<IEnviadorWhatsApp>();
             servicios.AddSingleton<IEnviadorWhatsApp>(WhatsApp);
             // Sin la expiración en segundo plano (016/RF-12): las pruebas envían el comando a mano.
