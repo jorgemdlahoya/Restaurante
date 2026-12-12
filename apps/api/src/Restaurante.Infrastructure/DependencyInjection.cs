@@ -46,8 +46,8 @@ public static class DependencyInjection
         services.AddSingleton<IProveedorAvisoPrivacidad, ProveedorAvisoPrivacidadArchivos>();
         services.AddSingleton<IReloj, Reloj>();
         services.AddSingleton<IEnviadorWhatsApp, EnviadorWhatsAppRegistro>();
-        // Provisional: lo reemplaza MensajeroWhatsAppBuzon (023/T-07).
-        services.AddScoped<IMensajeroWhatsApp, MensajeroWhatsAppRegistro>();
+        // Buzón simulado (023/RF-24): guarda cada mensaje saliente con el JSON de la Cloud API.
+        services.AddScoped<IMensajeroWhatsApp, MensajeroWhatsAppBuzon>();
         services.AddSingleton<IHasherContrasenas, HasherContrasenas>();
         services.AddSingleton<IGeneradorCodigoVinculacion, GeneradorCodigoVinculacion>();
         services.AddSingleton<IEmisorTokens>(sp => new EmisorTokensJwt(claveJwt, sp.GetRequiredService<IReloj>()));

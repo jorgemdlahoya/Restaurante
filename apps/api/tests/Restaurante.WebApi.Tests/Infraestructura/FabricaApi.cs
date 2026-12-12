@@ -155,6 +155,9 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
     /// <summary>Bajas de avisos de WhatsApp (023) compartidas por todas las peticiones.</summary>
     public BajasAvisosEnMemoria Bajas { get; } = new();
 
+    /// <summary>Bandeja, conversaciones y buzón de WhatsApp (023) compartidos por todas las peticiones.</summary>
+    public AlmacenWhatsApp WhatsAppAlmacen { get; } = new();
+
     /// <summary>Ajuste del entorno que enciende el modo de pruebas de WhatsApp (016/RF-04): <c>new FabricaApi(AjustarModoPruebas)</c>.</summary>
     public static void AjustarModoPruebas(Dictionary<string, string?> entorno) => entorno["WHATSAPP_MODO_PRUEBAS"] = "true";
 
@@ -408,12 +411,22 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
                     Pedidos, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
             servicios.RemoveAll<IBajaAvisosRepository>();
             servicios.AddSingleton<IBajaAvisosRepository>(Bajas);
+            servicios.RemoveAll<IBandejaWhatsAppRepository>();
+            servicios.AddScoped<IBandejaWhatsAppRepository>(sp => new BandejaWhatsAppRepositoryEnMemoria(
+                WhatsAppAlmacen, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
+            servicios.RemoveAll<IConversacionWhatsAppRepository>();
+            servicios.AddScoped<IConversacionWhatsAppRepository>(sp => new ConversacionWhatsAppRepositoryEnMemoria(
+                WhatsAppAlmacen, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
+            servicios.RemoveAll<IBuzonWhatsAppRepository>();
+            servicios.AddScoped<IBuzonWhatsAppRepository>(_ => new BuzonWhatsAppRepositoryEnMemoria(WhatsAppAlmacen));
             servicios.RemoveAll<IEnviadorWhatsApp>();
             servicios.AddSingleton<IEnviadorWhatsApp>(WhatsApp);
-            // Sin la expiración en segundo plano (016/RF-12): las pruebas envían el comando a mano.
+            // Sin los procesos en segundo plano (016/RF-12 expiración, 023/RF-07 bandeja de WhatsApp): las pruebas
+            // envían los comandos o llaman al procesador a mano.
             foreach (var registro in servicios.Where(d =>
                          d.ServiceType == typeof(IHostedService) &&
-                         d.ImplementationType == typeof(Restaurante.WebApi.Servicios.ServicioExpiracionPedidos)).ToList())
+                         (d.ImplementationType == typeof(Restaurante.WebApi.Servicios.ServicioExpiracionPedidos) ||
+                          d.ImplementationType == typeof(Restaurante.WebApi.Servicios.ServicioBandejaWhatsApp))).ToList())
             {
                 servicios.Remove(registro);
             }

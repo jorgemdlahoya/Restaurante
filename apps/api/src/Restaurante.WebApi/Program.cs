@@ -1,6 +1,7 @@
 using System.Collections;
 using Restaurante.Application;
 using Restaurante.Application.Features.Pedidos.Verificacion;
+using Restaurante.Application.Features.WhatsApp.Bot;
 using Restaurante.Infrastructure;
 using Restaurante.WebApi;
 using Restaurante.WebApi.Arranque;
@@ -29,7 +30,11 @@ if (!configuracion.EsValida)
 // 2. Construcción del host.
 var builder = WebApplication.CreateBuilder(args);
 builder.Services
-    .AddApplicationServices(new OpcionesVerificacion(configuracion.ModoPruebasWhatsApp))
+    // URL pública de la web para el aviso de privacidad del bot de WhatsApp (023): primer origen de CORS
+    // (T-09 añade WEB_PUBLIC_URL con prioridad sobre este respaldo).
+    .AddApplicationServices(
+        new OpcionesVerificacion(configuracion.ModoPruebasWhatsApp),
+        new OpcionesWhatsApp(configuracion.OrigenesCors[0]))
     .AddInfrastructureServices(
         configuracion.CadenaConexion, configuracion.ClaveJwt, configuracion.CarpetaAvisosPrivacidad)
     .AddWebApiServices(configuracion.ClaveJwt, configuracion.OrigenesCors);

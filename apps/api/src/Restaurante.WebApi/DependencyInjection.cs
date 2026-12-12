@@ -57,6 +57,9 @@ public static partial class DependencyInjection
         services.AddScoped<IEstadoAtencionPorSucursal, EstadoAtencionPorSucursal>();
         // Expira cada 60 s los pedidos web sin confirmar a los 15 minutos (016/RF-12); un ámbito de DI por vuelta.
         services.AddHostedService<ServicioExpiracionPedidos>();
+        // Atiende cada 2 s la bandeja de entrada de WhatsApp y purga el buzón simulado (023/RF-07, RF-26).
+        services.AddSingleton<ProcesadorBandejaWhatsApp>();
+        services.AddHostedService<ServicioBandejaWhatsApp>();
         // Avisos en tiempo real de los tableros (017/RF-18): TableroHub + notificador que nunca lanza (RF-20).
         services.AddSignalR();
         services.AddSingleton<INotificadorTablero, NotificadorTableroSignalR>();
