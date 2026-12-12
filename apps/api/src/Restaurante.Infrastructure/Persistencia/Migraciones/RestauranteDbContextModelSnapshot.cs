@@ -1287,6 +1287,55 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                     b.ToTable("bajas_avisos_whatsapp", (string)null);
                 });
 
+            modelBuilder.Entity("Restaurante.Domain.WhatsApp.CarritoWhatsApp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("RestauranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("restaurante_id");
+
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<string>("Telefono")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)")
+                        .HasColumnName("telefono");
+
+                    b.Property<DateTimeOffset>("UltimoCambio")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultimo_cambio");
+
+                    b.Property<string>("UltimoMensajeAplicado")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("ultimo_mensaje_aplicado");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RestauranteId");
+
+                    b.HasIndex("UltimoCambio")
+                        .HasDatabaseName("ix_carritos_whatsapp_ultimo_cambio");
+
+                    b.HasIndex("SucursalId", "Telefono")
+                        .IsUnique()
+                        .HasDatabaseName("ix_carritos_whatsapp_sucursal_telefono");
+
+                    b.ToTable("carritos_whatsapp", (string)null);
+                });
+
             modelBuilder.Entity("Restaurante.Domain.WhatsApp.ConversacionWhatsApp", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1319,6 +1368,10 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ultima_actividad");
 
+                    b.Property<Guid?>("VarianteEnEspera")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variante_en_espera");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -1334,6 +1387,45 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_conversaciones_whatsapp_sucursal_telefono");
 
                     b.ToTable("conversaciones_whatsapp", (string)null);
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.WhatsApp.LineaCarritoWhatsApp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("integer")
+                        .HasColumnName("cantidad");
+
+                    b.Property<Guid>("CarritoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("carrito_id");
+
+                    b.Property<Guid[]>("OpcionIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("opcion_ids")
+                        .HasDefaultValueSql("'{}'");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<Guid>("VarianteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variante_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CarritoId");
+
+                    b.ToTable("lineas_carrito_whatsapp", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_lineas_carrito_whatsapp_cantidad", "cantidad between 1 and 99");
+                        });
                 });
 
             modelBuilder.Entity("Restaurante.Domain.WhatsApp.MensajeBuzonWhatsApp", b =>
@@ -1942,6 +2034,21 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Restaurante.Domain.WhatsApp.CarritoWhatsApp", b =>
+                {
+                    b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
+                        .WithMany()
+                        .HasForeignKey("RestauranteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Restaurante.Domain.Sucursales.Sucursal", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Restaurante.Domain.WhatsApp.ConversacionWhatsApp", b =>
                 {
                     b.HasOne("Restaurante.Domain.Restaurantes.Restaurante", null)
@@ -1954,6 +2061,15 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .WithMany()
                         .HasForeignKey("SucursalId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.WhatsApp.LineaCarritoWhatsApp", b =>
+                {
+                    b.HasOne("Restaurante.Domain.WhatsApp.CarritoWhatsApp", null)
+                        .WithMany("Lineas")
+                        .HasForeignKey("CarritoId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -1999,6 +2115,11 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
             modelBuilder.Entity("Restaurante.Domain.Usuarios.Usuario", b =>
                 {
                     b.Navigation("_sucursales");
+                });
+
+            modelBuilder.Entity("Restaurante.Domain.WhatsApp.CarritoWhatsApp", b =>
+                {
+                    b.Navigation("Lineas");
                 });
 #pragma warning restore 612, 618
         }

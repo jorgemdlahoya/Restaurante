@@ -434,6 +434,9 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
             servicios.RemoveAll<IConversacionWhatsAppRepository>();
             servicios.AddScoped<IConversacionWhatsAppRepository>(sp => new ConversacionWhatsAppRepositoryEnMemoria(
                 WhatsAppAlmacen, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
+            servicios.RemoveAll<ICarritoWhatsAppRepository>();
+            servicios.AddScoped<ICarritoWhatsAppRepository>(sp => new CarritoWhatsAppRepositoryEnMemoria(
+                WhatsAppAlmacen, sp.GetRequiredService<IContextoRestaurante>(), sp.GetRequiredService<IContextoSucursal>()));
             servicios.RemoveAll<IBuzonWhatsAppRepository>();
             servicios.AddScoped<IBuzonWhatsAppRepository>(_ => new BuzonWhatsAppRepositoryEnMemoria(WhatsAppAlmacen));
             servicios.RemoveAll<IEnviadorWhatsApp>();
