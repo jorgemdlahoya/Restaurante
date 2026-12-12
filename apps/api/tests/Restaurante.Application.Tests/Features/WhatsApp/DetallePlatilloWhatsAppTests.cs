@@ -6,7 +6,8 @@ public class DetallePlatilloWhatsAppTests
 {
     private static PlatilloWhatsApp Platillo(
         string? descripcion, string[] ingredientes, params (string Nombre, decimal Precio)[] variantes) =>
-        new(Guid.NewGuid(), Guid.NewGuid(), "Tacos", null, descripcion, ingredientes, variantes);
+        new(Guid.NewGuid(), Guid.NewGuid(), "Tacos", null, descripcion, ingredientes,
+            variantes.Select(v => new VarianteWhatsApp(Guid.NewGuid(), v.Nombre, v.Precio, true)).ToList());
 
     [Fact(DisplayName = "023/RF-17: el detalle lleva *nombre*, descripción, \"Incluye: …\" y el precio")]
     public void PrecioUnico()

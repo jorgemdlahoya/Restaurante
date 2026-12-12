@@ -23,6 +23,8 @@ public class BotMenuWhatsAppTests
     private readonly CategoriaRepositoryEnMemoria _categorias;
     private readonly PlatilloRepositoryEnMemoria _platillos;
     private readonly VarianteRepositoryEnMemoria _variantes;
+    private readonly OpcionModificadorRepositoryEnMemoria _opciones;
+    private readonly GrupoModificadoresRepositoryEnMemoria _grupos;
     private readonly DisponibilidadRepositoryEnMemoria _disponibilidad;
     private readonly CierreTemporalRepositoryEnMemoria _cierres;
     private readonly ConversacionesWhatsAppEnMemoria _conversaciones = new();
@@ -45,11 +47,13 @@ public class BotMenuWhatsAppTests
         _categorias = new(_contextoRestaurante);
         _platillos = new(_contextoRestaurante);
         _variantes = new(_contextoRestaurante);
+        _opciones = new(_contextoRestaurante);
+        _grupos = new(_contextoRestaurante, _platillos, _variantes, _opciones);
         _disponibilidad = new(_categorias, _platillos, _variantes, _contextoRestaurante, contextoSucursal);
         _cierres = new(contextoSucursal);
 
         var bot = new BotMenuWhatsApp(
-            _sucursales, _cierres, _restaurantes, new MenuWhatsApp(_disponibilidad), _conversaciones, _bajas, _mensajero,
+            _sucursales, _cierres, _restaurantes, new MenuWhatsApp(_disponibilidad, _grupos), _conversaciones, _bajas, _mensajero,
             _reloj, new OpcionesWhatsApp("https://web.test/"));
         _handler = new AtenderMensajeWhatsAppHandler(_bandeja, bot, _conversaciones, _reloj);
     }
@@ -347,9 +351,44 @@ public class BotMenuWhatsAppTests
         var botones = Assert.IsType<MensajeSalienteWhatsApp.Botones>(_mensajero.Mensajes[1]);
         Assert.Equal("¿Qué quieres hacer?", botones.Cuerpo);
         Assert.Equal(
-            [new BotonRespuesta($"plas:{tacos.Id:N}:1", "Ver platillos"), new BotonRespuesta("volver:cats", "Ver categorías")],
+            [
+                new BotonRespuesta($"agr:{pastor.Id:N}", "Agregar"),
+                new BotonRespuesta($"plas:{tacos.Id:N}:1", "Ver platillos"),
+                new BotonRespuesta("volver:cats", "Ver categorías"),
+            ],
             botones.Opciones);
         Assert.Equal(tacos.Id, Assert.Single(_conversaciones.Conversaciones).CategoriaId);
+    }
+
+    [Fact(DisplayName = "024/RF-01: el detalle de un platillo pedible lleva Agregar, Ver platillos y Ver categorías en ese orden")]
+    public async Task Detalle_pedible_lleva_agregar_primero()
+    {
+        var tacos = Categoria("Tacos", 1);
+        var pastor = Platillo(tacos, "Pastor", 1);
+
+        await Lista($"pla:{pastor.Id:N}");
+
+        var botones = Assert.IsType<MensajeSalienteWhatsApp.Botones>(_mensajero.Mensajes[1]);
+        Assert.Equal("¿Qué quieres hacer?", botones.Cuerpo);
+        Assert.Equal(["Agregar", "Ver platillos", "Ver categorías"], botones.Opciones.Select(b => b.Titulo));
+        Assert.Equal($"agr:{pastor.Id:N}", botones.Opciones[0].Id);
+    }
+
+    [Fact(DisplayName = "024/RF-02: el detalle de un platillo no pedible lleva el texto de no se puede pedir y sin Agregar")]
+    public async Task Detalle_no_pedible_sin_agregar()
+    {
+        var tacos = Categoria("Tacos", 1);
+        var pastor = Platillo(tacos, "Pastor", 1);
+        var grupo = GrupoModificadores.Crear(RestauranteId, new DatosGrupoModificadores("Salsa", 1, 1), Ahora);
+        _grupos.Agregar(grupo);
+        _opciones.Agregar(OpcionModificador.Crear(RestauranteId, grupo.Id, new DatosOpcionModificador("Roja", 0m, 1), Ahora));
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, grupo.Id, pastor.Id, Ahora));
+
+        await Lista($"pla:{pastor.Id:N}");
+
+        var botones = Assert.IsType<MensajeSalienteWhatsApp.Botones>(_mensajero.Mensajes[1]);
+        Assert.Equal("Este platillo aún no se puede pedir por WhatsApp.", botones.Cuerpo);
+        Assert.Equal(["Ver platillos", "Ver categorías"], botones.Opciones.Select(b => b.Titulo));
     }
 
     [Fact(DisplayName = "023/RF-18: elegir un platillo o categoría ya no disponible → \"Eso ya no está disponible.\" y la lista de categorías")]

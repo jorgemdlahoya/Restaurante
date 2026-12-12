@@ -136,18 +136,25 @@ public sealed class BotMenuWhatsApp(
                 }
 
                 await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(DetallePlatilloWhatsApp.Texto(encontrado)), ct);
+                var botones = new List<BotonRespuesta>();
+                if (encontrado.SePuedePedir)
+                {
+                    botones.Add(new BotonRespuesta(
+                        PaginadorListasWhatsApp.IdAgregar(encontrado.Id),
+                        TextoWhatsApp.Recortar(TextosBotWhatsApp.BotonAgregar, TextoWhatsApp.LimiteTituloBoton)));
+                }
+
+                botones.Add(new BotonRespuesta(
+                    $"plas:{encontrado.CategoriaId:N}:1",
+                    TextoWhatsApp.Recortar(TextosBotWhatsApp.BotonPlatillos, TextoWhatsApp.LimiteTituloBoton)));
+                botones.Add(new BotonRespuesta(
+                    "volver:cats",
+                    TextoWhatsApp.Recortar(TextosBotWhatsApp.BotonCategorias, TextoWhatsApp.LimiteTituloBoton)));
                 await EnviarAsync(
                     mensaje,
                     new MensajeSalienteWhatsApp.Botones(
-                        TextosBotWhatsApp.CuerpoBotonesDetalle,
-                        [
-                            new BotonRespuesta(
-                                $"plas:{encontrado.CategoriaId:N}:1",
-                                TextoWhatsApp.Recortar(TextosBotWhatsApp.BotonPlatillos, TextoWhatsApp.LimiteTituloBoton)),
-                            new BotonRespuesta(
-                                "volver:cats",
-                                TextoWhatsApp.Recortar(TextosBotWhatsApp.BotonCategorias, TextoWhatsApp.LimiteTituloBoton)),
-                        ]),
+                        encontrado.SePuedePedir ? TextosBotWhatsApp.CuerpoBotonesDetalle : TextosBotWhatsApp.NoSePuedePedir,
+                        botones),
                     ct);
                 return encontrado.CategoriaId;
             default:

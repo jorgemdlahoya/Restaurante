@@ -5,6 +5,8 @@ public static class TextosBotWhatsApp
 {
     public const string BotonCategorias = "Ver categorías";
     public const string BotonPlatillos = "Ver platillos";
+    public const string BotonAgregar = "Agregar";
+    public const string NoSePuedePedir = "Este platillo aún no se puede pedir por WhatsApp.";
     public const string CuerpoBotonesDetalle = "¿Qué quieres hacer?";
     public const string Ayuda = "No entendí tu mensaje. Escribe MENÚ para ver el menú o BAJA para dejar de recibir avisos.";
     public const string Inactiva = "Esta sucursal no está recibiendo pedidos por ahora.";
