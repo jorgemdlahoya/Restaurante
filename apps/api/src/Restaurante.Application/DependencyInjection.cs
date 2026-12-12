@@ -17,7 +17,8 @@ public static class DependencyInjection
 {
     /// <param name="verificacion">Opciones de la verificación del pedido web (016); sin ellas, modo de pruebas apagado.</param>
     public static IServiceCollection AddApplicationServices(
-        this IServiceCollection services, OpcionesVerificacion? verificacion = null)
+        this IServiceCollection services, OpcionesVerificacion? verificacion = null,
+        Features.WhatsApp.Bot.OpcionesWhatsApp? whatsApp = null)
     {
         var ensamblado = typeof(DependencyInjection).Assembly;
 
@@ -38,6 +39,8 @@ public static class DependencyInjection
         services.AddScoped<ComprobadorUnicidadOpcion>();
         services.AddScoped<ConstructorMenuOfrecido>();
         services.AddScoped<Features.WhatsApp.Bot.MenuWhatsApp>();
+        services.AddScoped<Features.WhatsApp.Bot.BotMenuWhatsApp>();
+        services.AddSingleton(whatsApp ?? new Features.WhatsApp.Bot.OpcionesWhatsApp(string.Empty));
         services.AddScoped<ServicioCodigoPedido>();
         services.AddScoped<Features.Impresion.CreadorTrabajosImpresion>();
         services.AddScoped<Features.Tablero.Acciones.AccionTablero>();

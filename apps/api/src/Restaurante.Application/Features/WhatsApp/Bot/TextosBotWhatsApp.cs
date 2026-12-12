@@ -12,6 +12,14 @@ public static class TextosBotWhatsApp
     public const string Baja =
         "Listo, ya no te enviaremos avisos de esta sucursal. Si vuelves a escribirnos para hacer un pedido, los reactivaremos.";
 
+    public const string CuerpoCategorias = "Elige una categoría para ver sus platillos.";
+
+    /// <summary>Cuando ninguna categoría tiene platillos a la venta (WhatsApp rechaza listas vacías).</summary>
+    public const string SinPlatillos = "Por ahora no tenemos platillos disponibles.";
+
+    public static string BienvenidaSinMenu(string restaurante, string sucursal, string urlAviso) =>
+        $"¡Hola! Bienvenido a {restaurante} · {sucursal}.\nConsulta nuestro Aviso de Privacidad: {urlAviso}\n{SinPlatillos}";
+
     public static string Bienvenida(string restaurante, string sucursal, string urlAviso) =>
         $"¡Hola! Bienvenido a {restaurante} · {sucursal}.\nConsulta nuestro Aviso de Privacidad: {urlAviso}\nElige una categoría para ver sus platillos.";
 
