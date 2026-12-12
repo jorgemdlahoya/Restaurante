@@ -18,10 +18,12 @@ const SECRETO = process.env.WHATSAPP_APP_SECRET;
 const ETIQUETA_VOCEAR = '⚠ No se pudo avisar por WhatsApp — vocear al cliente';
 const TEXTO_BAJA = 'Listo, ya no te enviaremos avisos de esta sucursal.';
 
-test.skip(
-  !SECRETO || !process.env.WHATSAPP_VERIFY_TOKEN,
-  'Exporta WHATSAPP_APP_SECRET y WHATSAPP_VERIFY_TOKEN (.env): sin ambas el webhook de WhatsApp responde 404',
-);
+// Sin ambas variables el webhook responde 404: fallar con un mensaje claro (como credencialesAdmin) y no saltar en silencio.
+test.beforeAll(() => {
+  if (!SECRETO || !process.env.WHATSAPP_VERIFY_TOKEN) {
+    throw new Error('Exporta WHATSAPP_APP_SECRET y WHATSAPP_VERIFY_TOKEN (.env)');
+  }
+});
 
 interface MensajeBuzon {
   fecha: string;
@@ -211,6 +213,7 @@ test('023/RF-09: el cliente saluda por WhatsApp y recorre el menú', async ({ pa
 async function prepararPedidoConfirmado(page: Page, browser: Browser, slug: string, telefonoCliente: string) {
   await page.goto(`/r/${slug}/tablero/cocina`);
   await expect(page.getByRole('heading', { level: 1, name: 'Cocina' })).toBeVisible();
+  await expect(page.getByText('No hay pedidos por preparar')).toBeVisible();
   const cocina = page;
   // La sesión vive en sessionStorage (por pestaña): se copia a la segunda página antes de que cargue.
   const sesion = await cocina.evaluate(() => JSON.stringify(Object.entries(sessionStorage)));
@@ -222,6 +225,12 @@ async function prepararPedidoConfirmado(page: Page, browser: Browser, slug: stri
   }, sesion);
   await caja.goto(`/r/${slug}/tablero/caja`);
   await expect(caja.getByRole('heading', { level: 1, name: 'Caja' })).toBeVisible();
+  await expect(caja.getByText('No hay pedidos activos')).toBeVisible();
+  // Con SignalR conectado (sin el aviso de reconexión) la tarjeta del pedido llega sin recargar.
+  for (const tablero of [cocina, caja]) {
+    await expect(tablero.getByRole('button', { name: 'Activar sonido' })).toBeVisible();
+    await expect(tablero.getByText('Sin conexión en tiempo real. Reconectando…')).toHaveCount(0);
+  }
 
   const contexto = await browser.newContext();
   try {

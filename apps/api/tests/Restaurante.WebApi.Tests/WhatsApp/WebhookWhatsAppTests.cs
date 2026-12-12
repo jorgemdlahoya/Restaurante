@@ -237,6 +237,43 @@ public sealed class WebhookWhatsAppTests : IDisposable
         Assert.Single(Almacen.Bandeja);
     }
 
+    [Fact(DisplayName = "023/RF-03: un JSON mal formado con firma válida → 200, nada guardado y un aviso sin el contenido")]
+    public async Task Json_mal_formado_firmado_da_200_sin_guardar()
+    {
+        var respuesta = await PostAsync("{\"entry\": [ {contenido-secreto-del-cuerpo");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Empty(Almacen.Bandeja);
+        string[] entradas;
+        lock (_entradasLog)
+        {
+            entradas = [.. _entradasLog];
+        }
+
+        Assert.Contains(entradas, e => e.Contains("JSON mal formado"));
+        Assert.DoesNotContain(entradas, e => e.Contains("contenido-secreto-del-cuerpo"));
+    }
+
+    [Fact(DisplayName = "023/RF-05: un phone_number_id desconocido → 200, nada guardado y el log no contiene el teléfono")]
+    public async Task Phone_number_id_desconocido_da_200_sin_guardar()
+    {
+        var json = Notificacion("wamid.1", Texto("hola")).Replace($"\"phone_number_id\":\"{PhoneNumberId}\"", "\"phone_number_id\":\"999\"");
+        Assert.Contains("\"999\"", json);
+
+        var respuesta = await PostAsync(json);
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Empty(Almacen.Bandeja);
+        string[] entradas;
+        lock (_entradasLog)
+        {
+            entradas = [.. _entradasLog];
+        }
+
+        Assert.Contains(entradas, e => e.Contains("999"));
+        Assert.DoesNotContain(entradas, e => e.Contains("5511112222"));
+    }
+
     [Fact(DisplayName = "023/RF-03: si falla al guardar responde 500 para que Meta reintente")]
     public async Task Si_falla_al_guardar_responde_500()
     {

@@ -158,4 +158,48 @@ public class RecibirMensajesWhatsAppHandlerTests
         public Task RegistrarFalloAsync(Guid id, DateTimeOffset ahora, CancellationToken ct) =>
             real.RegistrarFalloAsync(id, ahora, ct);
     }
+
+    [Fact(DisplayName = "023/RF-03: recortar a 4096 no parte un par sustituto (emoji) y el texto guardado es UTF-8 válido")]
+    public async Task Recorte_no_parte_par_sustituto()
+    {
+        var textoConEmoji = new string('a', 4095) + "😀" + "zzz";
+        var cuerpo = $$"""
+            "type":"text","text":{"body":"{{textoConEmoji}}"}
+            """;
+
+        var guardados = await EjecutarAsync(CargasMeta.Lote("111", (WaId, "wamid.1", "1893456000", cuerpo)));
+
+        Assert.Equal(1, guardados);
+        var texto = _bandeja.Mensajes[0].Texto!;
+        Assert.Equal(4095, texto.Length);
+        Assert.False(char.IsHighSurrogate(texto[^1]));
+        _ = new System.Text.UTF8Encoding(false, true).GetBytes(texto);
+    }
+
+    [Fact(DisplayName = "023/RF-03: un id de WhatsApp de más de 128 caracteres se descarta sin envenenar el lote y el log no lo contiene")]
+    public async Task Id_whatsapp_largo_se_descarta_y_no_envenena_el_lote()
+    {
+        var idLargo = "wamid." + new string('x', 200);
+
+        var guardados = await EjecutarAsync(
+            CargasMeta.Lote("111", Texto(idLargo), Texto("wamid.2")));
+
+        Assert.Equal(1, guardados);
+        Assert.Equal(["wamid.2"], _bandeja.Mensajes.Select(m => m.IdWhatsApp));
+        var entrada = Assert.Single(_log.Mensajes);
+        Assert.Contains("111", entrada);
+        Assert.DoesNotContain(idLargo, entrada);
+        Assert.DoesNotContain(WaId, entrada);
+    }
+
+    [Fact(DisplayName = "023/RF-03: un JSON mal formado registra un aviso sin el contenido y no guarda nada")]
+    public async Task Json_mal_formado_registra_aviso_sin_contenido()
+    {
+        var guardados = await EjecutarAsync("{\"entry\": [ {secreto-del-cuerpo");
+
+        Assert.Equal(0, guardados);
+        Assert.Empty(_bandeja.Mensajes);
+        var entrada = Assert.Single(_log.Mensajes);
+        Assert.DoesNotContain("secreto-del-cuerpo", entrada);
+    }
 }

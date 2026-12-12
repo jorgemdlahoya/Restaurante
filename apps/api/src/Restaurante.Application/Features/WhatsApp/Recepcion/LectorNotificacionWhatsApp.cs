@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Restaurante.Domain.WhatsApp;
 
 namespace Restaurante.Application.Features.WhatsApp.Recepcion;
@@ -7,7 +8,7 @@ namespace Restaurante.Application.Features.WhatsApp.Recepcion;
 /// <summary>Lee los mensajes de la notificación de Meta (023/RF-03). Tolerante: lo ilegible se descarta.</summary>
 public static class LectorNotificacionWhatsApp
 {
-    public static IReadOnlyList<MensajeRecibidoWhatsApp> Leer(string json)
+    public static IReadOnlyList<MensajeRecibidoWhatsApp> Leer(string json, ILogger? log = null)
     {
         var resultado = new List<MensajeRecibidoWhatsApp>();
         try
@@ -21,12 +22,10 @@ public static class LectorNotificacionWhatsApp
                 }
             }
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
-            return [];
-        }
-        catch (ArgumentException)
-        {
+            // Sólo el tipo de la excepción: ni el cuerpo ni el mensaje (que podría citar el contenido) llegan al log.
+            log?.LogWarning("Notificación de WhatsApp con JSON mal formado ({Excepcion}); se descarta.", ex.GetType().Name);
             return [];
         }
 

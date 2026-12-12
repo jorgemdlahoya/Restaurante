@@ -16,6 +16,7 @@ public sealed class RecibirMensajesWhatsAppHandler(
 {
     private const int MaxTexto = 4096;
     private const int MaxIdRespuesta = 200;
+    private const int MaxIdWhatsApp = 128;
 
     public async Task<int> Handle(RecibirMensajesWhatsAppCommand request, CancellationToken ct)
     {
@@ -23,8 +24,17 @@ public sealed class RecibirMensajesWhatsAppHandler(
         var sucursalesPorNumero = new Dictionary<string, SucursalDeWhatsApp?>();
 
         // Mensaje por mensaje: una violación del índice único limpia el contexto y no debe perder los nuevos (Foco 1).
-        foreach (var recibido in LectorNotificacionWhatsApp.Leer(request.CuerpoJson))
+        foreach (var recibido in LectorNotificacionWhatsApp.Leer(request.CuerpoJson, log))
         {
+            // Un id más largo que la columna (varchar(128)) haría fallar el guardado y envenenaría el lote entero.
+            if (recibido.IdWhatsApp.Length > MaxIdWhatsApp)
+            {
+                log.LogWarning(
+                    "Mensaje de WhatsApp con un id demasiado largo para el phone_number_id {PhoneNumberId}; se descarta.",
+                    recibido.PhoneNumberId);
+                continue;
+            }
+
             if (!sucursalesPorNumero.TryGetValue(recibido.PhoneNumberId, out var sucursal))
             {
                 sucursal = await sucursales.ObtenerPorPhoneNumberIdAsync(recibido.PhoneNumberId, ct);
@@ -61,7 +71,7 @@ public sealed class RecibirMensajesWhatsAppHandler(
                 idRespuesta = null;
             }
 
-            var texto = recibido.Texto is { Length: > MaxTexto } ? recibido.Texto[..MaxTexto] : recibido.Texto;
+            var texto = Recortar(recibido.Texto);
             bandeja.Agregar(MensajeEntranteWhatsApp.Crear(
                 sucursal.RestauranteId, sucursal.SucursalId, recibido.IdWhatsApp, telefono, recibido.FechaEnvio,
                 tipo, texto, idRespuesta, reloj.Ahora));
@@ -73,5 +83,17 @@ public sealed class RecibirMensajesWhatsAppHandler(
         }
 
         return guardados;
+    }
+
+    /// <summary>Recorta a <see cref="MaxTexto"/> sin partir un par sustituto (un surrogate suelto no es UTF-8 válido).</summary>
+    private static string? Recortar(string? texto)
+    {
+        if (texto is not { Length: > MaxTexto })
+        {
+            return texto;
+        }
+
+        var largo = char.IsHighSurrogate(texto[MaxTexto - 1]) ? MaxTexto - 1 : MaxTexto;
+        return texto[..largo];
     }
 }

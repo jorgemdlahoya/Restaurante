@@ -74,11 +74,12 @@ public static class ConfiguracionEntorno
     private static string? Opcional(IReadOnlyDictionary<string, string?> entorno, string nombre) =>
         entorno.TryGetValue(nombre, out var valor) && !string.IsNullOrWhiteSpace(valor) ? valor.Trim() : null;
 
-    // Se le añade una ruta (/r/{slug}/aviso-de-privacidad): sólo esquema http(s), host y, si acaso, una ruta base.
+    // Se le añade una ruta (/r/{slug}/aviso-de-privacidad): sólo esquema http(s), host y, si acaso, una ruta base (sin usuario:clave@).
     private static bool EsUrlWebValida(string valor) =>
         Uri.TryCreate(valor, UriKind.Absolute, out var uri)
         && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
         && !string.IsNullOrEmpty(uri.Host)
+        && string.IsNullOrEmpty(uri.UserInfo)
         && string.IsNullOrEmpty(uri.Query)
         && string.IsNullOrEmpty(uri.Fragment)
         && !valor.Contains('?')

@@ -36,7 +36,9 @@ public sealed class BotMenuWhatsApp(
         }
 
         var sucursal = await sucursales.ObtenerPorIdAsync(mensaje.SucursalId, ct);
-        if (sucursal is null || !sucursal.Activa)
+        // Un restaurante desactivado por la plataforma se trata igual que una sucursal inactiva (RF-12).
+        var restaurante = await restaurantes.ObtenerPorIdAsync(mensaje.RestauranteId, ct);
+        if (sucursal is null || !sucursal.Activa || restaurante is null || !restaurante.Activo)
         {
             await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.Inactiva), ct);
             return;
@@ -64,7 +66,7 @@ public sealed class BotMenuWhatsApp(
             }
             else
             {
-                await EnviarBienvenidaAsync(mensaje, sucursal.Nombre, ct);
+                await EnviarBienvenidaAsync(mensaje, restaurante, sucursal.Nombre, ct);
             }
         }
 
@@ -87,10 +89,9 @@ public sealed class BotMenuWhatsApp(
         return estado.Abierta ? null : $"{estado.Mensaje ?? CalculadoraEstadoAtencion.MensajeSinApertura}.";
     }
 
-    private async Task EnviarBienvenidaAsync(MensajeEntranteWhatsApp mensaje, string nombreSucursal, CancellationToken ct)
+    private async Task EnviarBienvenidaAsync(
+        MensajeEntranteWhatsApp mensaje, Domain.Restaurantes.Restaurante restaurante, string nombreSucursal, CancellationToken ct)
     {
-        var restaurante = await restaurantes.ObtenerPorIdAsync(mensaje.RestauranteId, ct)
-            ?? throw new InvalidOperationException("El restaurante del mensaje no existe.");
         var url = $"{opciones.UrlWebPublica.TrimEnd('/')}/r/{restaurante.Slug}/aviso-de-privacidad";
         var vista = await menu.CargarAsync(ct);
 

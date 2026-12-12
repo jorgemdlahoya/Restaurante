@@ -35,7 +35,9 @@ public sealed class AtenderMensajeWhatsAppHandler(
         await bot.AtenderAsync(mensaje, ct);
 
         mensaje.MarcarProcesado(reloj.Ahora);
-        // Un solo guardado: conversación, baja y mensaje comparten el contexto de la operación.
+        // Conversación, baja y mensaje comparten el contexto de la operación, pero no hay un único guardado: cada envío
+        // del buzón hace SaveChanges sobre ese mismo contexto, y con el primero se confirman la baja y Terminar().
+        // Este guardado final confirma el resto (la conversación y MarcarProcesado).
         await conversaciones.GuardarCambiosAsync(ct);
     }
 }

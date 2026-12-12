@@ -218,6 +218,36 @@ public class BotMenuWhatsAppTests
         Assert.Single(_bajas.Bajas);
     }
 
+    [Fact(DisplayName = "023/RF-12: con el restaurante desactivado el bot responde como con la sucursal inactiva; \"BAJA\" sí se atiende")]
+    public async Task Restaurante_desactivado_responde_inactiva_y_baja_si_se_atiende()
+    {
+        Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        _restaurante.Desactivar();
+
+        await Texto("hola");
+        await Lista($"cat:{Guid.NewGuid():N}");
+        await Texto("BAJA");
+
+        Assert.Equal(
+            [TextosBotWhatsApp.Inactiva, TextosBotWhatsApp.Inactiva, TextosBotWhatsApp.Baja],
+            _mensajero.Mensajes.Select(m => Assert.IsType<MensajeSalienteWhatsApp.Texto>(m).Cuerpo));
+        Assert.Single(_bajas.Bajas);
+    }
+
+    [Fact(DisplayName = "023/RF-11: el horario es estricto, sin el margen de cierre: cerró hace 5 minutos → cerrado")]
+    public async Task Cerro_hace_cinco_minutos_responde_cerrado()
+    {
+        Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        // Ahora es 12:00 en la Ciudad de México; cerró a las 11:55.
+        _sucursales.Horarios.Clear();
+        _sucursales.Horarios.AddRange(Semana(TimeOnly.Parse("08:00"), TimeOnly.Parse("11:55")));
+
+        await Texto("hola");
+
+        var cuerpo = UnicoTexto().Cuerpo;
+        Assert.StartsWith("Estamos cerrados", cuerpo);
+    }
+
     [Fact(DisplayName = "023/RF-13: texto no reconocido en conversación vigente → ayuda")]
     public async Task Texto_no_reconocido_en_conversacion_vigente_responde_ayuda()
     {

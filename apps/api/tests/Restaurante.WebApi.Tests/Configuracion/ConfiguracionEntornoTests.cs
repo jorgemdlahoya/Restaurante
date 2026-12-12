@@ -156,6 +156,8 @@ public class ConfiguracionEntornoTests
     [InlineData("not a url")]
     [InlineData("https://menu.example.com?x=secreto")]
     [InlineData("https://menu.example.com/#frag")]
+    [InlineData("https://usuario:secreto@menu.example.com")]
+    [InlineData("https://secreto@menu.example.com")]
     public void Url_web_publica_invalida(string valor)
     {
         var entorno = EntornoValido();
