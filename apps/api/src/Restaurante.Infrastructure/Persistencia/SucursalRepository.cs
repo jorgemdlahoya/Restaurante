@@ -38,6 +38,12 @@ public sealed class SucursalRepository(RestauranteDbContext contexto) : ISucursa
         contexto.Sucursales.IgnoreQueryFilters()
             .AnyAsync(s => s.PhoneNumberId == phoneNumberId && (excluirId == null || s.Id != excluirId), ct);
 
+    public Task<SucursalDeWhatsApp?> ObtenerPorPhoneNumberIdAsync(string phoneNumberId, CancellationToken ct) =>
+        contexto.Sucursales.IgnoreQueryFilters().AsNoTracking()
+            .Where(s => s.PhoneNumberId == phoneNumberId)
+            .Select(s => new SucursalDeWhatsApp(s.RestauranteId, s.Id))
+            .FirstOrDefaultAsync(ct);
+
     public void Agregar(Sucursal sucursal, IReadOnlyList<HorarioDia> horario)
     {
         contexto.Sucursales.Add(sucursal);

@@ -6,6 +6,7 @@ using Restaurante.Domain.Pedidos;
 using Restaurante.Domain.Restaurantes;
 using Restaurante.Domain.Sucursales;
 using Restaurante.Domain.Usuarios;
+using Restaurante.Domain.WhatsApp;
 using RestauranteEntidad = Restaurante.Domain.Restaurantes.Restaurante;
 
 namespace Restaurante.Infrastructure.Persistencia;
@@ -37,6 +38,10 @@ public sealed class RestauranteDbContext(
     public DbSet<EnvioCodigo> EnviosCodigo => Set<EnvioCodigo>();
     public DbSet<DispositivoImpresion> DispositivosImpresion => Set<DispositivoImpresion>();
     public DbSet<TrabajoImpresion> TrabajosImpresion => Set<TrabajoImpresion>();
+    public DbSet<MensajeEntranteWhatsApp> MensajesEntrantesWhatsApp => Set<MensajeEntranteWhatsApp>();
+    public DbSet<ConversacionWhatsApp> ConversacionesWhatsApp => Set<ConversacionWhatsApp>();
+    public DbSet<BajaAvisosWhatsApp> BajasAvisosWhatsApp => Set<BajaAvisosWhatsApp>();
+    public DbSet<MensajeBuzonWhatsApp> MensajesBuzonWhatsApp => Set<MensajeBuzonWhatsApp>();
 
     /// <summary>
     /// Propiedad de instancia: EF la parametriza en cada consulta con el valor de este contexto,

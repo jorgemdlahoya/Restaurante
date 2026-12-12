@@ -35,6 +35,10 @@ public static class DependencyInjection
         services.AddScoped<IVerificacionPedidoRepository, VerificacionPedidoRepository>();
         services.AddScoped<IDispositivoImpresionRepository, DispositivoImpresionRepository>();
         services.AddScoped<ITrabajoImpresionRepository, TrabajoImpresionRepository>();
+        services.AddScoped<IBandejaWhatsAppRepository, BandejaWhatsAppRepository>();
+        services.AddScoped<IConversacionWhatsAppRepository, ConversacionWhatsAppRepository>();
+        services.AddScoped<IBajaAvisosRepository, BajaAvisosRepository>();
+        services.AddScoped<IBuzonWhatsAppRepository, BuzonWhatsAppRepository>();
         services.AddScoped<AplicadorMigraciones>();
         services.AddScoped<InicializadorAdministrador>();
         services.AddSingleton(new OpcionesAvisosPrivacidad(
