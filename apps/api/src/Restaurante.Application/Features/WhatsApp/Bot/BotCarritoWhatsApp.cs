@@ -111,6 +111,128 @@ public sealed class BotCarritoWhatsApp(
         await EnviarBotonesAsync(mensaje, TextosBotWhatsApp.Confirmacion(cantidad, nombre, vista), ct);
     }
 
+    /// <summary>Mientras se espera la cantidad, algo que no es cantidad (024/RF-06): re-pregunta y sigue esperando.</summary>
+    public Task RepreguntarCantidadAsync(
+        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, Guid varianteId, CancellationToken ct) =>
+        PreguntarCantidadAsync(mensaje, conversacion, varianteId, TextosBotWhatsApp.CantidadInvalida, ct);
+
+    /// <summary>«Ver carrito» / CARRITO (024/RF-13, RF-14, RF-16): resumen y botones Agregar más · Terminar pedido.</summary>
+    public async Task VerCarritoAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, CancellationToken ct)
+    {
+        var vista = await VistaVigenteAsync(mensaje, menu, ct);
+        if (vista is null)
+        {
+            await EnviarVacioAsync(mensaje, menu, ct);
+            return;
+        }
+
+        await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.Resumen(vista)), ct);
+        await EnviarAsync(
+            mensaje,
+            new MensajeSalienteWhatsApp.Botones(
+                TextosBotWhatsApp.CuerpoBotonesDetalle,
+                [
+                    new BotonRespuesta("volver:cats", TextosBotWhatsApp.BotonAgregarMas),
+                    new BotonRespuesta(PaginadorListasWhatsApp.IdTerminar, TextosBotWhatsApp.BotonTerminar),
+                ]),
+            ct);
+    }
+
+    /// <summary>
+    /// «Terminar pedido» / TERMINAR (024/RF-15, RF-16): resumen con el aviso de cierre próximo y botones Agregar más ·
+    /// Ver carrito; el carrito se conserva.
+    /// </summary>
+    public async Task TerminarAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, CancellationToken ct)
+    {
+        var vista = await VistaVigenteAsync(mensaje, menu, ct);
+        if (vista is null)
+        {
+            await EnviarVacioAsync(mensaje, menu, ct);
+            return;
+        }
+
+        await EnviarAsync(
+            mensaje,
+            new MensajeSalienteWhatsApp.Texto($"{TextosBotWhatsApp.Resumen(vista)}\n\n{TextosBotWhatsApp.CierreProximo}"),
+            ct);
+        await EnviarAsync(
+            mensaje,
+            new MensajeSalienteWhatsApp.Botones(
+                TextosBotWhatsApp.CuerpoBotonesDetalle,
+                [
+                    new BotonRespuesta("volver:cats", TextosBotWhatsApp.BotonAgregarMas),
+                    new BotonRespuesta(PaginadorListasWhatsApp.IdVerCarrito, TextosBotWhatsApp.BotonVerCarrito),
+                ]),
+            ct);
+    }
+
+    /// <summary>CANCELAR (024/RF-19): vacía el carrito, deja de esperar la cantidad y responde con las categorías.</summary>
+    public async Task CancelarAsync(
+        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, VistaMenuWhatsApp menu, CancellationToken ct)
+    {
+        conversacion.DejarDeEsperar();
+        await VaciarAsync(mensaje.Telefono, ct);
+        await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.Cancelado), ct);
+        await EnviarCategoriasAsync(mensaje, menu, ct);
+    }
+
+    /// <summary>BAJA (024/RF-20): vacía el carrito del teléfono en la sucursal; no responde (la respuesta es la de la 023).</summary>
+    public Task VaciarPorBajaAsync(MensajeEntranteWhatsApp mensaje, CancellationToken ct) => VaciarAsync(mensaje.Telefono, ct);
+
+    /// <summary>
+    /// Tras la lista de la bienvenida (024/RF-18): si el carrito está vigente y tiene artículos a la venta, el
+    /// recordatorio con Ver carrito · Terminar pedido.
+    /// </summary>
+    public async Task EnviarRecordatorioAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, CancellationToken ct)
+    {
+        var vista = await VistaVigenteAsync(mensaje, menu, ct);
+        if (vista is not { Articulos: > 0 })
+        {
+            return;
+        }
+
+        await EnviarAsync(
+            mensaje,
+            new MensajeSalienteWhatsApp.Botones(
+                TextosBotWhatsApp.Recordatorio(vista),
+                [
+                    new BotonRespuesta(PaginadorListasWhatsApp.IdVerCarrito, TextosBotWhatsApp.BotonVerCarrito),
+                    new BotonRespuesta(PaginadorListasWhatsApp.IdTerminar, TextosBotWhatsApp.BotonTerminar),
+                ]),
+            ct);
+    }
+
+    /// <summary>
+    /// Resumen del carrito vigente con alguna línea que mostrar, o <c>null</c> si no hay carrito, caducó o todas sus
+    /// líneas ya no existen. Un carrito caducado no se borra aquí: lo trata como vacío y lo borra la purga (RF-17).
+    /// </summary>
+    private async Task<VistaCarrito?> VistaVigenteAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, CancellationToken ct)
+    {
+        var carrito = await carritos.ObtenerAsync(mensaje.Telefono, ct);
+        if (carrito is null || !carrito.EstaVigente(reloj.Ahora))
+        {
+            return null;
+        }
+
+        var vista = await resumen.CalcularAsync(carrito, menu, ct);
+        return vista.Lineas.Count == 0 ? null : vista;
+    }
+
+    private async Task VaciarAsync(string telefono, CancellationToken ct)
+    {
+        var carrito = await carritos.ObtenerAsync(telefono, ct);
+        if (carrito is not null)
+        {
+            carritos.Quitar(carrito);
+        }
+    }
+
+    private async Task EnviarVacioAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, CancellationToken ct)
+    {
+        await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.CarritoVacio), ct);
+        await EnviarCategoriasAsync(mensaje, menu, ct);
+    }
+
     /// <summary>Texto de cantidad escrito que no es válido y no hay variante en espera.</summary>
     public Task CantidadInvalidaAsync(MensajeEntranteWhatsApp mensaje, CancellationToken ct) =>
         EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.CantidadInvalida), ct);

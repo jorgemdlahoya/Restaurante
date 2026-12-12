@@ -10,7 +10,9 @@ public static class TextosBotWhatsApp
     public const string BotonAgregar = "Agregar";
     public const string NoSePuedePedir = "Este platillo aún no se puede pedir por WhatsApp.";
     public const string CuerpoBotonesDetalle = "¿Qué quieres hacer?";
-    public const string Ayuda = "No entendí tu mensaje. Escribe MENÚ para ver el menú o BAJA para dejar de recibir avisos.";
+    /// <summary>Ayuda (024/RF-21: reemplaza la de la 023/RF-13).</summary>
+    public const string Ayuda =
+        "No entendí tu mensaje. Escribe MENÚ para ver el menú, CARRITO para ver tu carrito, CANCELAR para vaciarlo o BAJA para dejar de recibir avisos.";
     public const string Inactiva = "Esta sucursal no está recibiendo pedidos por ahora.";
     public const string NoDisponible = "Eso ya no está disponible.";
     public const string Baja =
@@ -38,6 +40,9 @@ public static class TextosBotWhatsApp
     public const string BotonAgregarMas = "Agregar más";
     public const string BotonVerCarrito = "Ver carrito";
     public const string BotonTerminar = "Terminar pedido";
+    public const string CarritoVacio = "Tu carrito está vacío.";
+    public const string Cancelado = "Listo, vacié tu carrito.";
+    public const string CierreProximo = "El cierre de pedidos por WhatsApp estará disponible muy pronto.";
 
     public static string TopePorLinea(int actual) =>
         $"No puedes llevar más de 99 de un mismo platillo. Ya tienes {actual} en tu carrito.";

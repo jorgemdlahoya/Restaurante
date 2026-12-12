@@ -29,6 +29,7 @@ public class BotMenuWhatsAppTests
     private readonly CierreTemporalRepositoryEnMemoria _cierres;
     private readonly ConversacionesWhatsAppEnMemoria _conversaciones = new();
     private readonly BajasAvisosEnMemoria _bajas = new();
+    private readonly CarritosWhatsAppEnMemoria _carritos = new();
     private readonly BandejaWhatsAppEnMemoria _bandeja = new();
     private readonly MensajeroWhatsAppEspia _mensajero = new();
     private readonly Sucursal _sucursal;
@@ -52,10 +53,11 @@ public class BotMenuWhatsAppTests
         _disponibilidad = new(_categorias, _platillos, _variantes, _contextoRestaurante, contextoSucursal);
         _cierres = new(contextoSucursal);
 
+        var carrito = new BotCarritoWhatsApp(_carritos, new ResumenCarritoWhatsApp(_platillos, _variantes), _mensajero, _reloj);
         var bot = new BotMenuWhatsApp(
-            _sucursales, _cierres, _restaurantes, new MenuWhatsApp(_disponibilidad, _grupos), _conversaciones, _bajas, _mensajero,
-            _reloj, new OpcionesWhatsApp("https://web.test/"));
-        _handler = new AtenderMensajeWhatsAppHandler(_bandeja, bot, _conversaciones, _reloj);
+            _sucursales, _cierres, _restaurantes, new MenuWhatsApp(_disponibilidad, _grupos), _conversaciones, _bajas, _carritos,
+            carrito, _mensajero, _reloj, new OpcionesWhatsApp("https://web.test/"));
+        _handler = new AtenderMensajeWhatsAppHandler(_bandeja, bot, _conversaciones, _carritos, _reloj);
     }
 
     private Guid RestauranteId => _restaurante.Id;
@@ -87,10 +89,10 @@ public class BotMenuWhatsAppTests
     }
 
     private async Task AtenderAsync(
-        TipoMensajeEntrante tipo, string? texto = null, string? idRespuesta = null)
+        TipoMensajeEntrante tipo, string? texto = null, string? idRespuesta = null, string? idWhatsApp = null)
     {
         var mensaje = MensajeEntranteWhatsApp.Crear(
-            RestauranteId, _sucursal.Id, $"wamid.{Guid.NewGuid():N}", Telefono, Ahora, tipo, texto, idRespuesta, Ahora);
+            RestauranteId, _sucursal.Id, idWhatsApp ?? $"wamid.{Guid.NewGuid():N}", Telefono, Ahora, tipo, texto, idRespuesta, Ahora);
         _bandeja.Mensajes.Add(mensaje);
         await _handler.Handle(new AtenderMensajeWhatsAppCommand(mensaje.Id), CancellationToken.None);
     }
@@ -99,10 +101,44 @@ public class BotMenuWhatsAppTests
 
     private Task Lista(string id) => AtenderAsync(TipoMensajeEntrante.RespuestaLista, idRespuesta: id);
 
-    private void ConversacionPrevia(TimeSpan haceCuanto)
+    private Task Boton(string id, string? idWhatsApp = null) =>
+        AtenderAsync(TipoMensajeEntrante.RespuestaBoton, idRespuesta: id, idWhatsApp: idWhatsApp);
+
+    private ConversacionWhatsApp ConversacionPrevia(TimeSpan haceCuanto)
     {
         var conversacion = ConversacionWhatsApp.Iniciar(RestauranteId, _sucursal.Id, Telefono, Ahora - haceCuanto);
         _conversaciones.Agregar(conversacion);
+        return conversacion;
+    }
+
+    private Variante VarianteDe(Platillo platillo) => _variantes.Variantes.First(v => v.PlatilloId == platillo.Id);
+
+    /// <summary>Carrito con <paramref name="cantidad"/> de la variante, cambiado por última vez hace <paramref name="haceCuanto"/>.</summary>
+    private CarritoWhatsApp CarritoPrevio(Variante variante, int cantidad, TimeSpan haceCuanto)
+    {
+        var carrito = CarritoWhatsApp.Crear(RestauranteId, _sucursal.Id, Telefono, Ahora - haceCuanto);
+        carrito.Agregar(variante.Id, cantidad, "wamid.previo", Ahora - haceCuanto);
+        _carritos.Agregar(carrito);
+        return carrito;
+    }
+
+    private static MensajeSalienteWhatsApp.Botones Botones(MensajeSalienteWhatsApp m) => Assert.IsType<MensajeSalienteWhatsApp.Botones>(m);
+
+    private static string Cuerpo(MensajeSalienteWhatsApp m) => m switch
+    {
+        MensajeSalienteWhatsApp.Texto t => t.Cuerpo,
+        MensajeSalienteWhatsApp.Botones b => b.Cuerpo,
+        MensajeSalienteWhatsApp.Lista l => l.Cuerpo,
+        _ => throw new InvalidOperationException(),
+    };
+
+    private const string ResumenPastor = "🛒 Tu carrito:\n2x Pastor · $170.00\nTotal: $170.00";
+
+    private static void AssertCategorias(MensajeSalienteWhatsApp m, Categoria categoria)
+    {
+        var lista = Assert.IsType<MensajeSalienteWhatsApp.Lista>(m);
+        Assert.Equal("Elige una categoría para ver sus platillos.", lista.Cuerpo);
+        Assert.Equal([$"cat:{categoria.Id:N}"], lista.Filas.Select(f => f.Id));
     }
 
     private MensajeSalienteWhatsApp.Texto UnicoTexto() => Assert.IsType<MensajeSalienteWhatsApp.Texto>(Assert.Single(_mensajero.Mensajes));
@@ -440,5 +476,312 @@ public class BotMenuWhatsAppTests
         Assert.Equal(Ahora, mensaje.ProcesadoEn);
         Assert.Equal(1, _conversaciones.GuardadosLlamados);
         Assert.Equal(Ahora, Assert.Single(_conversaciones.Conversaciones).UltimaActividad);
+    }
+
+    [Fact(DisplayName = "024/RF-07: atender un mensaje guarda también el carrito nuevo, agregado al repositorio")]
+    public async Task Atender_guarda_el_carrito_nuevo()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+
+        await Boton(PaginadorListasWhatsApp.IdCantidad(VarianteDe(pastor).Id, 2));
+
+        var carrito = Assert.Single(_carritos.Carritos);
+        Assert.Equal(2, Assert.Single(carrito.Lineas).Cantidad);
+        Assert.Equal(1, _carritos.GuardadosLlamados);
+        Assert.Equal("2x Pastor agregado. Tu carrito: 2 artículos · $170.00", Botones(Assert.Single(_mensajero.Mensajes)).Cuerpo);
+    }
+
+    [Fact(DisplayName = "024/RF-04: «Agregar» en el detalle pregunta la cantidad y la conversación queda esperándola")]
+    public async Task Agregar_pregunta_cantidad()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+
+        await Boton(PaginadorListasWhatsApp.IdAgregar(pastor.Id));
+
+        Assert.Equal(
+            "¿Cuántos quieres? Toca un botón o escribe un número del 1 al 99.", Botones(Assert.Single(_mensajero.Mensajes)).Cuerpo);
+        Assert.Equal(VarianteDe(pastor).Id, Assert.Single(_conversaciones.Conversaciones).VarianteEnEspera);
+    }
+
+    [Fact(DisplayName = "024/RF-05: con la espera vigente, «3» y «tres» escritos agregan esa cantidad")]
+    public async Task Cantidad_escrita_con_espera_agrega()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        var conversacion = ConversacionPrevia(TimeSpan.FromMinutes(1));
+        conversacion.EsperarCantidad(VarianteDe(pastor).Id);
+
+        await Texto("3");
+        conversacion.EsperarCantidad(VarianteDe(pastor).Id);
+        await Texto("Tres");
+
+        Assert.Equal(6, Assert.Single(Assert.Single(_carritos.Carritos).Lineas).Cantidad);
+        Assert.Equal("3x Pastor agregado. Tu carrito: 3 artículos · $255.00", Cuerpo(_mensajero.Mensajes[0]));
+        Assert.Null(conversacion.VarianteEnEspera);
+    }
+
+    [Fact(DisplayName = "024/RF-06: mientras espera la cantidad, un texto que no es cantidad o un 0 re-preguntan con botones y siguen esperando")]
+    public async Task Texto_no_cantidad_con_espera_repregunta()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        var variante = VarianteDe(pastor);
+        var conversacion = ConversacionPrevia(TimeSpan.FromMinutes(1));
+        conversacion.EsperarCantidad(variante.Id);
+
+        await Texto("quiero muchos");
+        await Texto("0");
+        await AtenderAsync(TipoMensajeEntrante.Otro);
+
+        Assert.Equal(3, _mensajero.Mensajes.Count);
+        Assert.All(_mensajero.Mensajes, m =>
+        {
+            var botones = Botones(m);
+            Assert.Equal("Escribe un número del 1 al 99.", botones.Cuerpo);
+            Assert.Equal(["1", "2", "3"], botones.Opciones.Select(o => o.Titulo));
+            Assert.Equal(PaginadorListasWhatsApp.IdCantidad(variante.Id, 1), botones.Opciones[0].Id);
+        });
+        Assert.Equal(variante.Id, conversacion.VarianteEnEspera);
+        Assert.Empty(_carritos.Carritos);
+    }
+
+    [Fact(DisplayName = "024/RF-13: «Ver carrito» y «CARRITO» responden el resumen y los botones Agregar más y Terminar pedido")]
+    public async Task Ver_carrito_responde_resumen()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        CarritoPrevio(VarianteDe(pastor), 2, TimeSpan.FromMinutes(10));
+        var conversacion = ConversacionPrevia(TimeSpan.FromMinutes(1));
+        conversacion.EsperarCantidad(VarianteDe(pastor).Id);
+
+        await Boton(PaginadorListasWhatsApp.IdVerCarrito);
+        await Texto("¡Carrito!");
+
+        Assert.Equal(4, _mensajero.Mensajes.Count);
+        for (var i = 0; i < 4; i += 2)
+        {
+            Assert.Equal(ResumenPastor, Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[i]).Cuerpo);
+            var botones = Botones(_mensajero.Mensajes[i + 1]);
+            Assert.Equal("¿Qué quieres hacer?", botones.Cuerpo);
+            Assert.Equal(
+                [new BotonRespuesta("volver:cats", "Agregar más"), new BotonRespuesta("terminar", "Terminar pedido")],
+                botones.Opciones);
+        }
+
+        Assert.Null(conversacion.VarianteEnEspera);
+    }
+
+    [Fact(DisplayName = "024/RF-13: «CARRITO» con la conversación caducada y el carrito vigente responde el resumen")]
+    public async Task Carrito_con_conversacion_caducada_responde_resumen()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        CarritoPrevio(VarianteDe(pastor), 2, TimeSpan.FromMinutes(90));
+        ConversacionPrevia(TimeSpan.FromMinutes(45));
+
+        await Texto("CARRITO");
+
+        Assert.Equal(2, _mensajero.Mensajes.Count);
+        Assert.Equal(ResumenPastor, Cuerpo(_mensajero.Mensajes[0]));
+        Assert.Equal("¿Qué quieres hacer?", Botones(_mensajero.Mensajes[1]).Cuerpo);
+    }
+
+    [Fact(DisplayName = "024/RF-15: «Terminar pedido» con carrito responde el resumen, el aviso de cierre próximo y los botones Agregar más y Ver carrito, y conserva el carrito")]
+    public async Task Terminar_responde_resumen_y_aviso()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        var carrito = CarritoPrevio(VarianteDe(pastor), 2, TimeSpan.FromMinutes(10));
+
+        await Boton(PaginadorListasWhatsApp.IdTerminar);
+        await Texto("terminar");
+
+        Assert.Equal(4, _mensajero.Mensajes.Count);
+        for (var i = 0; i < 4; i += 2)
+        {
+            Assert.Equal(
+                ResumenPastor + "\n\nEl cierre de pedidos por WhatsApp estará disponible muy pronto.",
+                Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[i]).Cuerpo);
+            var botones = Botones(_mensajero.Mensajes[i + 1]);
+            Assert.Equal("¿Qué quieres hacer?", botones.Cuerpo);
+            Assert.Equal(
+                [new BotonRespuesta("volver:cats", "Agregar más"), new BotonRespuesta("carrito", "Ver carrito")],
+                botones.Opciones);
+        }
+
+        Assert.Same(carrito, Assert.Single(_carritos.Carritos));
+        Assert.Equal(2, Assert.Single(carrito.Lineas).Cantidad);
+    }
+
+    [Fact(DisplayName = "024/RF-16: ver o terminar con carrito vacío o caducado responde «Tu carrito está vacío.» y las categorías")]
+    public async Task Carrito_vacio_o_caducado()
+    {
+        var tacos = Categoria("Tacos", 1);
+        var pastor = Platillo(tacos, "Pastor", 1);
+
+        await Boton(PaginadorListasWhatsApp.IdVerCarrito);
+        await Texto("terminar");
+        CarritoPrevio(VarianteDe(pastor), 2, TimeSpan.FromHours(2));
+        await Texto("carrito");
+        await Boton(PaginadorListasWhatsApp.IdTerminar);
+
+        Assert.Equal(8, _mensajero.Mensajes.Count);
+        for (var i = 0; i < 8; i += 2)
+        {
+            Assert.Equal("Tu carrito está vacío.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[i]).Cuerpo);
+            AssertCategorias(_mensajero.Mensajes[i + 1], tacos);
+        }
+    }
+
+    [Fact(DisplayName = "024/RF-12: fuera de horario, Agregar, una cantidad escrita, CARRITO y Terminar responden el cerrado, sin cambiar el carrito y borrando la espera; CANCELAR sí vacía")]
+    public async Task Fuera_de_horario_comandos_del_carrito()
+    {
+        var tacos = Categoria("Tacos", 1);
+        var pastor = Platillo(tacos, "Pastor", 1);
+        var variante = VarianteDe(pastor);
+        var carrito = CarritoPrevio(variante, 2, TimeSpan.FromMinutes(10));
+        var conversacion = ConversacionPrevia(TimeSpan.FromMinutes(1));
+        SemanaCerrada();
+
+        conversacion.EsperarCantidad(variante.Id);
+        await Boton(PaginadorListasWhatsApp.IdAgregar(pastor.Id));
+        Assert.Null(conversacion.VarianteEnEspera);
+        conversacion.EsperarCantidad(variante.Id);
+        await Texto("3");
+        Assert.Null(conversacion.VarianteEnEspera);
+        await Boton(PaginadorListasWhatsApp.IdCantidad(variante.Id, 1));
+        await Lista(PaginadorListasWhatsApp.IdVariante(variante.Id));
+        await Texto("CARRITO");
+        await Boton(PaginadorListasWhatsApp.IdVerCarrito);
+        await Boton(PaginadorListasWhatsApp.IdTerminar);
+        await Texto("terminar");
+
+        Assert.Equal(8, _mensajero.Mensajes.Count);
+        Assert.All(_mensajero.Mensajes, m =>
+            Assert.Equal("Estamos cerrados por el momento.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(m).Cuerpo));
+        Assert.Equal(2, Assert.Single(carrito.Lineas).Cantidad);
+        Assert.Null(conversacion.VarianteEnEspera);
+
+        await Texto("cancelar");
+
+        Assert.Equal("Listo, vacié tu carrito.", Cuerpo(_mensajero.Mensajes[8]));
+        AssertCategorias(_mensajero.Mensajes[9], tacos);
+        Assert.Empty(_carritos.Carritos);
+    }
+
+    [Fact(DisplayName = "024/RF-18: la bienvenida con carrito vigente envía la lista y después el recordatorio con Ver carrito y Terminar pedido; sin carrito, sólo la lista")]
+    public async Task Bienvenida_con_recordatorio()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+
+        await Texto("hola");
+        Assert.IsType<MensajeSalienteWhatsApp.Lista>(Assert.Single(_mensajero.Mensajes));
+
+        var caducado = CarritoPrevio(VarianteDe(pastor), 2, TimeSpan.FromHours(3));
+        await Texto("menú");
+        Assert.Equal(2, _mensajero.Mensajes.Count);
+        _carritos.Quitar(caducado);
+
+        CarritoPrevio(VarianteDe(pastor), 2, TimeSpan.FromMinutes(10));
+        await Texto("hola");
+
+        Assert.Equal(4, _mensajero.Mensajes.Count);
+        Assert.StartsWith("¡Hola! Bienvenido", Assert.IsType<MensajeSalienteWhatsApp.Lista>(_mensajero.Mensajes[2]).Cuerpo);
+        var recordatorio = Botones(_mensajero.Mensajes[3]);
+        Assert.Equal("Tienes 2 artículos en tu carrito ($170.00).", recordatorio.Cuerpo);
+        Assert.Equal(
+            [new BotonRespuesta("carrito", "Ver carrito"), new BotonRespuesta("terminar", "Terminar pedido")],
+            recordatorio.Opciones);
+    }
+
+    [Fact(DisplayName = "024/RF-19: CANCELAR vacía el carrito, borra la espera y responde «Listo, vacié tu carrito.» y las categorías, también con carrito vacío")]
+    public async Task Cancelar_vacia_el_carrito()
+    {
+        var tacos = Categoria("Tacos", 1);
+        var pastor = Platillo(tacos, "Pastor", 1);
+        CarritoPrevio(VarianteDe(pastor), 2, TimeSpan.FromMinutes(10));
+        var conversacion = ConversacionPrevia(TimeSpan.FromMinutes(1));
+        conversacion.EsperarCantidad(VarianteDe(pastor).Id);
+
+        await Texto("¡Cancelar!");
+        await Texto("CANCELAR");
+
+        Assert.Empty(_carritos.Carritos);
+        Assert.Null(conversacion.VarianteEnEspera);
+        Assert.Equal(4, _mensajero.Mensajes.Count);
+        for (var i = 0; i < 4; i += 2)
+        {
+            Assert.Equal("Listo, vacié tu carrito.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[i]).Cuerpo);
+            AssertCategorias(_mensajero.Mensajes[i + 1], tacos);
+        }
+    }
+
+    [Fact(DisplayName = "024/RF-20: BAJA vacía el carrito y responde el texto de la 023")]
+    public async Task Baja_vacia_el_carrito()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        CarritoPrevio(VarianteDe(pastor), 2, TimeSpan.FromMinutes(10));
+
+        await Texto("baja");
+
+        Assert.Empty(_carritos.Carritos);
+        Assert.Equal(TextosBotWhatsApp.Baja, UnicoTexto().Cuerpo);
+        Assert.Single(_bajas.Bajas);
+    }
+
+    [Fact(DisplayName = "024/RF-21: la ayuda lista MENÚ, CARRITO, CANCELAR y BAJA")]
+    public async Task Ayuda_lista_los_comandos()
+    {
+        ConversacionPrevia(TimeSpan.FromMinutes(1));
+
+        await Texto("quiero una pizza");
+        await Texto("4");
+
+        Assert.Equal(2, _mensajero.Mensajes.Count);
+        Assert.All(_mensajero.Mensajes, m => Assert.Equal(
+            "No entendí tu mensaje. Escribe MENÚ para ver el menú, CARRITO para ver tu carrito, CANCELAR para vaciarlo o BAJA para dejar de recibir avisos.",
+            Assert.IsType<MensajeSalienteWhatsApp.Texto>(m).Cuerpo));
+    }
+
+    [Fact(DisplayName = "024/RF-05: un «4» con la conversación caducada recibe la bienvenida y no agrega")]
+    public async Task Cuatro_con_conversacion_caducada_recibe_bienvenida()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        var carrito = CarritoPrevio(VarianteDe(pastor), 2, TimeSpan.FromMinutes(90));
+        var conversacion = ConversacionPrevia(TimeSpan.FromMinutes(31));
+        conversacion.EsperarCantidad(VarianteDe(pastor).Id);
+
+        await Texto("4");
+
+        Assert.Equal(2, _mensajero.Mensajes.Count);
+        Assert.StartsWith("¡Hola! Bienvenido", Assert.IsType<MensajeSalienteWhatsApp.Lista>(_mensajero.Mensajes[0]).Cuerpo);
+        Assert.Equal("Tienes 2 artículos en tu carrito ($170.00).", Botones(_mensajero.Mensajes[1]).Cuerpo);
+        Assert.Equal(2, Assert.Single(carrito.Lineas).Cantidad);
+        Assert.Null(conversacion.VarianteEnEspera);
+    }
+
+    [Fact(DisplayName = "024/RNF-03: atender dos veces el mismo mensaje (cant: y «3» escrito) suma una sola vez y reenvía la confirmación")]
+    public async Task Reintento_del_mismo_mensaje_no_suma_dos_veces()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        var variante = VarianteDe(pastor);
+        var cant = PaginadorListasWhatsApp.IdCantidad(variante.Id, 2);
+
+        await Boton(cant, "wamid.boton");
+        await Boton(cant, "wamid.boton");
+
+        var carrito = Assert.Single(_carritos.Carritos);
+        Assert.Equal(2, Assert.Single(carrito.Lineas).Cantidad);
+        Assert.Equal(2, _mensajero.Mensajes.Count);
+        Assert.All(_mensajero.Mensajes, m =>
+            Assert.Equal("2x Pastor agregado. Tu carrito: 2 artículos · $170.00", Botones(m).Cuerpo));
+
+        var conversacion = Assert.Single(_conversaciones.Conversaciones);
+        conversacion.EsperarCantidad(variante.Id);
+        await AtenderAsync(TipoMensajeEntrante.Texto, "3", idWhatsApp: "wamid.texto");
+        // El reintento llega con la espera ya borrada por el primer intento.
+        Assert.Null(conversacion.VarianteEnEspera);
+        await AtenderAsync(TipoMensajeEntrante.Texto, "3", idWhatsApp: "wamid.texto");
+
+        Assert.Equal(5, Assert.Single(carrito.Lineas).Cantidad);
+        Assert.Equal(5, _mensajero.Mensajes.Count);
+        Assert.Equal("3x Pastor agregado. Tu carrito: 5 artículos · $425.00", Cuerpo(_mensajero.Mensajes[2]));
+        Assert.Equal("🛒 Tu carrito:\n5x Pastor · $425.00\nTotal: $425.00", Cuerpo(_mensajero.Mensajes[3]));
+        Assert.Equal(["Agregar más", "Terminar pedido"], Botones(_mensajero.Mensajes[4]).Opciones.Select(o => o.Titulo));
     }
 }
