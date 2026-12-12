@@ -204,16 +204,8 @@ public sealed class BotMenuWhatsApp(
                 : ListaCategorias(vista, pagina, TextosBotWhatsApp.CuerpoCategorias),
             ct);
 
-    private static MensajeSalienteWhatsApp.Lista ListaCategorias(VistaMenuWhatsApp vista, int pagina, string cuerpo)
-    {
-        var items = vista.Categorias
-            .Select(c => (c.Id, Titulo: TextoWhatsApp.TituloFila(c.Nombre, c.NombreCorto), Descripcion: (string?)null))
-            .ToList();
-        return new MensajeSalienteWhatsApp.Lista(
-            cuerpo,
-            TextoWhatsApp.Recortar(TextosBotWhatsApp.BotonCategorias, TextoWhatsApp.LimiteBotonLista),
-            PaginadorListasWhatsApp.Categorias(items, pagina));
-    }
+    private static MensajeSalienteWhatsApp.Lista ListaCategorias(VistaMenuWhatsApp vista, int pagina, string cuerpo) =>
+        ListaCategoriasWhatsApp.Armar(vista, pagina, cuerpo);
 
     private Task EnviarAsync(MensajeEntranteWhatsApp mensaje, MensajeSalienteWhatsApp respuesta, CancellationToken ct) =>
         mensajero.EnviarAsync(mensaje.RestauranteId, mensaje.SucursalId, mensaje.Telefono, respuesta, ct);
