@@ -186,6 +186,66 @@ public sealed class ProcesadorBandejaWhatsAppTests : IDisposable
         Assert.DoesNotContain(otroViejo, Almacen.Buzon);
     }
 
+    [Fact(DisplayName = "023/RF-07: mensajes de dos restaurantes en el mismo lote se atienden cada uno con los datos de su tenant")]
+    public async Task Dos_restaurantes_en_el_mismo_lote_se_atienden_con_su_propio_contexto()
+    {
+        var otroRestaurante = _fabrica.SembrarRestaurante("Resto B", "resto-b");
+        var otraSucursal = _fabrica.SembrarSucursal(otroRestaurante.Id, "norte", "Norte");
+        // Abiertas todo el día para que la respuesta sea la bienvenida con los nombres del tenant.
+        foreach (var (r, s) in new[] { (_restaurante.Id, _sucursal.Id), (otroRestaurante.Id, otraSucursal.Id) })
+        {
+            _fabrica.Sucursales.Horarios.AddRange(Enum.GetValues<DiaSemana>()
+                .Select(d => HorarioDia.Crear(r, s, d, new TimeOnly(0, 0), new TimeOnly(23, 59))));
+        }
+
+        var deA = Entrante("wamid.ta", ClienteA, "hola", TimeSpan.Zero);
+        var deB = MensajeEntranteWhatsApp.Crear(
+            otroRestaurante.Id, otraSucursal.Id, "wamid.tb", ClienteA, Ahora, TipoMensajeEntrante.Texto, "hola", null, Ahora);
+        Almacen.Bandeja.Add(deB);
+
+        Assert.Equal(2, await _procesador.ProcesarVueltaAsync(CancellationToken.None));
+
+        Assert.Equal(EstadoMensajeEntrante.Procesado, deA.Estado);
+        Assert.Equal(EstadoMensajeEntrante.Procesado, deB.Estado);
+        var respuestaA = Assert.Single(Almacen.Buzon, m => m.SucursalId == _sucursal.Id);
+        var respuestaB = Assert.Single(Almacen.Buzon, m => m.SucursalId == otraSucursal.Id);
+        Assert.Equal(_restaurante.Id, respuestaA.RestauranteId);
+        Assert.Equal(otroRestaurante.Id, respuestaB.RestauranteId);
+        Assert.Contains("Bienvenido a Resto A · Centro.", respuestaA.Contenido);
+        Assert.Contains("Bienvenido a Resto B · Norte.", respuestaB.Contenido);
+        // Cada conversación quedó en su propia sucursal.
+        Assert.Equal(2, Almacen.Conversaciones.Count);
+        Assert.Contains(Almacen.Conversaciones, c => c.SucursalId == _sucursal.Id && c.RestauranteId == _restaurante.Id);
+        Assert.Contains(Almacen.Conversaciones, c => c.SucursalId == otraSucursal.Id && c.RestauranteId == otroRestaurante.Id);
+    }
+
+    [Fact(DisplayName = "023/RF-07: un mensaje que no se encuentra en su ámbito cuenta intentos, queda Fallido a los 3 y el log lleva sólo su id")]
+    public async Task Mensaje_fuera_de_ambito_no_queda_pendiente_en_silencio()
+    {
+        var perdido = Entrante("wamid.p1", ClienteA, "baja", TimeSpan.Zero);
+        var siguiente = Entrante("wamid.p2", ClienteA, "hola", TimeSpan.FromSeconds(5));
+        Almacen.FueraDeAmbito.Add(perdido.Id);
+
+        // Fuera de ámbito no cuenta como atendido y retiene al siguiente de la conversación.
+        Assert.Equal(0, await _procesador.ProcesarVueltaAsync(CancellationToken.None));
+        Assert.Equal(1, perdido.Intentos);
+        Assert.Equal(EstadoMensajeEntrante.Pendiente, siguiente.Estado);
+        Assert.Equal(0, siguiente.Intentos);
+
+        await _procesador.ProcesarVueltaAsync(CancellationToken.None);
+        await _procesador.ProcesarVueltaAsync(CancellationToken.None);
+
+        Assert.Equal(EstadoMensajeEntrante.Fallido, perdido.Estado);
+        var fallos = _log.Entradas.Where(e => e.Nivel >= LogLevel.Warning).ToList();
+        Assert.Equal(3, fallos.Count);
+        Assert.All(fallos, e => Assert.Contains(perdido.Id.ToString(), e.Mensaje));
+        Assert.All(_log.Entradas, e =>
+        {
+            Assert.DoesNotContain("5511112222", e.Mensaje);
+            Assert.Null(e.Excepcion);
+        });
+    }
+
     [Fact(DisplayName = "023/RF-07: cada vuelta atiende como máximo un lote de 50 mensajes")]
     public async Task Cada_vuelta_atiende_un_lote_de_50()
     {

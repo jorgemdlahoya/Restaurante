@@ -18,6 +18,9 @@ public sealed class AlmacenWhatsApp
 
     public HashSet<string> TelefonosQueFallan { get; } = [];
 
+    /// <summary>Ids de mensajes que <c>ObtenerAsync</c> no encuentra (simula un contexto que no los abarca).</summary>
+    public HashSet<Guid> FueraDeAmbito { get; } = [];
+
     /// <summary>Veces que se invocó la purga del buzón.</summary>
     public int Purgas { get; set; }
 }
@@ -45,7 +48,7 @@ public sealed class BandejaWhatsAppRepositoryEnMemoria(
 
     public Task<MensajeEntranteWhatsApp?> ObtenerAsync(Guid id, CancellationToken ct) =>
         Task.FromResult(almacen.Bandeja.FirstOrDefault(m =>
-            m.Id == id && m.RestauranteId == contexto.RestauranteId && m.SucursalId == contextoSucursal.SucursalId));
+            m.Id == id && !almacen.FueraDeAmbito.Contains(id) && m.RestauranteId == contexto.RestauranteId && m.SucursalId == contextoSucursal.SucursalId));
 
     public Task RegistrarFalloAsync(Guid id, DateTimeOffset ahora, CancellationToken ct)
     {

@@ -18,7 +18,16 @@ public sealed class AtenderMensajeWhatsAppHandler(
     public async Task Handle(AtenderMensajeWhatsAppCommand request, CancellationToken ct)
     {
         var mensaje = await bandeja.ObtenerAsync(request.MensajeId, ct);
-        if (mensaje is null || mensaje.Estado != Domain.WhatsApp.EstadoMensajeEntrante.Pendiente)
+        // Fuera del ámbito del contexto (restaurante y sucursal del mensaje) no se puede atender: falla de forma visible
+        // para que el procesador cuente el intento, y no queda Pendiente en silencio rompiendo el orden (RF-07).
+        // Sólo el id: nunca teléfonos ni textos (Art. 1.5).
+        if (mensaje is null)
+        {
+            throw new InvalidOperationException(
+                $"El mensaje {request.MensajeId} de la bandeja de WhatsApp no existe en el ámbito del contexto.");
+        }
+
+        if (mensaje.Estado != Domain.WhatsApp.EstadoMensajeEntrante.Pendiente)
         {
             return;
         }

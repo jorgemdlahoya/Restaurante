@@ -103,6 +103,21 @@ public class BotMenuWhatsAppTests
 
     private MensajeSalienteWhatsApp.Texto UnicoTexto() => Assert.IsType<MensajeSalienteWhatsApp.Texto>(Assert.Single(_mensajero.Mensajes));
 
+    [Fact(DisplayName = "023/RF-07: un mensaje que no se encuentra en el ámbito del contexto falla en lugar de quedar pendiente en silencio")]
+    public async Task Mensaje_fuera_del_ambito_lanza_y_no_menciona_datos()
+    {
+        var ajeno = MensajeEntranteWhatsApp.Crear(
+            Guid.NewGuid(), Guid.NewGuid(), "wamid.ajeno", Telefono, Ahora, TipoMensajeEntrante.Texto, "secreto", null, Ahora);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _handler.Handle(new AtenderMensajeWhatsAppCommand(ajeno.Id), CancellationToken.None));
+
+        Assert.Contains(ajeno.Id.ToString(), ex.Message);
+        Assert.DoesNotContain(Telefono, ex.Message);
+        Assert.DoesNotContain("secreto", ex.Message);
+        Assert.Equal(EstadoMensajeEntrante.Pendiente, ajeno.Estado);
+    }
+
     [Fact(DisplayName = "023/RF-09: un primer mensaje cualquiera recibe la bienvenida con restaurante, sucursal y URL del aviso y la lista de categorías")]
     public async Task PrimerMensaje_recibe_bienvenida()
     {
