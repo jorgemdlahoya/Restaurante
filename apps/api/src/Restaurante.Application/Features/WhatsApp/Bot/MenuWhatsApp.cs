@@ -23,7 +23,7 @@ public sealed record PlatilloWhatsApp(
     public IReadOnlyList<VarianteWhatsApp> VariantesPedibles => ExigeGrupoObligatorio ? [] : Variantes.Where(v => v.Pedible).ToList();
 
     /// <summary>Sin grupo obligatorio visible del platillo y con alguna variante pedible.</summary>
-    public bool SePuedePedir => VariantesPedibles.Count > 0;
+    public bool SePuedePedir => !ExigeGrupoObligatorio && Variantes.Any(v => v.Pedible);
 }
 
 /// <summary>Variante a la venta; <c>Pedible</c> = sin grupo obligatorio visible propio.</summary>

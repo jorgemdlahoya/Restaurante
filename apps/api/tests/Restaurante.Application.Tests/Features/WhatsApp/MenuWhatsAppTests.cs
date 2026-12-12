@@ -162,6 +162,27 @@ public class MenuWhatsAppTests
         Assert.False(resultado.SePuedePedir);
     }
 
+    [Fact(DisplayName = "024/RF-11: una variante agotada no es pedible y un platillo sin variantes a la venta no se puede pedir")]
+    public async Task VarianteAgotadaONoALaVentaNoEsPedible()
+    {
+        var categoria = Categoria("Tacos", 1);
+        var orden = Platillo(categoria, "Orden", 1);
+        var chica = Variante(orden, "Chica", 50m);
+        var grande = Variante(orden, "Grande", 80m);
+        _disponibilidad.VariantesAgotadas.Add(
+            VarianteAgotada.Crear(RestauranteId, _sucursal.Id, grande.Id, Guid.NewGuid(), Ahora));
+        var sinVenta = Platillo(categoria, "Sin venta", 2);
+        Variante(sinVenta, "Normal", 40m).Desactivar();
+
+        var platillos = (await CargarAsync()).Categorias.Single().Platillos;
+
+        var resultado = Assert.Single(platillos);
+        Assert.Equal(orden.Id, resultado.Id);
+        Assert.Equal(chica.Id, Assert.Single(resultado.Variantes).Id);
+        Assert.Equal(chica.Id, Assert.Single(resultado.VariantesPedibles).Id);
+        Assert.True(resultado.SePuedePedir);
+    }
+
     [Fact(DisplayName = "024/RF-02: un grupo obligatorio inactivo o incompleto, o un grupo opcional, no cuenta")]
     public async Task GruposQueNoCuentan()
     {
