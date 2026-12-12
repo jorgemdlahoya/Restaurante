@@ -13,7 +13,7 @@ import {
 // de WhatsApp y el bot responde en el buzón simulado. Necesita la API con WHATSAPP_MODO_PRUEBAS=true y las variables
 // WHATSAPP_APP_SECRET y WHATSAPP_VERIFY_TOKEN exportadas (el secreto sólo se lee del entorno, nunca del repositorio).
 
-const apiUrl = process.env.E2E_API_URL ?? 'http://localhost:8080';
+const apiUrl = process.env.E2E_API_URL ?? 'http://localhost:5000';
 const SECRETO = process.env.WHATSAPP_APP_SECRET;
 const ETIQUETA_VOCEAR = '⚠ No se pudo avisar por WhatsApp — vocear al cliente';
 const TEXTO_BAJA = 'Listo, ya no te enviaremos avisos de esta sucursal.';
