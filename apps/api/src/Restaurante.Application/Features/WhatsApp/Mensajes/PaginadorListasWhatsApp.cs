@@ -14,6 +14,16 @@ public abstract record SeleccionLista
     public sealed record PaginaPlatillos(Guid CategoriaId, int Pagina) : SeleccionLista;
 
     public sealed record VolverCategorias : SeleccionLista;
+
+    public sealed record Agregar(Guid PlatilloId) : SeleccionLista;
+
+    public sealed record Variante(Guid VarianteId) : SeleccionLista;
+
+    public sealed record CantidadElegida(Guid VarianteId, int Cantidad) : SeleccionLista;
+
+    public sealed record VerCarrito : SeleccionLista;
+
+    public sealed record Terminar : SeleccionLista;
 }
 
 /// <summary>Reparte categorías y platillos en listas de a lo más 10 filas, con filas de navegación.</summary>
@@ -22,6 +32,9 @@ public static class PaginadorListasWhatsApp
     public const string TituloVerMas = "Ver más ▸";
     public const string TituloVolverInicio = "⬅ Volver al inicio";
     public const string TituloVolverCategorias = "⬅ Volver a categorías";
+
+    public const string IdVerCarrito = "carrito";
+    public const string IdTerminar = "terminar";
 
     private const int MaximoFilas = 10;
     private const int ConVerMas = 9;
@@ -69,6 +82,13 @@ public static class PaginadorListasWhatsApp
         return filas;
     }
 
+    public static string IdAgregar(Guid platilloId) => $"agr:{platilloId:N}";
+
+    public static string IdVariante(Guid varianteId) => $"var:{varianteId:N}";
+
+    public static string IdCantidad(Guid varianteId, int cantidad) =>
+        $"cant:{varianteId:N}:{cantidad.ToString(CultureInfo.InvariantCulture)}";
+
     public static bool TryLeerId(string id, out SeleccionLista? seleccion)
     {
         seleccion = null;
@@ -80,6 +100,18 @@ public static class PaginadorListasWhatsApp
         if (id == "volver:cats")
         {
             seleccion = new SeleccionLista.VolverCategorias();
+            return true;
+        }
+
+        if (id == IdVerCarrito)
+        {
+            seleccion = new SeleccionLista.VerCarrito();
+            return true;
+        }
+
+        if (id == IdTerminar)
+        {
+            seleccion = new SeleccionLista.Terminar();
             return true;
         }
 
@@ -96,6 +128,15 @@ public static class PaginadorListasWhatsApp
                 return true;
             case ["plas", var guid, var n] when TryGuid(guid, out var categoria) && TryPagina(n, out var paginaPlas):
                 seleccion = new SeleccionLista.PaginaPlatillos(categoria, paginaPlas);
+                return true;
+            case ["agr", var guid] when TryGuid(guid, out var agr):
+                seleccion = new SeleccionLista.Agregar(agr);
+                return true;
+            case ["var", var guid] when TryGuid(guid, out var variante):
+                seleccion = new SeleccionLista.Variante(variante);
+                return true;
+            case ["cant", var guid, var n] when TryGuid(guid, out var elegida) && TryCantidad(n, out var cantidad):
+                seleccion = new SeleccionLista.CantidadElegida(elegida, cantidad);
                 return true;
             default:
                 return false;
@@ -152,6 +193,9 @@ public static class PaginadorListasWhatsApp
 
     private static bool TryGuid(string valor, out Guid guid) =>
         Guid.TryParseExact(valor, "N", out guid) && valor == guid.ToString("N");
+
+    private static bool TryCantidad(string valor, out int cantidad) =>
+        int.TryParse(valor, NumberStyles.None, CultureInfo.InvariantCulture, out cantidad) && cantidad is >= 1 and <= 99;
 
     private static bool TryPagina(string valor, out int pagina) =>
         int.TryParse(valor, NumberStyles.None, CultureInfo.InvariantCulture, out pagina) && pagina >= 1;
