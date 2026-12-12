@@ -1,3 +1,5 @@
+using Restaurante.Application.Features.Impresion.Tickets;
+
 namespace Restaurante.Application.Features.WhatsApp.Bot;
 
 /// <summary>Textos fijos del bot de WhatsApp (US-01).</summary>
@@ -26,4 +28,20 @@ public static class TextosBotWhatsApp
         $"¡Hola! Bienvenido a {restaurante} · {sucursal}.\nConsulta nuestro Aviso de Privacidad: {urlAviso}\nElige una categoría para ver sus platillos.";
 
     public static string CuerpoPlatillos(string categoria) => $"{categoria}: elige un platillo.";
+
+    public static string Articulos(int n) => n == 1 ? "1 artículo" : $"{n} artículos";
+
+    /// <summary>Resumen del carrito (024/RF-13): una línea por platillo y el total de lo que sigue a la venta.</summary>
+    public static string Resumen(VistaCarrito vista)
+    {
+        var lineas = vista.Lineas.Select(l =>
+            $"{l.Cantidad}x {l.Descripcion} · {(l.Subtotal is { } s ? FormatoMonto.Formatear(s) : "ya no disponible")}");
+        return $"🛒 Tu carrito:\n{string.Join('\n', lineas)}\nTotal: {FormatoMonto.Formatear(vista.Total)}";
+    }
+
+    public static string Confirmacion(int cantidad, string platillo, VistaCarrito vista) =>
+        $"{cantidad}x {platillo} agregado. Tu carrito: {Articulos(vista.Articulos)} · {FormatoMonto.Formatear(vista.Total)}";
+
+    public static string Recordatorio(VistaCarrito vista) =>
+        $"Tienes {Articulos(vista.Articulos)} en tu carrito ({FormatoMonto.Formatear(vista.Total)}).";
 }

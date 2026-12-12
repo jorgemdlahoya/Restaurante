@@ -1,0 +1,73 @@
+using Restaurante.Application.Abstracciones;
+using Restaurante.Domain.WhatsApp;
+
+namespace Restaurante.Application.Features.WhatsApp.Bot;
+
+/// <summary>Resumen del carrito con precios y disponibilidad actuales. <c>Subtotal</c> nulo = ya no disponible.</summary>
+public sealed record VistaCarrito(IReadOnlyList<LineaVista> Lineas, int Articulos, decimal Total);
+
+public sealed record LineaVista(string Descripcion, int Cantidad, decimal? Subtotal);
+
+/// <summary>
+/// Calcula el resumen de un carrito (024/RF-10, RF-13, RF-14): el precio y la venta salen del menú vigente; el
+/// nombre del platillo, del catálogo (aunque ya no esté a la venta). Una variante que ya no existe en el catálogo
+/// se omite del resumen.
+/// </summary>
+public sealed class ResumenCarritoWhatsApp(IPlatilloRepository platillos, IVarianteRepository variantes)
+{
+    public async Task<VistaCarrito> CalcularAsync(CarritoWhatsApp carrito, VistaMenuWhatsApp menu, CancellationToken ct)
+    {
+        var precios = menu.Categorias
+            .SelectMany(c => c.Platillos)
+            .SelectMany(p => p.Variantes)
+            .ToDictionary(v => v.Id, v => v.Precio);
+
+        var lineas = new List<LineaVista>();
+        var articulos = 0;
+        var total = 0m;
+        foreach (var linea in carrito.Lineas.OrderBy(l => l.Orden))
+        {
+            var nombre = await NombreLineaAsync(linea.VarianteId, ct);
+            if (nombre is null)
+            {
+                continue;
+            }
+
+            if (precios.TryGetValue(linea.VarianteId, out var precio))
+            {
+                var subtotal = precio * linea.Cantidad;
+                lineas.Add(new LineaVista(nombre, linea.Cantidad, subtotal));
+                articulos += linea.Cantidad;
+                total += subtotal;
+            }
+            else
+            {
+                lineas.Add(new LineaVista(nombre, linea.Cantidad, null));
+            }
+        }
+
+        return new VistaCarrito(lineas, articulos, total);
+    }
+
+    /// <summary>
+    /// Nombre completo del platillo, con « (variante)» si el platillo tiene más de una variante activa en el
+    /// catálogo; <c>null</c> si la variante o su platillo ya no existen.
+    /// </summary>
+    public async Task<string?> NombreLineaAsync(Guid varianteId, CancellationToken ct)
+    {
+        var variante = await variantes.ObtenerPorIdAsync(varianteId, ct);
+        if (variante is null)
+        {
+            return null;
+        }
+
+        var platillo = await platillos.ObtenerPorIdAsync(variante.PlatilloId, ct);
+        if (platillo is null)
+        {
+            return null;
+        }
+
+        var activas = (await variantes.ListarPorPlatilloAsync(platillo.Id, ct)).Count(v => v.Activa);
+        return activas > 1 ? $"{platillo.Nombre} ({variante.Nombre})" : platillo.Nombre;
+    }
+}
