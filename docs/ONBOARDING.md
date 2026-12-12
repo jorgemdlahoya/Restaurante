@@ -390,6 +390,10 @@ Prueba automática contra el sistema real: `apps/web/e2e-stack/impresion.spec.ts
     empieza con `1B 40 1B 74 13`, termina con `1D 56 42 03` y contiene `ORDEN #1`, `Cliente: Ana Lopez`, `TOTAL` e `IVA incluido`; el de `Cocina` no
     contiene `$`. Con el pedido #2 confirmado, Caja lo cancela (`POST …/tablero/pedidos/{id}/cancelacion`): sus trabajos salen de la cola y reclamarlos
     responde 409 `El pedido de este trabajo fue cancelado.`. **Requiere `WHATSAPP_MODO_PRUEBAS=true`.**
+  - `whatsappMenu.spec.ts` (023/RF-09, RF-21), con un restaurante nuevo por prueba: asigna el `phone_number_id` a `Centro`, firma con HMAC-SHA256
+    (`WHATSAPP_APP_SECRET`) las notificaciones al webhook y lee las respuestas del bot en `GET /api/pruebas/whatsapp/mensajes` (bienvenida con el
+    aviso de privacidad, categorías, platillos y detalle; y, tras `BAJA`, Caja muestra "vocear al cliente"). **Requiere `WHATSAPP_MODO_PRUEBAS=true`,
+    `WHATSAPP_APP_SECRET` y `WHATSAPP_VERIFY_TOKEN` exportadas; si faltan, se salta.**
 
   **Cómo comprobar el aviso de orden lista (020) en local:** con la API en marcha, marca un pedido como `Lista` en
   Cocina y busca en el log de la API la línea `WhatsApp desde <número de la sucursal> a •••NNNN (N caracteres)` (teléfono del cliente

@@ -18,7 +18,10 @@ const SECRETO = process.env.WHATSAPP_APP_SECRET;
 const ETIQUETA_VOCEAR = '⚠ No se pudo avisar por WhatsApp — vocear al cliente';
 const TEXTO_BAJA = 'Listo, ya no te enviaremos avisos de esta sucursal.';
 
-test.skip(!SECRETO, 'Exporta WHATSAPP_APP_SECRET (.env) para firmar las notificaciones del webhook de WhatsApp');
+test.skip(
+  !SECRETO || !process.env.WHATSAPP_VERIFY_TOKEN,
+  'Exporta WHATSAPP_APP_SECRET y WHATSAPP_VERIFY_TOKEN (.env): sin ambas el webhook de WhatsApp responde 404',
+);
 
 interface MensajeBuzon {
   fecha: string;
@@ -182,18 +185,26 @@ test('023/RF-09: el cliente saluda por WhatsApp y recorre el menú', async ({ pa
 
   // Elige el platillo: detalle con una línea por variante y los botones.
   await enviarFirmado(request, notificacion(phoneNumberId, waId, `${prefijoMensaje}-3`, { seleccion: platillo!.id }));
+  // El bot manda dos mensajes: el texto del detalle y, después, los botones.
   const detalle = await esperarMensaje(
     request,
     waId,
-    'detalle del platillo con botones',
-    (texto, m) => m.tipo === 'button' && texto.includes('*Pozole*'),
+    'texto del detalle del platillo',
+    (texto, m) => m.tipo === 'text' && texto.includes('*Pozole*'),
   );
   const textoDetalle = JSON.stringify(detalle.contenido);
   expect(textoDetalle).toContain('Regular: $95.00');
   expect(textoDetalle).toContain('Grande: $120.00');
-  expect(textoDetalle).toContain('¿Qué quieres hacer?');
-  expect(textoDetalle).toContain('Ver platillos');
-  expect(textoDetalle).toContain('Ver categorías');
+  const botones = await esperarMensaje(
+    request,
+    waId,
+    'botones del detalle',
+    (texto, m) => m.tipo === 'button' && texto.includes('¿Qué quieres hacer?'),
+  );
+  const textoBotones = JSON.stringify(botones.contenido);
+  expect(textoBotones).toContain('Ver platillos');
+  expect(textoBotones).toContain('Ver categorías');
+  expect(new Date(botones.fecha).getTime()).toBeGreaterThanOrEqual(new Date(detalle.fecha).getTime());
 });
 
 /** Deja el pedido #1 del teléfono confirmado, con Cocina y Caja abiertas con la misma sesión del administrador. */
