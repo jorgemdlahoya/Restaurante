@@ -846,3 +846,18 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - Ejemplos HTTP: `docs/context/http/whatsapp.http`; configuración: `.env.example`, `docker-compose.yml`, `docs/ONBOARDING.md`.
 - E2E con el sistema real (T-10): `apps/web/e2e-stack/whatsappMenu.spec.ts` firma el cuerpo con `WHATSAPP_APP_SECRET` (`node:crypto`, se salta si falta),
   asigna el `phone_number_id` desde la edición de la sucursal y sondea `GET /api/pruebas/whatsapp/mensajes` (requiere `WHATSAPP_MODO_PRUEBAS=true`).
+
+## Carrito por WhatsApp (feature 024)
+
+- Domain (`WhatsApp/`): `CarritoWhatsApp` (`MaximoPorLinea` 99, `MaximoLineas` 20, `Vigencia` 2 h desde `UltimoCambio`) + `LineaCarritoWhatsApp`;
+  `ConversacionWhatsApp` gana `VarianteEnEspera` (la variante a la que se le pregunta la cantidad).
+- Application (`Features/WhatsApp/`): `ICarritoWhatsAppRepository`; `InterpreteMensajeCliente` y los ids (`agr:`, `var:`, `cant:`, `carrito`, `terminar`);
+  `MenuWhatsApp` con las variantes pedibles; `ResumenCarritoWhatsApp` (resumen y total con `FormatoMonto`); `BotCarritoWhatsApp` (agregar, cantidad, topes, ver,
+  terminar, cancelar); `BotMenuWhatsApp` con el orden de decisión BAJA → inactiva → CANCELAR → reintento → horario → CARRITO/TERMINAR → bienvenida (+ recordatorio)
+  → selección → espera de cantidad → ayuda; `PurgarCarritosWhatsAppCommand` (carritos caducados).
+- Infrastructure: tablas `carritos_whatsapp` y `lineas_carrito_whatsapp` (`xmin`), columna de `VarianteEnEspera` en las conversaciones, migración
+  `WhatsAppCarrito` y `CarritoWhatsAppRepository`.
+- WebApi: `ProcesadorBandejaWhatsApp` lanza la purga de carritos junto a la del buzón.
+- Registros (Art. 1.5): sólo ids; nunca el teléfono completo, el texto de los mensajes ni el contenido del carrito.
+- E2E con el sistema real: `apps/web/e2e-stack/whatsappCarrito.spec.ts` (024/RF-13); helpers compartidos con la 023 en `apps/web/e2e-stack/whatsappComun.ts`.
+- Ejemplos HTTP: `docs/context/http/whatsapp.http` (agregar con `agr:`/`cant:` y `CARRITO`).

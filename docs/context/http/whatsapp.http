@@ -37,3 +37,24 @@ X-Hub-Signature-256: {{signature}}
 # por fecha ascendente (los de más de 24 h se purgan). 400 si el teléfono no es +52 con 10 dígitos.
 # @name buzonDePruebas
 GET {{baseUrl}}/api/pruebas/whatsapp/mensajes?telefono={{telefono}}
+
+### Agregar al carrito: respuesta de botón o de lista (024/RF-03, RF-04, RF-06). Firmada como la anterior (mismo procedimiento).
+# El id lo manda el bot en el botón o la fila: `agr:{platilloId}` (botón «Agregar» del detalle), `var:{varianteId}` (fila de la lista de tamaños) y
+# `cant:{varianteId}:{n}` (botón 1, 2 o 3 de la pregunta de cantidad). Los GUID van en formato N (32 hexadecimales). También se puede escribir un número del 1 al 99
+# mientras el bot espera la cantidad. Léelos del buzón simulado (petición anterior), no los construyas. El wa_id y el phone_number_id son los de la notificación anterior.
+# @name agregarAlCarrito
+POST {{baseUrl}}/api/whatsapp/webhook
+Content-Type: application/json
+X-Hub-Signature-256: {{signature}}
+
+{"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO2","timestamp":"1893456060","type":"interactive","interactive":{"type":"button_reply","button_reply":{"id":"cant:0123456789abcdef0123456789abcdef:2","title":"2"}}}]}}]}]}
+
+### Ver el carrito por texto (024/RF-13). Firmada como la anterior.
+# El texto CARRITO (sin importar mayúsculas ni acentos) responde con «🛒 Tu carrito:», una línea por platillo, «Total: $…» y los botones «Agregar más» y
+# «Terminar pedido»; TERMINAR agrega el aviso de cierre próximo y CANCELAR vacía el carrito. El resultado se lee en el buzón simulado de abajo.
+# @name verCarrito
+POST {{baseUrl}}/api/whatsapp/webhook
+Content-Type: application/json
+X-Hub-Signature-256: {{signature}}
+
+{"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO3","timestamp":"1893456120","type":"text","text":{"body":"CARRITO"}}]}}]}]}

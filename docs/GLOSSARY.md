@@ -961,3 +961,14 @@ Conversación: contexto vigente (< 30 min desde `UltimaActividad`) de un cliente
 
 `WEB_PUBLIC_URL` (opcional): URL absoluta http(s) de la web, sin parámetros ni fragmento y sin `/` final (`ResultadoConfiguracion.UrlWebPublica`); si
 falta se usa el primer origen de `CORS_ALLOWED_ORIGINS`. `OpcionesWhatsApp` la usa para `{WEB_PUBLIC_URL}/r/{slug}/aviso-de-privacidad`.
+
+## Carrito por WhatsApp (feature 024)
+
+Carrito de WhatsApp: pedido en construcción de un cliente (teléfono) con una sucursal (`CarritoWhatsApp` con `LineaCarritoWhatsApp`, tablas
+`carritos_whatsapp` y `lineas_carrito_whatsapp`). Se llena desde el detalle de un platillo con el botón `Agregar` (`agr:{platilloId}`): con dos o más variantes
+pedibles el bot ofrece la lista «¿Qué tamaño quieres?» (filas `var:{varianteId}`, máximo 10); con una pregunta «¿Cuántos quieres?» con los botones `1`, `2` y `3`
+(`cant:{varianteId}:{n}`) o un número escrito del 1 al 99 (también `uno` … `diez`). Agregar la misma variante suma a su línea. Límites: 99 por línea
+(`MaximoPorLinea`), 20 líneas distintas (`MaximoLineas`) y vigencia de 2 h desde el último cambio (`UltimoCambio`; sólo agregar lo cambia). `CARRITO` o el botón
+`Ver carrito` muestran el resumen (`ResumenCarritoWhatsApp`: `{cantidad}x {platillo} · {subtotal}`, `ya no disponible` si dejó de venderse, y `Total`);
+`TERMINAR` o `Terminar pedido` agregan «El cierre de pedidos por WhatsApp estará disponible muy pronto.» (aún no se genera el pedido); `CANCELAR` lo vacía.
+`PurgarCarritosWhatsAppCommand` borra los caducados desde el procesador de la bandeja. Los registros nunca llevan el teléfono completo ni el contenido del carrito.

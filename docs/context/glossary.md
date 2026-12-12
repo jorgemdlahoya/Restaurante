@@ -401,3 +401,6 @@ fallo de una vuelta se registra y no lo detiene).
 - **Conversación** (WhatsApp, 023): contexto de un cliente con una sucursal, vigente < 30 min desde su última actividad.
 - **Baja de avisos** (WhatsApp, 023): el cliente que escribe `BAJA` deja de recibir avisos de la sucursal hasta que haga otro pedido.
 - **`WEB_PUBLIC_URL`**: URL pública de la web para el aviso de privacidad del bot; si falta, el primer origen de `CORS_ALLOWED_ORIGINS`.
+- **Carrito de WhatsApp** (024): pedido en construcción de un teléfono con una sucursal (`CarritoWhatsApp` + líneas). Se agrega desde el detalle del platillo con
+  `Agregar` (`agr:`), eligiendo variante (`var:`, lista de máx. 10) y cantidad (`cant:{variante}:{n}` o un número escrito del 1 al 99). Tope de 99 por línea y
+  20 líneas; caduca a las 2 h del último cambio. `CARRITO`/`Ver carrito` lo muestran, `TERMINAR` avisa que el cierre llegará pronto y `CANCELAR` lo vacía.
