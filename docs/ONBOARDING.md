@@ -25,6 +25,8 @@ ejecutar las pruebas. Todos los comandos se ejecutan desde la **raíz del reposi
    - `CORS_ALLOWED_ORIGINS`: orígenes separados por comas (por defecto
      `http://localhost:5173,http://localhost:8080`).
    - `ADMIN_USERNAME` y `ADMIN_PASSWORD`: administrador inicial, que se crea al primer arranque.
+   - Opcionales del bot de WhatsApp (023): `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` y `WEB_PUBLIC_URL`; ver
+     [Menú por WhatsApp](#menú-por-whatsapp-webhook-y-buzón-simulado).
 
    `.env` está en `.gitignore`; nunca lo subas al repositorio.
 
@@ -122,6 +124,39 @@ apagado el código no se puede leer en ningún sitio hasta HT-WA. La respuesta d
   **Sólo para QA/staging y la suite completa**; en producción, siempre `false`.
 - Límite: 5 códigos enviados con éxito por teléfono y restaurante en la última hora; el siguiente registro con ese
   teléfono responde 429 "Demasiados códigos para este número. Inténtalo más tarde".
+
+## Menú por WhatsApp: webhook y buzón simulado
+
+El cliente escribe al número de WhatsApp de una sucursal y el bot (023) le responde con la bienvenida, las categorías,
+los platillos y su detalle, o atiende la baja de avisos (`BAJA`). Meta avisa de cada mensaje al webhook
+`POST /api/whatsapp/webhook`; la API lo guarda en la **bandeja de entrada**, responde 200 al instante y un proceso en
+segundo plano (cada 2 s) lo atiende. Mientras no llegue el envío real de la Cloud API (HT-WA), las respuestas se guardan en
+el **buzón simulado** (24 h) con el mismo JSON que se mandaría a `/messages`.
+
+Variables de entorno (todas opcionales; compose las toma de `.env`, ver `.env.example`):
+
+- `WHATSAPP_VERIFY_TOKEN`: token que Meta devuelve en la verificación `GET /api/whatsapp/webhook`
+  (`hub.mode=subscribe`, `hub.verify_token`, `hub.challenge`). Texto aleatorio que tú eliges y capturas también en la app de
+  Meta.
+- `WHATSAPP_APP_SECRET`: secreto de la app de Meta; cada `POST` debe traer `X-Hub-Signature-256: sha256=<hmac>`, el
+  HMAC-SHA256 hexadecimal en minúsculas de los bytes exactos del cuerpo. Sin firma válida, 401; cuerpos de más de 1 MB, 413.
+- **Sin una de las dos, el webhook no existe** (GET y POST dan 404) y la API lo avisa al arrancar (`Warning`, sólo con los
+  nombres de las variables). Nunca pongas valores reales en el repositorio ni en `.env.example`.
+- `WEB_PUBLIC_URL`: URL absoluta http(s) de la web, sin parámetros (p. ej. `https://app.ejemplo.com`); el bot arma con
+  ella el enlace `{WEB_PUBLIC_URL}/r/{slug}/aviso-de-privacidad`. Si falta se usa el primer origen de
+  `CORS_ALLOWED_ORIGINS`; si está mal escrita, la API no arranca.
+
+Cómo probarlo en local (sin Meta):
+
+1. Define `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` y `WHATSAPP_MODO_PRUEBAS=true` en `.env` y recrea la API
+   (`docker compose up -d api`). Asigna a una sucursal su `phone_number_id` (pantalla de sucursales o `PUT`).
+2. Firma una notificación de ejemplo y envíala siguiendo `docs/context/http/whatsapp.http` (`openssl dgst -sha256 -hmac
+   "$WHATSAPP_APP_SECRET" notificacion.json`; envía el archivo con `curl --data-binary`, sin reformatearlo).
+3. Un par de segundos después consulta las respuestas del bot:
+   `GET /api/pruebas/whatsapp/mensajes?telefono=%2B525511112222` (`[{ fecha, tipo, contenido }]`). Este endpoint
+   **sólo existe con `WHATSAPP_MODO_PRUEBAS=true`** (si no, 404) y no pide token: úsalo sólo en QA/staging.
+
+Art. 1.5: ni el registro ni los errores llevan teléfonos completos ni textos de mensajes; los teléfonos salen enmascarados.
 
 ## Recuperar el acceso de administrador
 

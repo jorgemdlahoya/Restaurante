@@ -8,6 +8,9 @@ public static class ConfiguracionEntorno
     public const string VariableAplicarMigraciones = "APPLY_MIGRATIONS";
     public const string VariableAvisosPrivacidad = "AVISOS_PRIVACIDAD_DIR";
     public const string VariableModoPruebasWhatsApp = "WHATSAPP_MODO_PRUEBAS";
+    public const string VariableTokenVerificacionWhatsApp = "WHATSAPP_VERIFY_TOKEN";
+    public const string VariableSecretoAppWhatsApp = "WHATSAPP_APP_SECRET";
+    public const string VariableUrlWebPublica = "WEB_PUBLIC_URL";
     public const int LongitudMinimaClaveJwt = 32;
 
     public static ResultadoConfiguracion Cargar(IReadOnlyDictionary<string, string?> entorno)
@@ -32,6 +35,15 @@ public static class ConfiguracionEntorno
             ValidarOrigenes(listaOrigenes, errores);
         }
 
+        // Opcional (023/RF-08): URL pública de la web para el aviso de privacidad del bot; si falta, el primer origen de CORS.
+        entorno.TryGetValue(VariableUrlWebPublica, out var urlWeb);
+        var urlWebPublica = string.IsNullOrWhiteSpace(urlWeb) ? null : urlWeb.Trim();
+        if (urlWebPublica is not null && !EsUrlWebValida(urlWebPublica))
+        {
+            errores.Add($"{VariableUrlWebPublica} debe ser una URL http/https absoluta sin parámetros ni fragmento " +
+                        "(p. ej. https://app.ejemplo.com).");
+        }
+
         if (errores.Count > 0)
         {
             return ResultadoConfiguracion.Invalida(errores);
@@ -50,9 +62,27 @@ public static class ConfiguracionEntorno
         entorno.TryGetValue(VariableModoPruebasWhatsApp, out var modoPruebas);
         var modoPruebasWhatsApp = string.Equals(modoPruebas?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
 
+        // Opcionales (023/RF-08): sin ambas el webhook de WhatsApp no existe (404); nunca fallan el arranque.
+        var token = Opcional(entorno, VariableTokenVerificacionWhatsApp);
+        var secreto = Opcional(entorno, VariableSecretoAppWhatsApp);
+
         return ResultadoConfiguracion.Valida(
-            cadenaConexion!, claveJwt!, listaOrigenes, aplicarMigraciones, carpeta, modoPruebasWhatsApp);
+            cadenaConexion!, claveJwt!, listaOrigenes, aplicarMigraciones, carpeta, modoPruebasWhatsApp,
+            token, secreto, urlWebPublica?.TrimEnd('/'));
     }
+
+    private static string? Opcional(IReadOnlyDictionary<string, string?> entorno, string nombre) =>
+        entorno.TryGetValue(nombre, out var valor) && !string.IsNullOrWhiteSpace(valor) ? valor.Trim() : null;
+
+    // Se le añade una ruta (/r/{slug}/aviso-de-privacidad): sólo esquema http(s), host y, si acaso, una ruta base.
+    private static bool EsUrlWebValida(string valor) =>
+        Uri.TryCreate(valor, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+        && !string.IsNullOrEmpty(uri.Host)
+        && string.IsNullOrEmpty(uri.Query)
+        && string.IsNullOrEmpty(uri.Fragment)
+        && !valor.Contains('?')
+        && !valor.Contains('#');
 
     // Art. 1.4: nunca AllowAnyOrigin. Cada entrada debe ser un origen http(s) absoluto
     // (esquema + host [+ puerto]) sin ruta, query ni barra final. Los errores no incluyen el valor.

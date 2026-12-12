@@ -938,3 +938,26 @@ de codificar.
 Trabajo descartado: estado `Descartado` (`EstadoTrabajoImpresion`) de un trabajo cuyo pedido se canceló antes de imprimirse. Reclamarlo responde 409 "El
 pedido de este trabajo fue cancelado." (sin ticket) y lo deja `Descartado` (`TrabajoImpresion.Descartar`); la cola `GET …/impresion/trabajos` omite los
 trabajos de pedidos cancelados. Un trabajo `Impreso` o `Enviado` vigente no se descarta.
+
+## Menú por WhatsApp (feature 023)
+
+Webhook de WhatsApp: `GET`/`POST /api/whatsapp/webhook` (`WebhookWhatsAppController`, anónimo, sin restaurante ni sucursal en la ruta). `GET` verifica
+con `hub.mode=subscribe`, `hub.verify_token` (= `WHATSAPP_VERIFY_TOKEN`, comparado en tiempo constante) y devuelve `hub.challenge` como `text/plain`; si no, 403.
+`POST` lee los bytes exactos del cuerpo (tope de 1 MB, 413), valida `X-Hub-Signature-256` (`IVerificadorFirmaWhatsApp`/`VerificadorFirmaWhatsApp`:
+`sha256=` + HMAC-SHA256 hexadecimal en minúsculas con `WHATSAPP_APP_SECRET`, `CryptographicOperations.FixedTimeEquals`; encabezado nulo o mal formado →
+401), envía `RecibirMensajesWhatsAppCommand` y responde 200 vacío sin procesar; si no puede guardar responde 500 para que Meta reintente (lo ya guardado no se
+duplica). Sin `WHATSAPP_VERIFY_TOKEN` o sin `WHATSAPP_APP_SECRET` (`OpcionesWebhookWhatsApp.Habilitado`) ambos métodos dan 404 y el arranque lo avisa.
+
+Bandeja de entrada: tabla de mensajes que llegan por el webhook (`MensajeEntranteWhatsApp`, estados `Pendiente`, `Procesado`, `Fallido`); la atiende
+`ProcesadorBandejaWhatsApp` cada 2 s, en lotes de 50, en orden por conversación y hasta 3 intentos.
+
+Buzón simulado: tabla de mensajes salientes (`MensajeBuzonWhatsApp`, tipo `text`, `list` o `button`) con el JSON de la Cloud API; `MensajeroWhatsAppBuzon` los
+guarda y se purgan a las 24 h. `GET /api/pruebas/whatsapp/mensajes?telefono=` (`PruebasWhatsAppController`) los devuelve como `[{ fecha, tipo,
+contenido }]` (`contenido` es un objeto JSON), por fecha ascendente; el teléfono debe ser `+52` + 10 dígitos (400) y el endpoint sólo existe con
+`WHATSAPP_MODO_PRUEBAS=true` (404).
+
+Conversación: contexto vigente (< 30 min desde `UltimaActividad`) de un cliente con una sucursal (`ConversacionWhatsApp`). Baja de avisos
+(`BajaAvisosWhatsApp`): el cliente que escribe `BAJA` deja de recibir avisos de esa sucursal hasta que vuelva a hacer un pedido.
+
+`WEB_PUBLIC_URL` (opcional): URL absoluta http(s) de la web, sin parámetros ni fragmento y sin `/` final (`ResultadoConfiguracion.UrlWebPublica`); si
+falta se usa el primer origen de `CORS_ALLOWED_ORIGINS`. `OpcionesWhatsApp` la usa para `{WEB_PUBLIC_URL}/r/{slug}/aviso-de-privacidad`.

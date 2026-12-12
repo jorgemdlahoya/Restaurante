@@ -18,6 +18,9 @@ public sealed class AlmacenWhatsApp
 
     public HashSet<string> TelefonosQueFallan { get; } = [];
 
+    /// <summary>Si es <c>true</c>, guardar en la bandeja lanza (simula la base caída al recibir el webhook).</summary>
+    public bool FallarAlGuardarBandeja { get; set; }
+
     /// <summary>Ids de mensajes que <c>ObtenerAsync</c> no encuentra (simula un contexto que no los abarca).</summary>
     public HashSet<Guid> FueraDeAmbito { get; } = [];
 
@@ -37,7 +40,10 @@ public sealed class BandejaWhatsAppRepositoryEnMemoria(
 
     public void Agregar(MensajeEntranteWhatsApp mensaje) => almacen.Bandeja.Add(mensaje);
 
-    public Task<bool> GuardarCambiosAsync(CancellationToken ct) => Task.FromResult(true);
+    public Task<bool> GuardarCambiosAsync(CancellationToken ct) =>
+        almacen.FallarAlGuardarBandeja
+            ? throw new InvalidOperationException("Falla simulada al guardar la bandeja")
+            : Task.FromResult(true);
 
     public Task<IReadOnlyList<MensajeEntranteWhatsApp>> ListarPendientesAsync(int maximo, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<MensajeEntranteWhatsApp>>(almacen.Bandeja

@@ -161,6 +161,19 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
     /// <summary>Ajuste del entorno que enciende el modo de pruebas de WhatsApp (016/RF-04): <c>new FabricaApi(AjustarModoPruebas)</c>.</summary>
     public static void AjustarModoPruebas(Dictionary<string, string?> entorno) => entorno["WHATSAPP_MODO_PRUEBAS"] = "true";
 
+    /// <summary>Token de verificación del webhook de WhatsApp que fija <see cref="AjustarWebhookWhatsApp"/> (023/RF-01).</summary>
+    public const string TokenWebhookWhatsApp = "token-prueba";
+
+    /// <summary>Secreto de la app de Meta que fija <see cref="AjustarWebhookWhatsApp"/> (023/RF-02).</summary>
+    public const string SecretoWebhookWhatsApp = "secreto-prueba";
+
+    /// <summary>Ajuste del entorno que habilita el webhook de WhatsApp (023/RF-08): token y secreto de prueba.</summary>
+    public static void AjustarWebhookWhatsApp(Dictionary<string, string?> entorno)
+    {
+        entorno["WHATSAPP_VERIFY_TOKEN"] = TokenWebhookWhatsApp;
+        entorno["WHATSAPP_APP_SECRET"] = SecretoWebhookWhatsApp;
+    }
+
     public RestauranteRepositoryEnMemoria Restaurantes { get; } = new();
 
     /// <summary>Siembra un restaurante (activo o no) en el repositorio en memoria y lo devuelve.</summary>
@@ -254,6 +267,10 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
         ["ADMIN_PASSWORD"] = "Contrasena-de-prueba-1",
         // Explícita para no heredar la del desarrollador: el modo de pruebas sólo con AjustarModoPruebas.
         ["WHATSAPP_MODO_PRUEBAS"] = "false",
+        // Explícitas (023): el webhook sólo se habilita con AjustarWebhookWhatsApp; ausentes → 404.
+        ["WHATSAPP_VERIFY_TOKEN"] = null,
+        ["WHATSAPP_APP_SECRET"] = null,
+        ["WEB_PUBLIC_URL"] = null,
     };
 
     /// <summary>

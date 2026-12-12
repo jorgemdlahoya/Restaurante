@@ -34,6 +34,11 @@ services:
       AVISOS_PRIVACIDAD_DIR: /app/avisos
       # 016: sólo "true" devuelve el código de confirmación en la respuesta (QA/staging); nunca en producción.
       WHATSAPP_MODO_PRUEBAS: ${WHATSAPP_MODO_PRUEBAS:-false}
+      # 023: webhook de WhatsApp. Sin token y secreto el webhook responde 404 (cadena vacía = no definida).
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      # 023: URL pública de la web para el aviso de privacidad del bot; vacía = primer origen de CORS_ALLOWED_ORIGINS.
+      WEB_PUBLIC_URL: ${WEB_PUBLIC_URL:-}
     volumes:
       # En producción apunta AVISOS_PRIVACIDAD_HOST_DIR a una carpeta propia, sin _predeterminado.json.
       - ${AVISOS_PRIVACIDAD_HOST_DIR:-./apps/api/avisos}:/app/avisos:ro

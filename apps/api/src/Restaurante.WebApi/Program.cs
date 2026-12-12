@@ -2,6 +2,7 @@ using System.Collections;
 using Restaurante.Application;
 using Restaurante.Application.Features.Pedidos.Verificacion;
 using Restaurante.Application.Features.WhatsApp.Bot;
+using Restaurante.Application.Features.WhatsApp.Recepcion;
 using Restaurante.Infrastructure;
 using Restaurante.WebApi;
 using Restaurante.WebApi.Arranque;
@@ -30,14 +31,17 @@ if (!configuracion.EsValida)
 // 2. Construcción del host.
 var builder = WebApplication.CreateBuilder(args);
 builder.Services
-    // URL pública de la web para el aviso de privacidad del bot de WhatsApp (023): primer origen de CORS
-    // (T-09 añade WEB_PUBLIC_URL con prioridad sobre este respaldo).
+    // URL pública de la web para el aviso de privacidad del bot de WhatsApp (023): WEB_PUBLIC_URL o, si falta,
+    // el primer origen de CORS (ya resuelto en la configuración).
     .AddApplicationServices(
         new OpcionesVerificacion(configuracion.ModoPruebasWhatsApp),
-        new OpcionesWhatsApp(configuracion.OrigenesCors[0]))
+        new OpcionesWhatsApp(configuracion.UrlWebPublica))
     .AddInfrastructureServices(
         configuracion.CadenaConexion, configuracion.ClaveJwt, configuracion.CarpetaAvisosPrivacidad)
-    .AddWebApiServices(configuracion.ClaveJwt, configuracion.OrigenesCors);
+    .AddWebApiServices(
+        configuracion.ClaveJwt,
+        configuracion.OrigenesCors,
+        new OpcionesWebhookWhatsApp(configuracion.TokenVerificacionWhatsApp, configuracion.SecretoAppWhatsApp));
 
 if (builder.Environment.IsDevelopment())
 {
@@ -45,6 +49,23 @@ if (builder.Environment.IsDevelopment())
 }
 
 var app = builder.Build();
+
+// Aviso de arranque (023/RF-08): sólo nombres de variables, nunca sus valores.
+if (string.IsNullOrWhiteSpace(configuracion.TokenVerificacionWhatsApp)
+    || string.IsNullOrWhiteSpace(configuracion.SecretoAppWhatsApp))
+{
+    app.Logger.LogWarning(
+        "El webhook de WhatsApp está desactivado (responde 404): define {Token} y {Secreto} para activarlo.",
+        ConfiguracionEntorno.VariableTokenVerificacionWhatsApp,
+        ConfiguracionEntorno.VariableSecretoAppWhatsApp);
+}
+
+if (configuracion.ModoPruebasWhatsApp)
+{
+    app.Logger.LogWarning(
+        "{Variable}=true expone el buzón simulado de WhatsApp sin autenticación; sólo para QA/staging.",
+        ConfiguracionEntorno.VariableModoPruebasWhatsApp);
+}
 
 // Primeros del pipeline: convierten en problem+json las excepciones de middleware y las respuestas
 // de error sin cuerpo (404 de ruta, 405, 415). Las respuestas de MVC conservan su forma.

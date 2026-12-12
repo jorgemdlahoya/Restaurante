@@ -6,8 +6,10 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Features.WhatsApp.Recepcion;
 using Restaurante.Infrastructure.Persistencia;
 using Restaurante.Infrastructure.Seguridad;
+using Restaurante.Infrastructure.WhatsApp;
 using Restaurante.WebApi.Directorio;
 using Restaurante.WebApi.Filtros;
 using Restaurante.WebApi.Seguridad;
@@ -22,8 +24,16 @@ public static partial class DependencyInjection
     public const string NombreSaludBase = "base-de-datos";
 
     public static IServiceCollection AddWebApiServices(
-        this IServiceCollection services, string claveJwt, IReadOnlyList<string> origenesCors)
+        this IServiceCollection services,
+        string claveJwt,
+        IReadOnlyList<string> origenesCors,
+        OpcionesWebhookWhatsApp? webhookWhatsApp = null)
     {
+        // Webhook de WhatsApp (023/RF-08): sin token y secreto no existe (404). La firma se verifica con el secreto.
+        var opcionesWebhook = webhookWhatsApp ?? new OpcionesWebhookWhatsApp(null, null);
+        services.AddSingleton(opcionesWebhook);
+        services.AddSingleton<IVerificadorFirmaWhatsApp, VerificadorFirmaWhatsApp>();
+
         // Art. 1.4: sólo los orígenes de CORS_ALLOWED_ORIGINS; nunca AllowAnyOrigin.
         services.AddCors(o => o.AddPolicy(PoliticaCors, p => p
             .WithOrigins(origenesCors.ToArray())
