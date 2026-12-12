@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<ComprobadorUnicidadGrupo>();
         services.AddScoped<ComprobadorUnicidadOpcion>();
         services.AddScoped<ConstructorMenuOfrecido>();
+        services.AddScoped<Features.WhatsApp.Bot.MenuWhatsApp>();
         services.AddScoped<ServicioCodigoPedido>();
         services.AddScoped<Features.Impresion.CreadorTrabajosImpresion>();
         services.AddScoped<Features.Tablero.Acciones.AccionTablero>();
