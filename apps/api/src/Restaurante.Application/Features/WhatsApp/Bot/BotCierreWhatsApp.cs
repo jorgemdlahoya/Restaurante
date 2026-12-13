@@ -216,14 +216,20 @@ public sealed class BotCierreWhatsApp(
     private async Task<IReadOnlyList<string>> QuitarNoDisponiblesAsync(CarritoWhatsApp carrito, CierreCalculado calculado, CancellationToken ct)
     {
         var nombres = new List<string>();
-        foreach (var varianteId in calculado.NoDisponibles)
+        foreach (var lineaId in calculado.NoDisponibles)
         {
-            if (await resumen.NombreLineaAsync(varianteId, ct) is { } nombre)
+            var linea = carrito.Lineas.FirstOrDefault(l => l.Id == lineaId);
+            if (linea is null)
+            {
+                continue;
+            }
+
+            if (await resumen.NombreLineaAsync(linea.VarianteId, ct) is { } nombre)
             {
                 nombres.Add(nombre);
             }
 
-            carrito.Quitar(varianteId);
+            carrito.Quitar(lineaId);
         }
 
         return nombres;

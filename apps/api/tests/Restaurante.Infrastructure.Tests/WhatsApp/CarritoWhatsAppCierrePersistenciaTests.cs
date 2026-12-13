@@ -23,7 +23,7 @@ public sealed class CarritoWhatsAppCierrePersistenciaTests(PostgresFixture postg
         var carrito = CarritoWhatsApp.Crear(r, s, Cliente, Ahora);
         carrito.Agregar(v1, 2, "m1", Ahora);
         carrito.Agregar(v2, 1, "m2", Ahora);
-        carrito.MostrarResumen("Ana María O’Neil", new Dictionary<Guid, decimal> { [v1] = 130.50m });
+        carrito.MostrarResumen("Ana María O’Neil", new Dictionary<Guid, decimal> { [carrito.Lineas.Single(l => l.VarianteId == v1).Id] = 130.50m });
 
         await using (var escritura = PostgresFixture.CrearContexto(cadena, r, s))
         {

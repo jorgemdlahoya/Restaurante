@@ -9,6 +9,9 @@ public class CarritoWhatsAppCierreTests
     private static CarritoWhatsApp Nuevo() =>
         CarritoWhatsApp.Crear(Guid.NewGuid(), Guid.NewGuid(), "+525512345678", Inicio);
 
+    private static Guid IdLinea(CarritoWhatsApp carrito, Guid varianteId) =>
+        carrito.Lineas.Single(l => l.VarianteId == varianteId).Id;
+
     [Fact(DisplayName = "025/RF-03: un carrito nuevo empieza en Ninguno, sin nombre y con VersionResumen 0")]
     public void Nuevo_EmpiezaSinCierre()
     {
@@ -44,7 +47,7 @@ public class CarritoWhatsAppCierreTests
         carrito.Agregar(a, 1, "m1", Inicio);
         carrito.Agregar(b, 2, "m2", Inicio);
 
-        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [a] = 50m });
+        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [IdLinea(carrito, a)] = 50m });
 
         Assert.Equal(PasoCierreWhatsApp.ResumenMostrado, carrito.PasoCierre);
         Assert.Equal("Ana", carrito.NombreCliente);
@@ -52,7 +55,8 @@ public class CarritoWhatsAppCierreTests
         Assert.Equal(50m, carrito.Lineas.Single(l => l.VarianteId == a).PrecioMostrado);
         Assert.Null(carrito.Lineas.Single(l => l.VarianteId == b).PrecioMostrado);
 
-        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [a] = 55m, [b] = 10m });
+        carrito.MostrarResumen(
+            "Ana", new Dictionary<Guid, decimal> { [IdLinea(carrito, a)] = 55m, [IdLinea(carrito, b)] = 10m });
 
         Assert.Equal(2, carrito.VersionResumen);
         Assert.Equal(55m, carrito.Lineas.Single(l => l.VarianteId == a).PrecioMostrado);
@@ -65,7 +69,7 @@ public class CarritoWhatsAppCierreTests
         var carrito = Nuevo();
         var a = Guid.NewGuid();
         carrito.Agregar(a, 1, "m1", Inicio);
-        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [a] = 50m });
+        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [IdLinea(carrito, a)] = 50m });
 
         carrito.Agregar(a, 1, "m2", Inicio.AddMinutes(1));
 
@@ -73,7 +77,7 @@ public class CarritoWhatsAppCierreTests
         Assert.Null(carrito.Lineas.Single().PrecioMostrado);
         Assert.Equal("Ana", carrito.NombreCliente);
 
-        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [a] = 50m });
+        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [IdLinea(carrito, a)] = 50m });
         carrito.Vaciar();
 
         Assert.Equal(PasoCierreWhatsApp.Ninguno, carrito.PasoCierre);
@@ -87,7 +91,7 @@ public class CarritoWhatsAppCierreTests
         var carrito = Nuevo();
         var a = Guid.NewGuid();
         carrito.Agregar(a, CarritoWhatsApp.MaximoPorLinea, "m1", Inicio);
-        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [a] = 50m });
+        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [IdLinea(carrito, a)] = 50m });
 
         Assert.IsType<ResultadoAgregarCarrito.YaAplicado>(carrito.Agregar(a, 1, "m1", Inicio));
         Assert.Equal(PasoCierreWhatsApp.ResumenMostrado, carrito.PasoCierre);
@@ -110,7 +114,7 @@ public class CarritoWhatsAppCierreTests
         var carrito = Nuevo();
         var a = Guid.NewGuid();
         carrito.Agregar(a, 1, "m1", Inicio);
-        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [a] = 50m });
+        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [IdLinea(carrito, a)] = 50m });
 
         carrito.ReiniciarCierre();
 
@@ -131,10 +135,34 @@ public class CarritoWhatsAppCierreTests
         carrito.Agregar(b, 1, "m2", Inicio);
         carrito.Agregar(c, 1, "m3", Inicio.AddMinutes(5));
 
-        carrito.Quitar(b);
+        carrito.Quitar(IdLinea(carrito, b));
 
         Assert.Equal(new[] { a, c }, carrito.Lineas.Select(l => l.VarianteId));
         Assert.Equal(new[] { 0, 1 }, carrito.Lineas.Select(l => l.Orden));
         Assert.Equal(Inicio.AddMinutes(5), carrito.UltimoCambio);
+    }
+
+    [Fact(DisplayName = "026/RF-19: con dos líneas de la misma variante y otras opciones, MostrarResumen fija el precio de cada una por su id y Quitar sólo quita la línea indicada")]
+    public void LineasDeLaMismaVariante_SeTratanPorSuId()
+    {
+        var carrito = Nuevo();
+        var variante = Guid.NewGuid();
+        var queso = Guid.NewGuid();
+        carrito.Agregar(variante, [], 1, "m1", Inicio);
+        carrito.Agregar(variante, [queso], 1, "m2", Inicio);
+        var sinOpciones = carrito.Lineas.Single(l => l.OpcionIds.Count == 0);
+        var conQueso = carrito.Lineas.Single(l => l.OpcionIds.Count == 1);
+
+        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [sinOpciones.Id] = 100m, [conQueso.Id] = 115m });
+
+        Assert.Equal(100m, sinOpciones.PrecioMostrado);
+        Assert.Equal(115m, conQueso.PrecioMostrado);
+
+        carrito.Quitar(sinOpciones.Id);
+
+        var restante = Assert.Single(carrito.Lineas);
+        Assert.Equal(conQueso.Id, restante.Id);
+        Assert.Equal(0, restante.Orden);
+        Assert.Equal(115m, restante.PrecioMostrado);
     }
 }

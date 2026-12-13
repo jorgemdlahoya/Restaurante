@@ -109,15 +109,18 @@ public sealed class CarritoWhatsApp : IEntidadDeSucursal
             PasoCierre = PasoCierreWhatsApp.Ninguno;
     }
 
-    /// <summary>Guarda el nombre y los precios vistos en el resumen final; incrementa la versión.</summary>
-    public void MostrarResumen(string nombre, IReadOnlyDictionary<Guid, decimal> precios)
+    /// <summary>
+    /// Guarda el nombre y el precio unitario visto de cada línea en el resumen final (clave = id de la línea, 026/RF-19);
+    /// incrementa la versión.
+    /// </summary>
+    public void MostrarResumen(string nombre, IReadOnlyDictionary<Guid, decimal> preciosPorLinea)
     {
         ArgumentNullException.ThrowIfNull(nombre);
-        ArgumentNullException.ThrowIfNull(precios);
+        ArgumentNullException.ThrowIfNull(preciosPorLinea);
 
         NombreCliente = nombre;
         foreach (var linea in _lineas)
-            linea.FijarPrecioMostrado(precios.TryGetValue(linea.VarianteId, out var precio) ? precio : null);
+            linea.FijarPrecioMostrado(preciosPorLinea.TryGetValue(linea.Id, out var precio) ? precio : null);
         VersionResumen++;
         PasoCierre = PasoCierreWhatsApp.ResumenMostrado;
     }
@@ -130,10 +133,10 @@ public sealed class CarritoWhatsApp : IEntidadDeSucursal
             linea.FijarPrecioMostrado(null);
     }
 
-    /// <summary>Quita la línea de la variante y reordena; no cambia <see cref="UltimoCambio"/>.</summary>
-    public void Quitar(Guid varianteId)
+    /// <summary>Quita la línea con ese id y reordena; no cambia <see cref="UltimoCambio"/> (026/RF-18).</summary>
+    public void Quitar(Guid lineaId)
     {
-        if (_lineas.RemoveAll(l => l.VarianteId == varianteId) == 0)
+        if (_lineas.RemoveAll(l => l.Id == lineaId) == 0)
             return;
 
         for (var i = 0; i < _lineas.Count; i++)

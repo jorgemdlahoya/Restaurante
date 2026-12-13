@@ -117,19 +117,122 @@ public class ResumenFinalWhatsAppTests
     {
         var carrito = Carrito((_grande, 2), (_agua, 1));
         // Se mostró Grande a $100.00 y el agua a $30.00; ahora Grande cuesta $120.00 y el agua se desactivó.
-        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [_grande.Id] = 100m, [_agua.Id] = 30m });
+        var lineaGrande = carrito.Lineas.Single(l => l.VarianteId == _grande.Id);
+        var lineaAgua = carrito.Lineas.Single(l => l.VarianteId == _agua.Id);
+        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [lineaGrande.Id] = 100m, [lineaAgua.Id] = 30m });
         _platilloAgua.Desactivar();
 
         var calculado = await Resumen().CalcularAsync(carrito, CancellationToken.None);
 
-        Assert.Equal([_agua.Id], calculado.NoDisponibles);
+        Assert.Equal([lineaAgua.Id], calculado.NoDisponibles);
         var linea = Assert.Single(calculado.Vista.Lineas);
         Assert.Equal(("Pozole (Grande)", 2, 240m), (linea.Descripcion, linea.Cantidad, linea.Subtotal));
         Assert.Empty(linea.Opciones);
         Assert.Equal(240m, calculado.Vista.Total);
         Assert.Equal(2, calculado.Vista.Articulos);
-        Assert.Equal(120m, calculado.Precios[_grande.Id]);
-        Assert.False(calculado.Precios.ContainsKey(_agua.Id));
+        Assert.Equal(120m, calculado.Precios[lineaGrande.Id]);
+        Assert.False(calculado.Precios.ContainsKey(lineaAgua.Id));
+    }
+
+    private GrupoModificadores Grupo(
+        Platillo platillo, string nombre, int min, int max, params (string Nombre, decimal Extra)[] opciones)
+    {
+        var grupo = GrupoModificadores.Crear(RestauranteId, new DatosGrupoModificadores(nombre, min, max), Ahora);
+        _grupos.Agregar(grupo);
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, grupo.Id, platillo.Id, Ahora));
+        var orden = 1;
+        foreach (var (n, extra) in opciones)
+        {
+            _opciones.Agregar(OpcionModificador.Crear(RestauranteId, grupo.Id, new DatosOpcionModificador(n, extra, orden++), Ahora));
+        }
+
+        return grupo;
+    }
+
+    private Guid IdOpcion(GrupoModificadores g, string nombre) =>
+        _opciones.ListarActivasDeGruposAsync([g.Id], CancellationToken.None).Result.Single(o => o.Nombre == nombre).Id;
+
+    private CarritoWhatsApp CarritoConLinea(Variante variante, int cantidad, params Guid[] opcionIds)
+    {
+        var carrito = CarritoWhatsApp.Crear(RestauranteId, SucursalId, "+525511111111", Ahora);
+        carrito.Agregar(variante.Id, opcionIds, cantidad, $"m{_mensaje++}", Ahora);
+        return carrito;
+    }
+
+    [Fact(DisplayName = "026/RF-16: el resumen final cobra los extras y PrecioMostrado de la línea los incluye")]
+    public async Task ResumenFinalCobraExtras()
+    {
+        var platillo = NuevoPlatillo("Tacos", 3);
+        var orden = NuevaVariante(platillo, "Regular", 100m);
+        var relleno = Grupo(platillo, "Relleno", 1, 1, ("Tinga", 0m));
+        var extras = Grupo(platillo, "Extras", 0, 2, ("Queso extra", 15m), ("Guacamole", 10m));
+        var carrito = CarritoConLinea(
+            orden, 2, IdOpcion(relleno, "Tinga"), IdOpcion(extras, "Queso extra"), IdOpcion(extras, "Guacamole"));
+
+        var calculado = await Resumen().CalcularAsync(carrito, CancellationToken.None);
+
+        var linea = Assert.Single(calculado.Vista.Lineas);
+        Assert.Equal(250m, linea.Subtotal);
+        Assert.Equal(250m, calculado.Vista.Total);
+        Assert.Equal(2, calculado.Vista.Articulos);
+        var idLinea = carrito.Lineas.Single().Id;
+        Assert.Equal(125m, calculado.Precios[idLinea]);
+
+        carrito.MostrarResumen("Ana", calculado.Precios);
+
+        Assert.Equal(125m, carrito.Lineas.Single().PrecioMostrado);
+    }
+
+    [Fact(DisplayName = "026/RF-17: resumen final y ticket muestran las opciones en renglones \"   + \"")]
+    public async Task ResumenFinalYTicketMuestranOpciones()
+    {
+        var platillo = NuevoPlatillo("Tacos", 3);
+        var orden = NuevaVariante(platillo, "Regular", 100m);
+        var relleno = Grupo(platillo, "Relleno", 1, 1, ("Tinga", 0m));
+        var extras = Grupo(platillo, "Extras", 0, 2, ("Queso extra", 15m));
+        var carrito = CarritoConLinea(orden, 1, IdOpcion(relleno, "Tinga"), IdOpcion(extras, "Queso extra"));
+
+        var calculado = await Resumen().CalcularAsync(carrito, CancellationToken.None);
+
+        Assert.Equal(["Tinga", "Queso extra"], calculado.Vista.Lineas.Single().Opciones);
+        Assert.Equal(
+            "🧾 Tu pedido en Centro:\n1x Tacos · $115.00\n   + Tinga\n   + Queso extra\nTotal: $115.00\nIVA incluido: $15.86\n" +
+            "Pago al recoger en caja.\nA nombre de: Ana\nAl confirmar aceptas nuestro Aviso de Privacidad: https://x/r/resto-a/aviso-de-privacidad",
+            TextosBotWhatsApp.ResumenFinal("Centro", calculado.Vista, "Ana", UrlAviso));
+
+        var variante = new VarianteOfrecida(orden.Id, platillo.Id, "Tacos", "Regular", false, 100m, []);
+        var elegidas = new[]
+        {
+            new OpcionOfrecida(Guid.NewGuid(), "Relleno", "Tinga", 0m),
+            new OpcionOfrecida(Guid.NewGuid(), "Extras", "Queso extra", 15m),
+        };
+        var pedido = Pedido.Crear(RestauranteId, SucursalId, 3, new DateOnly(2030, 1, 1), CanalPedido.WhatsAppBot,
+            "Ana", "+525511111111", [new LineaValidada(variante, elegidas, 1, 115m)], Guid.NewGuid(), Ahora);
+
+        Assert.Equal("1x Tacos · $115.00\n   + Tinga\n   + Queso extra", TextosBotWhatsApp.LineaTicket(pedido.Lineas.Single()));
+        Assert.Contains(
+            "\n1x Tacos · $115.00\n   + Tinga\n   + Queso extra\nTotal: $115.00\n", TextosBotWhatsApp.Ticket(pedido));
+    }
+
+    [Fact(DisplayName = "026/RF-18: una línea cuya opción ya no se ofrece sale en NoDisponibles y la otra línea de la misma variante se queda")]
+    public async Task OpcionRetiradaQuitaSoloEsaLinea()
+    {
+        var platillo = NuevoPlatillo("Tacos", 3);
+        var orden = NuevaVariante(platillo, "Regular", 100m);
+        var extras = Grupo(platillo, "Extras", 0, 2, ("Queso extra", 15m));
+        var carrito = CarritoWhatsApp.Crear(RestauranteId, SucursalId, "+525511111111", Ahora);
+        carrito.Agregar(orden.Id, [], 1, "a", Ahora);
+        carrito.Agregar(orden.Id, [IdOpcion(extras, "Queso extra")], 1, "b", Ahora);
+        var conQueso = carrito.Lineas.Single(l => l.OpcionIds.Count == 1);
+        var activas = await _opciones.ListarActivasDeGruposAsync([extras.Id], CancellationToken.None);
+        activas.Single().Desactivar();
+
+        var calculado = await Resumen().CalcularAsync(carrito, CancellationToken.None);
+
+        Assert.Equal([conQueso.Id], calculado.NoDisponibles);
+        var linea = Assert.Single(calculado.Vista.Lineas);
+        Assert.Equal(100m, linea.Subtotal);
+        Assert.Equal(100m, Assert.Single(calculado.Precios).Value);
     }
 
     [Fact(DisplayName = "025/RF-06: el IVA de $100.00 es $13.79")]

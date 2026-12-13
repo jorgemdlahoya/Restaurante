@@ -637,7 +637,7 @@ public class BotMenuWhatsAppTests
     private CarritoWhatsApp CarritoConResumen(Variante variante)
     {
         var carrito = CarritoPrevio(variante, 2, TimeSpan.FromMinutes(10));
-        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [variante.Id] = 85m });
+        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [carrito.Lineas.Single().Id] = 85m });
         ConversacionPrevia(TimeSpan.FromMinutes(1));
         return carrito;
     }
@@ -831,7 +831,7 @@ public class BotMenuWhatsAppTests
         Assert.Equal(PasoCierreWhatsApp.EsperandoNombre, carrito.PasoCierre);
         await Boton("usar-nombre");
         Assert.Equal(PasoCierreWhatsApp.EsperandoNombre, carrito.PasoCierre);
-        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [VarianteDe(pastor).Id] = 85m });
+        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [carrito.Lineas.Single().Id] = 85m });
         await Boton(PaginadorListasWhatsApp.IdConfirmar(carrito.Id, 2));
 
         Assert.Equal(4, _mensajero.Mensajes.Count);

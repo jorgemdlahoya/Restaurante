@@ -77,7 +77,9 @@ public static class TextosBotWhatsApp
 
     public static string ResumenFinal(string sucursal, VistaCarrito vista, string nombre, string urlAviso)
     {
-        var lineas = vista.Lineas.Select(l => $"{l.Cantidad}x {l.Descripcion} · {FormatoMonto.Formatear(l.Subtotal ?? 0m)}");
+        var lineas = vista.Lineas.Select(l =>
+            $"{l.Cantidad}x {l.Descripcion} · {FormatoMonto.Formatear(l.Subtotal ?? 0m)}"
+            + string.Concat(l.Opciones.Select(o => $"\n   + {o}")));
         return $"🧾 Tu pedido en {sucursal}:\n{string.Join('\n', lineas)}\n" +
                $"Total: {FormatoMonto.Formatear(vista.Total)}\nIVA incluido: {FormatoMonto.Formatear(FormatoMonto.IvaIncluido(vista.Total))}\n" +
                $"Pago al recoger en caja.\nA nombre de: {nombre}\nAl confirmar aceptas nuestro Aviso de Privacidad: {urlAviso}";
@@ -89,7 +91,8 @@ public static class TextosBotWhatsApp
         var nombre = string.IsNullOrWhiteSpace(linea.NombreVariante) || linea.NombreVariante == Variante.NombreRegular
             ? linea.NombrePlatillo
             : $"{linea.NombrePlatillo} ({linea.NombreVariante})";
-        return $"{linea.Cantidad}x {nombre} · {FormatoMonto.Formatear(linea.Subtotal)}";
+        return $"{linea.Cantidad}x {nombre} · {FormatoMonto.Formatear(linea.Subtotal)}"
+               + string.Concat(linea.Opciones.OrderBy(o => o.Orden).Select(o => $"\n   + {o.NombreOpcion}"));
     }
 
     public static string Ticket(Pedido pedido)

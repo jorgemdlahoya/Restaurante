@@ -49,7 +49,10 @@ public abstract record ResultadoCierreWhatsApp
     public sealed record Cambios(IReadOnlyList<CambioCierre> Lista, CarritoWhatsApp Carrito) : ResultadoCierreWhatsApp;
 }
 
-/// <summary>Cambio de una línea del carrito: quitada (no disponible) o con otro precio unitario.</summary>
+/// <summary>
+/// Cambio de una línea del carrito: quitada (no disponible, o con una opción que ya no se ofrece) o con otro precio
+/// unitario (variante más extras). <paramref name="VarianteId"/> sólo sirve para nombrar el platillo.
+/// </summary>
 public sealed record CambioCierre(Guid VarianteId, bool Quitada, decimal? PrecioAnterior, decimal? PrecioNuevo);
 
 /// <summary>
@@ -137,7 +140,7 @@ public sealed class CerrarPedidoWhatsAppHandler(
         var menu = await constructorMenu.ConstruirAsync(cancellationToken);
         // Sin precio mostrado (no debería pasar en ResumenMostrado) la línea siempre cuenta como cambio de precio.
         var solicitadas = lineas
-            .Select(l => new LineaSolicitada(l.VarianteId, [], l.Cantidad, l.PrecioMostrado ?? decimal.MinusOne))
+            .Select(l => new LineaSolicitada(l.VarianteId, l.OpcionIds, l.Cantidad, l.PrecioMostrado ?? decimal.MinusOne))
             .ToList();
         var validacion = ValidadorPedido.Validar(menu, solicitadas);
         if (validacion.Cambios.Count > 0)
@@ -223,7 +226,7 @@ public sealed class CerrarPedidoWhatsAppHandler(
             if (cambio.Tipo == "quitada")
             {
                 lista.Add(new CambioCierre(linea.VarianteId, true, null, null));
-                carrito.Quitar(linea.VarianteId);
+                carrito.Quitar(linea.Id);
             }
             else
             {
