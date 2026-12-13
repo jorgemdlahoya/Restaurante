@@ -47,5 +47,16 @@ public sealed class ConversacionWhatsApp : IEntidadDeSucursal
         Terminada = false;
     }
 
-    public void Terminar() => Terminada = true;
+    /// <summary>Variante cuya cantidad se espera como siguiente mensaje (024/RF-05).</summary>
+    public Guid? VarianteEnEspera { get; private set; }
+
+    public void EsperarCantidad(Guid varianteId) => VarianteEnEspera = varianteId;
+
+    public void DejarDeEsperar() => VarianteEnEspera = null;
+
+    public void Terminar()
+    {
+        Terminada = true;
+        VarianteEnEspera = null;
+    }
 }

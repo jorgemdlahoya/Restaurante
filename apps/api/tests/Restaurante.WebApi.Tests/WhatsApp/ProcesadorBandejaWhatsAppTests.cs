@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Features.WhatsApp.Mensajes;
+using Restaurante.Domain.Menu;
 using Restaurante.Domain.Sucursales;
 using Restaurante.Domain.WhatsApp;
 using Restaurante.WebApi.Servicios;
@@ -184,6 +186,70 @@ public sealed class ProcesadorBandejaWhatsAppTests : IDisposable
         await _procesador.ProcesarVueltaAsync(CancellationToken.None);
         Assert.Equal(2, Almacen.Purgas);
         Assert.DoesNotContain(otroViejo, Almacen.Buzon);
+    }
+
+    [Fact(DisplayName = "024/RF-17: el procesador lanza la purga de carritos junto con la del buzón y no más de una vez por minuto")]
+    public async Task La_purga_de_carritos_corre_junto_con_la_del_buzon_y_como_mucho_una_vez_por_minuto()
+    {
+        CarritoWhatsApp Carrito(string telefono, TimeSpan antiguedad)
+        {
+            var carrito = CarritoWhatsApp.Crear(_restaurante.Id, _sucursal.Id, telefono, Ahora - antiguedad);
+            carrito.Agregar(Guid.NewGuid(), 1, "wamid." + telefono, Ahora - antiguedad);
+            return carrito;
+        }
+
+        var viejo = Carrito(ClienteA, CarritoWhatsApp.Vigencia + TimeSpan.FromSeconds(1));
+        var vigente = Carrito(ClienteB, TimeSpan.FromMinutes(30));
+        Almacen.Carritos.AddRange([viejo, vigente]);
+
+        await _procesador.ProcesarVueltaAsync(CancellationToken.None);
+
+        Assert.Equal(1, Almacen.Purgas);
+        Assert.DoesNotContain(viejo, Almacen.Carritos);
+        Assert.Contains(vigente, Almacen.Carritos);
+
+        // Treinta segundos después: no purga aunque haya un carrito caducado.
+        var otroViejo = Carrito("+525544445555", TimeSpan.FromHours(5));
+        Almacen.Carritos.Add(otroViejo);
+        _tiempo.Avanzar(TimeSpan.FromSeconds(30));
+        await _procesador.ProcesarVueltaAsync(CancellationToken.None);
+        Assert.Equal(1, Almacen.Purgas);
+        Assert.Contains(otroViejo, Almacen.Carritos);
+
+        // Pasado el minuto vuelve a purgar.
+        _tiempo.Avanzar(TimeSpan.FromSeconds(30));
+        await _procesador.ProcesarVueltaAsync(CancellationToken.None);
+        Assert.Equal(2, Almacen.Purgas);
+        Assert.DoesNotContain(otroViejo, Almacen.Carritos);
+    }
+
+    [Fact(DisplayName = "024/RF-10: por la bandeja, Agregar → cant:…:2 deja en el buzón la pregunta de cantidad y la confirmación")]
+    public async Task Por_la_bandeja_agregar_y_cantidad_dejan_pregunta_y_confirmacion()
+    {
+        _fabrica.Sucursales.Horarios.AddRange(Enum.GetValues<DiaSemana>()
+            .Select(d => HorarioDia.Crear(_restaurante.Id, _sucursal.Id, d, new TimeOnly(0, 0), new TimeOnly(23, 59))));
+        var categoria = Categoria.Crear(_restaurante.Id, new DatosCategoria("Caldos", null, 1), Ahora);
+        _fabrica.Categorias.Categorias.Add(categoria);
+        var platillo = Platillo.Crear(
+            _restaurante.Id, categoria.Id, new DatosPlatillo("Pozole Rojo", null, "De la casa", 1, []), Ahora);
+        _fabrica.Platillos.Platillos.Add(platillo);
+        var variante = Variante.Crear(_restaurante.Id, platillo.Id, new DatosVariante("Regular", 90m, null), Ahora);
+        _fabrica.Variantes.Variantes.Add(variante);
+
+        void Boton(string id, string idRespuesta, int segundo) =>
+            Almacen.Bandeja.Add(MensajeEntranteWhatsApp.Crear(
+                _restaurante.Id, _sucursal.Id, id, ClienteA, Ahora.AddSeconds(segundo),
+                TipoMensajeEntrante.RespuestaBoton, null, idRespuesta, Ahora));
+
+        Boton("wamid.agr", PaginadorListasWhatsApp.IdAgregar(platillo.Id), 0);
+        Boton("wamid.cant", PaginadorListasWhatsApp.IdCantidad(variante.Id, 2), 1);
+
+        Assert.Equal(2, await _procesador.ProcesarVueltaAsync(CancellationToken.None));
+
+        var contenidos = Almacen.Buzon.Where(m => m.Telefono == ClienteA).Select(m => m.Contenido).ToList();
+        Assert.Contains(contenidos, c => c.Contains("¿Cuántos quieres? Toca un botón o escribe un número del 1 al 99."));
+        Assert.Contains(contenidos, c => c.Contains("2x Pozole Rojo agregado. Tu carrito: 2 artículos · $180.00"));
+        Assert.Equal(2, Assert.Single(Almacen.Carritos).Lineas.Single().Cantidad);
     }
 
     [Fact(DisplayName = "023/RF-07: mensajes de dos restaurantes en el mismo lote se atienden cada uno con los datos de su tenant")]

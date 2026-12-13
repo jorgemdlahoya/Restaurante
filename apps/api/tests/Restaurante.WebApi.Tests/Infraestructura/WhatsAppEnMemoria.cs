@@ -16,6 +16,8 @@ public sealed class AlmacenWhatsApp
 
     public List<MensajeBuzonWhatsApp> Buzon { get; } = [];
 
+    public List<CarritoWhatsApp> Carritos { get; } = [];
+
     public HashSet<string> TelefonosQueFallan { get; } = [];
 
     /// <summary>Si es <c>true</c>, guardar en la bandeja lanza (simula la base caída al recibir el webhook).</summary>
@@ -77,6 +79,25 @@ public sealed class ConversacionWhatsAppRepositoryEnMemoria(
             c.Telefono == telefono && c.RestauranteId == contexto.RestauranteId && c.SucursalId == contextoSucursal.SucursalId));
 
     public void Agregar(ConversacionWhatsApp conversacion) => almacen.Conversaciones.Add(conversacion);
+
+    public Task GuardarCambiosAsync(CancellationToken ct) => Task.CompletedTask;
+}
+
+/// <summary>Carritos en memoria acotados a restaurante y sucursal del contexto; la purga no usa contexto.</summary>
+public sealed class CarritoWhatsAppRepositoryEnMemoria(
+    AlmacenWhatsApp almacen, IContextoRestaurante contexto, IContextoSucursal contextoSucursal)
+    : ICarritoWhatsAppRepository
+{
+    public Task<CarritoWhatsApp?> ObtenerAsync(string telefono, CancellationToken ct) =>
+        Task.FromResult(almacen.Carritos.FirstOrDefault(c =>
+            c.Telefono == telefono && c.RestauranteId == contexto.RestauranteId && c.SucursalId == contextoSucursal.SucursalId));
+
+    public void Agregar(CarritoWhatsApp carrito) => almacen.Carritos.Add(carrito);
+
+    public void Quitar(CarritoWhatsApp carrito) => almacen.Carritos.Remove(carrito);
+
+    public Task<int> BorrarCaducadosAsync(DateTimeOffset limite, CancellationToken ct) =>
+        Task.FromResult(almacen.Carritos.RemoveAll(c => c.UltimoCambio < limite));
 
     public Task GuardarCambiosAsync(CancellationToken ct) => Task.CompletedTask;
 }

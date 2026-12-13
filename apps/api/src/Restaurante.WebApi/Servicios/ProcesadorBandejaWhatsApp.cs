@@ -2,6 +2,7 @@ using MediatR;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Features.WhatsApp.Bot;
 using Restaurante.Application.Features.WhatsApp.Buzon;
+using Restaurante.Application.Features.WhatsApp.Carrito;
 using Restaurante.Domain.WhatsApp;
 using Restaurante.WebApi.Seguridad;
 
@@ -104,6 +105,8 @@ public sealed class ProcesadorBandejaWhatsApp(
 
         // Se marca antes de purgar: una purga que falla se reintenta al minuto, no en cada vuelta de 2 s.
         _ultimaPurga = ahora;
+        // Cada purga en su propio ámbito y sin contexto de restaurante ni de sucursal (atienden a todos los tenants);
+        // si una falla, la otra corre igual.
         try
         {
             await using var ambito = ambitos.CreateAsyncScope();
@@ -121,6 +124,25 @@ public sealed class ProcesadorBandejaWhatsApp(
         catch (Exception ex)
         {
             log.LogError("Falló la purga del buzón de WhatsApp ({TipoExcepcion})", ex.GetType().Name);
+        }
+
+        try
+        {
+            await using var ambito = ambitos.CreateAsyncScope();
+            var purgados = await ambito.ServiceProvider.GetRequiredService<ISender>()
+                .Send(new PurgarCarritosWhatsAppCommand(), ct);
+            if (purgados > 0)
+            {
+                log.LogInformation("Purga de carritos de WhatsApp: {Purgados} carritos borrados", purgados);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            log.LogError("Falló la purga de carritos de WhatsApp ({TipoExcepcion})", ex.GetType().Name);
         }
     }
 }

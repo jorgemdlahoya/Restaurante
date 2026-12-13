@@ -47,4 +47,44 @@ public class InterpreteMensajeClienteTests
         var seleccion = Assert.IsType<IntencionCliente.Seleccion>(intencion);
         Assert.Equal(new SeleccionLista.Categoria(id), seleccion.Valor);
     }
+
+    [Theory(DisplayName = "024/RF-19: «Cancelar», «CANCELAR!» y «cancelár» son Cancelar")]
+    [InlineData("Cancelar")]
+    [InlineData("CANCELAR!")]
+    [InlineData("cancelár")]
+    public void Cancelar(string texto) => Assert.IsType<IntencionCliente.Cancelar>(Texto(texto));
+
+    [Fact(DisplayName = "024/RF-13: «carrito» es VerCarrito")]
+    public void VerCarrito() => Assert.IsType<IntencionCliente.VerCarrito>(Texto("carrito"));
+
+    [Fact(DisplayName = "024/RF-15: «Terminar.» es Terminar")]
+    public void Terminar() => Assert.IsType<IntencionCliente.Terminar>(Texto("Terminar."));
+
+    [Theory(DisplayName = "024/RF-05: dígitos y palabras numéricas son Cantidad")]
+    [InlineData("4", 4)]
+    [InlineData("  12 ", 12)]
+    [InlineData("099", 99)]
+    [InlineData("dos", 2)]
+    [InlineData("Una", 1)]
+    [InlineData("DIEZ", 10)]
+    [InlineData("0", 0)]
+    [InlineData("100", 100)]
+    public void Cantidades(string texto, int esperado) =>
+        Assert.Equal(new IntencionCliente.Cantidad(esperado), Texto(texto));
+
+    [Theory(DisplayName = "024/RF-06: textos que no son una cantidad no son Cantidad")]
+    [InlineData("-1")]
+    [InlineData("2.5")]
+    [InlineData("1 000")]
+    [InlineData("x3")]
+    [InlineData("once")]
+    [InlineData("1000")]
+    public void NoSonCantidad(string texto) => Assert.IsType<IntencionCliente.NoReconocido>(Texto(texto));
+
+    [Fact(DisplayName = "024/RF-21: «hola» sigue siendo Saludo y un texto libre NoReconocido")]
+    public void SaludoYLibre()
+    {
+        Assert.IsType<IntencionCliente.Saludo>(Texto("hola"));
+        Assert.IsType<IntencionCliente.NoReconocido>(Texto("quiero dos tacos"));
+    }
 }

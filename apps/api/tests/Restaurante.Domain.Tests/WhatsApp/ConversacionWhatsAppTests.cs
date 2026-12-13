@@ -47,6 +47,24 @@ public class ConversacionWhatsAppTests
         Assert.True(conversacion.EstaVigente(Inicio));
     }
 
+    [Fact(DisplayName = "024/RF-05: EsperarCantidad guarda la variante; Terminar y DejarDeEsperar la borran")]
+    public void EsperarCantidad_Ciclo()
+    {
+        var conversacion = Nueva();
+        var variante = Guid.NewGuid();
+        Assert.Null(conversacion.VarianteEnEspera);
+
+        conversacion.EsperarCantidad(variante);
+        Assert.Equal(variante, conversacion.VarianteEnEspera);
+
+        conversacion.DejarDeEsperar();
+        Assert.Null(conversacion.VarianteEnEspera);
+
+        conversacion.EsperarCantidad(variante);
+        conversacion.Terminar();
+        Assert.Null(conversacion.VarianteEnEspera);
+    }
+
     [Fact(DisplayName = "023/RF-14: iniciar una conversación con un teléfono no E.164 lanza ArgumentException")]
     public void Iniciar_TelefonoInvalido()
     {

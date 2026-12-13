@@ -200,4 +200,31 @@ public class PaginadorListasWhatsAppTests
             Assert.Null(sel);
         }
     }
+
+    [Fact(DisplayName = "024/RF-05: los ids agr:, var:, cant:{id}:3, carrito y terminar se leen; los mal formados no")]
+    public void TryLeerId_carrito()
+    {
+        var id = Guid.NewGuid();
+
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(PaginadorListasWhatsApp.IdAgregar(id), out var s1));
+        Assert.Equal(new SeleccionLista.Agregar(id), s1);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(PaginadorListasWhatsApp.IdVariante(id), out var s2));
+        Assert.Equal(new SeleccionLista.Variante(id), s2);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(PaginadorListasWhatsApp.IdCantidad(id, 3), out var s3));
+        Assert.Equal(new SeleccionLista.CantidadElegida(id, 3), s3);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId("carrito", out var s4));
+        Assert.IsType<SeleccionLista.VerCarrito>(s4);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId("terminar", out var s5));
+        Assert.IsType<SeleccionLista.Terminar>(s5);
+        Assert.Equal($"cant:{id:N}:3", PaginadorListasWhatsApp.IdCantidad(id, 3));
+
+        foreach (var malo in new[]
+        {
+            $"cant:{id:N}:0", $"cant:{id:N}:100", $"cant:{id:N}:abc", $"cant:{id:N}:-1", $"cant:{id:N}", "agr:xyz", "var:", "carrito:1",
+        })
+        {
+            Assert.False(PaginadorListasWhatsApp.TryLeerId(malo, out var sel), malo);
+            Assert.Null(sel);
+        }
+    }
 }

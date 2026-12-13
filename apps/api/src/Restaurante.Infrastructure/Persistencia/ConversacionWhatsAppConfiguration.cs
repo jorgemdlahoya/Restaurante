@@ -21,6 +21,8 @@ public sealed class ConversacionWhatsAppConfiguration : IEntityTypeConfiguration
         builder.Property(c => c.Telefono).HasColumnName("telefono").HasMaxLength(13).IsRequired();
         // La categoría puede dejar de existir: sin clave foránea.
         builder.Property(c => c.CategoriaId).HasColumnName("categoria_id");
+        // La variante puede dejar de existir: sin clave foránea.
+        builder.Property(c => c.VarianteEnEspera).HasColumnName("variante_en_espera");
         builder.Property(c => c.UltimaActividad).HasColumnName("ultima_actividad").IsRequired();
         builder.Property(c => c.Terminada).HasColumnName("terminada").IsRequired();
         builder.Property<uint>("xmin").IsRowVersion();

@@ -40,6 +40,7 @@ public sealed class RestauranteDbContext(
     public DbSet<TrabajoImpresion> TrabajosImpresion => Set<TrabajoImpresion>();
     public DbSet<MensajeEntranteWhatsApp> MensajesEntrantesWhatsApp => Set<MensajeEntranteWhatsApp>();
     public DbSet<ConversacionWhatsApp> ConversacionesWhatsApp => Set<ConversacionWhatsApp>();
+    public DbSet<CarritoWhatsApp> CarritosWhatsApp => Set<CarritoWhatsApp>();
     public DbSet<BajaAvisosWhatsApp> BajasAvisosWhatsApp => Set<BajaAvisosWhatsApp>();
     public DbSet<MensajeBuzonWhatsApp> MensajesBuzonWhatsApp => Set<MensajeBuzonWhatsApp>();
 

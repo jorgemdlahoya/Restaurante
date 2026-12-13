@@ -14,6 +14,8 @@ public class MenuWhatsAppTests
     private readonly CategoriaRepositoryEnMemoria _categorias;
     private readonly PlatilloRepositoryEnMemoria _platillos;
     private readonly VarianteRepositoryEnMemoria _variantes;
+    private readonly OpcionModificadorRepositoryEnMemoria _opciones;
+    private readonly GrupoModificadoresRepositoryEnMemoria _grupos;
     private readonly DisponibilidadRepositoryEnMemoria _disponibilidad;
     private readonly Sucursal _sucursal;
 
@@ -22,6 +24,8 @@ public class MenuWhatsAppTests
         _categorias = new(_restaurante);
         _platillos = new(_restaurante);
         _variantes = new(_restaurante);
+        _opciones = new(_restaurante);
+        _grupos = new(_restaurante, _platillos, _variantes, _opciones);
         _sucursal = SucursalesDePrueba.Crear(RestauranteId, "centro", "Centro", "C", "+525511111111");
         _disponibilidad = new(_categorias, _platillos, _variantes, _restaurante, new ContextoSucursalFalso(_sucursal.Id));
     }
@@ -48,7 +52,7 @@ public class MenuWhatsAppTests
         return variante;
     }
 
-    private Task<VistaMenuWhatsApp> CargarAsync() => new MenuWhatsApp(_disponibilidad).CargarAsync(CancellationToken.None);
+    private Task<VistaMenuWhatsApp> CargarAsync() => new MenuWhatsApp(_disponibilidad, _grupos).CargarAsync(CancellationToken.None);
 
     [Fact(DisplayName = "023/RF-09: el menú omite categorías sin platillos a la venta en la sucursal y respeta el orden")]
     public async Task OmiteVaciasYOrdena()
@@ -94,7 +98,103 @@ public class MenuWhatsAppTests
 
         var variantes = menu.Categorias.Single().Platillos.Single().Variantes;
         Assert.Equal(2, variantes.Count);
-        Assert.Contains(("Chico", 95m), variantes);
-        Assert.Contains(("Grande", 130m), variantes);
+        var pares = variantes.Select(v => (v.Nombre, v.Precio)).ToList();
+        Assert.Contains(("Chico", 95m), pares);
+        Assert.Contains(("Grande", 130m), pares);
+    }
+
+    private GrupoModificadores Grupo(int minimo, int maximo, int opciones, bool activo = true)
+    {
+        var grupo = GrupoModificadores.Crear(
+            RestauranteId, new DatosGrupoModificadores("G" + Guid.NewGuid().ToString("N")[..6], minimo, maximo), Ahora);
+        if (!activo)
+        {
+            grupo.Desactivar();
+        }
+
+        _grupos.Agregar(grupo);
+        for (var i = 0; i < opciones; i++)
+        {
+            _opciones.Agregar(OpcionModificador.Crear(RestauranteId, grupo.Id, new DatosOpcionModificador("O" + i, 0m, i + 1), Ahora));
+        }
+
+        return grupo;
+    }
+
+    [Fact(DisplayName = "024/RF-02: un grupo obligatorio visible del platillo deja SePuedePedir=false")]
+    public async Task GrupoObligatorioDelPlatilloNoPedible()
+    {
+        var platillo = Platillo(Categoria("Tacos", 1), "Orden", 1);
+        Variante(platillo, "Normal", 50m);
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, Grupo(1, 1, 2).Id, platillo.Id, Ahora));
+
+        var resultado = (await CargarAsync()).Categorias.Single().Platillos.Single();
+
+        Assert.False(resultado.SePuedePedir);
+        Assert.Empty(resultado.VariantesPedibles);
+    }
+
+    [Fact(DisplayName = "024/RF-03: un grupo obligatorio visible de una variante la deja Pedible=false y las demás sí")]
+    public async Task GrupoObligatorioDeVarianteSoloLaBloquea()
+    {
+        var platillo = Platillo(Categoria("Tacos", 1), "Orden", 1);
+        var chica = Variante(platillo, "Chica", 50m);
+        var grande = Variante(platillo, "Grande", 80m);
+        _grupos.AgregarVinculo(GrupoVariante.Crear(RestauranteId, Grupo(1, 1, 2).Id, grande.Id, Ahora));
+
+        var resultado = (await CargarAsync()).Categorias.Single().Platillos.Single();
+
+        Assert.True(resultado.SePuedePedir);
+        Assert.Equal(2, resultado.Variantes.Count);
+        Assert.Equal(chica.Id, Assert.Single(resultado.VariantesPedibles).Id);
+        Assert.False(resultado.Variantes.Single(v => v.Id == grande.Id).Pedible);
+    }
+
+    [Fact(DisplayName = "024/RF-03: si todas las variantes exigen un grupo obligatorio el platillo no se puede pedir")]
+    public async Task TodasLasVariantesBloqueadas()
+    {
+        var platillo = Platillo(Categoria("Tacos", 1), "Orden", 1);
+        var unica = Variante(platillo, "Única", 50m);
+        _grupos.AgregarVinculo(GrupoVariante.Crear(RestauranteId, Grupo(2, 3, 3).Id, unica.Id, Ahora));
+
+        var resultado = (await CargarAsync()).Categorias.Single().Platillos.Single();
+
+        Assert.False(resultado.SePuedePedir);
+    }
+
+    [Fact(DisplayName = "024/RF-11: una variante agotada no es pedible y un platillo sin variantes a la venta no se puede pedir")]
+    public async Task VarianteAgotadaONoALaVentaNoEsPedible()
+    {
+        var categoria = Categoria("Tacos", 1);
+        var orden = Platillo(categoria, "Orden", 1);
+        var chica = Variante(orden, "Chica", 50m);
+        var grande = Variante(orden, "Grande", 80m);
+        _disponibilidad.VariantesAgotadas.Add(
+            VarianteAgotada.Crear(RestauranteId, _sucursal.Id, grande.Id, Guid.NewGuid(), Ahora));
+        var sinVenta = Platillo(categoria, "Sin venta", 2);
+        Variante(sinVenta, "Normal", 40m).Desactivar();
+
+        var platillos = (await CargarAsync()).Categorias.Single().Platillos;
+
+        var resultado = Assert.Single(platillos);
+        Assert.Equal(orden.Id, resultado.Id);
+        Assert.Equal(chica.Id, Assert.Single(resultado.Variantes).Id);
+        Assert.Equal(chica.Id, Assert.Single(resultado.VariantesPedibles).Id);
+        Assert.True(resultado.SePuedePedir);
+    }
+
+    [Fact(DisplayName = "024/RF-02: un grupo obligatorio inactivo o incompleto, o un grupo opcional, no cuenta")]
+    public async Task GruposQueNoCuentan()
+    {
+        var platillo = Platillo(Categoria("Tacos", 1), "Orden", 1);
+        var variante = Variante(platillo, "Normal", 50m);
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, Grupo(1, 1, 2, activo: false).Id, platillo.Id, Ahora));
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, Grupo(2, 3, 1).Id, platillo.Id, Ahora));
+        _grupos.AgregarVinculo(GrupoVariante.Crear(RestauranteId, Grupo(0, 2, 2).Id, variante.Id, Ahora));
+
+        var resultado = (await CargarAsync()).Categorias.Single().Platillos.Single();
+
+        Assert.True(resultado.SePuedePedir);
+        Assert.True(Assert.Single(resultado.Variantes).Pedible);
     }
 }

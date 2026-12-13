@@ -13,6 +13,7 @@ public sealed class AtenderMensajeWhatsAppHandler(
     IBandejaWhatsAppRepository bandeja,
     BotMenuWhatsApp bot,
     IConversacionWhatsAppRepository conversaciones,
+    ICarritoWhatsAppRepository carritos,
     IReloj reloj) : IRequestHandler<AtenderMensajeWhatsAppCommand>
 {
     public async Task Handle(AtenderMensajeWhatsAppCommand request, CancellationToken ct)
@@ -35,9 +36,12 @@ public sealed class AtenderMensajeWhatsAppHandler(
         await bot.AtenderAsync(mensaje, ct);
 
         mensaje.MarcarProcesado(reloj.Ahora);
-        // Conversación, baja y mensaje comparten el contexto de la operación, pero no hay un único guardado: cada envío
-        // del buzón hace SaveChanges sobre ese mismo contexto, y con el primero se confirman la baja y Terminar().
-        // Este guardado final confirma el resto (la conversación y MarcarProcesado).
+        // Conversación, carrito, baja y mensaje comparten el contexto de la operación, pero no hay un único guardado:
+        // cada envío del buzón hace SaveChanges sobre ese mismo contexto, y con el primero se confirman la baja,
+        // Terminar() y el cambio del carrito (con su último mensaje aplicado, que evita sumar dos veces en un reintento,
+        // 024/RNF-03). Estos guardados finales confirman el resto; con el contexto compartido el segundo no tiene nada
+        // pendiente, y si los repositorios no lo compartieran cada uno guardaría lo suyo.
         await conversaciones.GuardarCambiosAsync(ct);
+        await carritos.GuardarCambiosAsync(ct);
     }
 }
