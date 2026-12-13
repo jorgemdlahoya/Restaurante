@@ -402,6 +402,10 @@ Prueba automática contra el sistema real: `apps/web/e2e-stack/impresion.spec.ts
   - `whatsappCierre.spec.ts` (025/RF-07), con un restaurante nuevo y un teléfono único por ejecución: el cliente agrega 2 `Pozole`, toca `Terminar pedido`, escribe «Ana López»,
     ve el resumen final (`Total`, `IVA incluido` y el enlace del aviso) y toca `Confirmar pedido`; recibe el ticket `✅ Pedido #N confirmado` y el tablero de Caja (sesión del
     administrador) muestra ese número con la etiqueta «WhatsApp», `Nuevo` y `Por cobrar`. Ids leídos del buzón. **Requiere las mismas variables** que la 023 y la 024.
+  - `whatsappOpciones.spec.ts` (026/RF-07), con un restaurante nuevo y un teléfono único por ejecución: un `Pozole` ($95.00) con los grupos `Proteína` (Elige 2: Pollo, Cerdo +$10.00, Res +$15.00)
+    y `Salsa` (Hasta 1). El cliente toca `Agregar`, elige `Res` y `Pollo` (la lista muestra «Llevas 1: Res» y `↩️ Volver a elegir`), salta `Salsa` con `Ninguno`, pide 2 y ve `   + Pollo` / `   + Res`
+    bajo la línea en el resumen final y en el ticket (`$220.00`); Caja muestra el pedido con ese total y Cocina las opciones. Ids (`opc:`, `opc-listo`) leídos del buzón. **Requiere las mismas
+    variables** que la 023 a la 025. Se ejecuta sólo con el stack levantado.
 
   **Cómo comprobar el aviso de orden lista (020) en local:** con la API en marcha, marca un pedido como `Lista` en
   Cocina y busca en el log de la API la línea `WhatsApp desde <número de la sucursal> a •••NNNN (N caracteres)` (teléfono del cliente

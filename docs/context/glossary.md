@@ -409,3 +409,7 @@ fallo de una vuelta se registra y no lo detiene).
   con la etiqueta «WhatsApp». Máximo 3 pedidos por hora por teléfono; margen de 30 min antes del cierre de la sucursal.
 - **Resumen final** (WhatsApp, 025): texto `🧾 Tu pedido en {sucursal}:` con líneas, `Total`, `IVA incluido`, `Pago al recoger en caja.`, nombre y aviso de privacidad, más un mensaje
   de botones `Confirmar pedido` · `Agregar más`. Lleva una versión (`VersionResumen`): el «Confirmar» de un resumen anterior ya no está vigente.
+- **Elección de opciones por WhatsApp** (026): tras el tamaño, el bot pregunta los grupos de modificadores uno por uno (lista con el cuerpo `{grupo}: {regla}`, botón `Ver opciones`). Un toque elige una
+  opción (`opc:{opcionId:N}`); `✅ Listo`/`Ninguno` (`opc-listo`), `↩️ Volver a elegir` (`opc-rehacer`) y `Ver más ▸`/`⬅ Volver al inicio` (`opcs:{pagina}`) son filas de control. Al terminar pregunta la cantidad y
+  agrega la línea con sus opciones. La elección en curso vive en `ConversacionWhatsApp` (`GrupoEnCurso`, `OpcionesElegidas`) y caduca como la espera de cantidad; si ya terminó, «Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.».
+- **Línea con opciones** (WhatsApp, 026): línea del carrito identificada por variante + conjunto de opciones (`OpcionIds` en orden canónico). Se muestra con una fila `   + {opción}` por opción en el carrito, el resumen final y el ticket.
