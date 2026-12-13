@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddSingleton(whatsApp ?? new Features.WhatsApp.Bot.OpcionesWhatsApp(string.Empty));
         services.AddScoped<ServicioCodigoPedido>();
         services.AddScoped<Features.Impresion.CreadorTrabajosImpresion>();
+        services.AddScoped<Features.Pedidos.AvisosPedidoConfirmado>();
         services.AddScoped<Features.Tablero.Acciones.AccionTablero>();
         services.AddSingleton(verificacion ?? new OpcionesVerificacion(ModoPruebas: false));
 

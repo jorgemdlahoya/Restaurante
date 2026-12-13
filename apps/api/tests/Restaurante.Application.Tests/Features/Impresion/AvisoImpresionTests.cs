@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Restaurante.Application.Features.Pedidos;
 using Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 using Restaurante.Application.Tests.Comun;
 using Restaurante.Application.Tests.Dobles;
@@ -20,7 +21,7 @@ public class AvisoImpresionTests
     private readonly VerificacionPedidoRepositoryEnMemoria _verificaciones;
     private readonly DispositivosImpresionEnMemoria _dispositivos;
     private readonly NotificadorImpresionEspia _notificador = new();
-    private readonly LoggerGrabador<ConfirmarPedidoWebHandler> _log = new();
+    private readonly LoggerGrabador<AvisosPedidoConfirmado> _log = new();
     private readonly Pedido _pedido;
 
     public AvisoImpresionTests()
@@ -42,10 +43,10 @@ public class AvisoImpresionTests
         EstacionImpresion.Mostrador | EstacionImpresion.Cocina, new string('a', 64), Ahora));
 
     private Task<PedidoConfirmadoDto> ConfirmarAsync() =>
-        new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, new RelojFijo(Ahora), new NotificadorTableroEspia(),
+        new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, new RelojFijo(Ahora),
             new Restaurante.Application.Features.Impresion.CreadorTrabajosImpresion(
                 _dispositivos, new TrabajosImpresionEnMemoria(), new RelojFijo(Ahora)),
-            _notificador, _log)
+            new AvisosPedidoConfirmado(new NotificadorTableroEspia(), _notificador, _log))
             .Handle(new ConfirmarPedidoWebCommand(_pedido.Id, Codigo), CancellationToken.None);
 
     [Fact(DisplayName = "021/RF-19: tras confirmar con trabajos creados se avisa una vez con el id del pedido y CancellationToken.None")]

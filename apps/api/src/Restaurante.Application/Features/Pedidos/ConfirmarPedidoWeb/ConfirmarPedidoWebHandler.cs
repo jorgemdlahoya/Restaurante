@@ -1,5 +1,4 @@
 using MediatR;
-using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Application.Features.Impresion;
@@ -33,10 +32,8 @@ public sealed class ConfirmarPedidoWebHandler(
     IPedidoRepository pedidos,
     IVerificacionPedidoRepository verificaciones,
     IReloj reloj,
-    INotificadorTablero notificador,
     CreadorTrabajosImpresion trabajosImpresion,
-    INotificadorImpresion notificadorImpresion,
-    ILogger<ConfirmarPedidoWebHandler> logger)
+    AvisosPedidoConfirmado avisos)
     : IRequestHandler<ConfirmarPedidoWebCommand, PedidoConfirmadoDto>
 {
     public const int MaxRecargas = PedidoPorConfirmar.MaxRecargas;
@@ -71,12 +68,7 @@ public sealed class ConfirmarPedidoWebHandler(
                 // Sólo en la transición real (el 200 de un pedido ya confirmado sale antes): jobs y pedido, juntos (021/RF-10..RF-12).
                 var trabajosCreados = await trabajosImpresion.AgregarAsync(pedido, ct);
                 await verificaciones.GuardarCambiosAsync(ct);
-                await AvisarTableroAsync(pedido);
-                if (trabajosCreados.Count > 0)
-                {
-                    await AvisarImpresionAsync(pedido);
-                }
-
+                await avisos.AvisarAsync(pedido, trabajosCreados.Count > 0);
                 return Dto(pedido);
             case TipoResultadoVerificacion.Incorrecto:
                 await verificaciones.GuardarCambiosAsync(ct);
@@ -90,43 +82,6 @@ public sealed class ConfirmarPedidoWebHandler(
                 throw new ConflictoException(MensajesVerificacion.CodigoVencido);
             default:
                 throw new System.Diagnostics.UnreachableException($"Resultado de verificación no previsto: {resultado.Tipo}");
-        }
-    }
-
-    /// <summary>
-    /// Avisa <see cref="TipoCambioTablero.Nuevo"/> a los tableros de la sucursal del pedido, ya guardado (017/RF-18).
-    /// Sin el token de la petición: el pedido ya está confirmado y los tableros deben saberlo aunque el cliente se
-    /// haya ido. Un fallo del aviso no cambia la respuesta (RF-20): el notificador no debería lanzar; si aun así lanza,
-    /// se registra aquí como advertencia (sólo el id del pedido, sin datos del cliente) y se responde igual.
-    /// </summary>
-    private async Task AvisarTableroAsync(Pedido pedido)
-    {
-        try
-        {
-            await notificador.PedidoCambioAsync(
-                pedido.RestauranteId, pedido.SucursalId, pedido.Id, TipoCambioTablero.Nuevo, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "No se pudo avisar al tablero del pedido confirmado {PedidoId}", pedido.Id);
-        }
-    }
-
-    /// <summary>
-    /// Avisa a los teléfonos de impresión de la sucursal que hay un pedido nuevo con trabajos, ya guardado (021/RF-19).
-    /// Sin el token de la petición, como el aviso a los tableros; un fallo sólo se registra (id del pedido) y la
-    /// confirmación responde igual (021/RF-20).
-    /// </summary>
-    private async Task AvisarImpresionAsync(Pedido pedido)
-    {
-        try
-        {
-            await notificadorImpresion.NuevoPedidoGuardadoAsync(
-                pedido.RestauranteId, pedido.SucursalId, pedido.Id, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "No se pudo avisar a los teléfonos de impresión del pedido {PedidoId}", pedido.Id);
         }
     }
 

@@ -1,4 +1,5 @@
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.Pedidos;
 using Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 using Restaurante.Application.Tests.Dobles;
 using Restaurante.Domain.Pedidos;
@@ -38,8 +39,10 @@ public class ConfirmarPedidoWebTests
             "José Ñúñez", "+525512345678", [linea], Guid.NewGuid(), Ahora);
     }
 
-    private ConfirmarPedidoWebHandler Handler() => new(_pedidos, _verificaciones, _reloj, new NotificadorTableroEspia(),
-        CreadorTrabajosImpresionDePrueba.SinImpresoras(_reloj), new NotificadorImpresionEspia(), new Restaurante.Application.Tests.Comun.LoggerGrabador<ConfirmarPedidoWebHandler>());
+    private ConfirmarPedidoWebHandler Handler() => new(_pedidos, _verificaciones, _reloj,
+        CreadorTrabajosImpresionDePrueba.SinImpresoras(_reloj), new AvisosPedidoConfirmado(
+            new NotificadorTableroEspia(), new NotificadorImpresionEspia(),
+            new Restaurante.Application.Tests.Comun.LoggerGrabador<AvisosPedidoConfirmado>()));
 
     private Task<PedidoConfirmadoDto> ConfirmarAsync(string codigo, Guid? pedidoId = null) =>
         Handler().Handle(new ConfirmarPedidoWebCommand(pedidoId ?? _pedido.Id, codigo), CancellationToken.None);

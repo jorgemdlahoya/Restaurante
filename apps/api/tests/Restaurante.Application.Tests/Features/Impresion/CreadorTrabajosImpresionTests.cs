@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Features.Impresion;
+using Restaurante.Application.Features.Pedidos;
 using Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 using Restaurante.Application.Tests.Dobles;
 using Restaurante.Domain.Impresion;
@@ -51,8 +52,9 @@ public class CreadorTrabajosImpresionTests
     private CreadorTrabajosImpresion Creador() => new(_dispositivos, _trabajos, new RelojFijo(Ahora));
 
     private Task<PedidoConfirmadoDto> ConfirmarAsync() =>
-        new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, new RelojFijo(Ahora), new NotificadorTableroEspia(),
-            Creador(), new NotificadorImpresionEspia(), NullLogger<ConfirmarPedidoWebHandler>.Instance)
+        new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, new RelojFijo(Ahora),
+            Creador(), new AvisosPedidoConfirmado(
+                new NotificadorTableroEspia(), new NotificadorImpresionEspia(), NullLogger<AvisosPedidoConfirmado>.Instance))
             .Handle(new ConfirmarPedidoWebCommand(_pedido.Id, Codigo), CancellationToken.None);
 
     [Fact(DisplayName = "021/RF-10: una impresora con ambas estaciones crea dos trabajos Pendiente con pedido, número y 0 intentos")]

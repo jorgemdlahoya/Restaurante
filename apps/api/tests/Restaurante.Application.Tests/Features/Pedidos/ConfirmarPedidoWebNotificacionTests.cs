@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Features.Pedidos;
 using Restaurante.Application.Tests.Comun;
 using Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 using Restaurante.Application.Tests.Dobles;
@@ -19,7 +20,7 @@ public class ConfirmarPedidoWebNotificacionTests
     private readonly PedidoRepositoryEnMemoria _pedidos;
     private readonly VerificacionPedidoRepositoryEnMemoria _verificaciones;
     private readonly NotificadorTableroEspia _notificador = new();
-    private readonly LoggerGrabador<ConfirmarPedidoWebHandler> _log = new();
+    private readonly LoggerGrabador<AvisosPedidoConfirmado> _log = new();
     private readonly Pedido _pedido;
 
     public ConfirmarPedidoWebNotificacionTests()
@@ -36,8 +37,9 @@ public class ConfirmarPedidoWebNotificacionTests
     }
 
     private Task<PedidoConfirmadoDto> ConfirmarAsync(string codigo = Codigo) =>
-        new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, new RelojFijo(Ahora), _notificador,
-            CreadorTrabajosImpresionDePrueba.SinImpresoras(new RelojFijo(Ahora)), new NotificadorImpresionEspia(), _log)
+        new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, new RelojFijo(Ahora),
+            CreadorTrabajosImpresionDePrueba.SinImpresoras(new RelojFijo(Ahora)),
+            new AvisosPedidoConfirmado(_notificador, new NotificadorImpresionEspia(), _log))
             .Handle(new ConfirmarPedidoWebCommand(_pedido.Id, codigo), CancellationToken.None);
 
     [Fact(DisplayName = "017/RF-18: confirmar un pedido pendiente notifica Nuevo con su restaurante y sucursal")]
