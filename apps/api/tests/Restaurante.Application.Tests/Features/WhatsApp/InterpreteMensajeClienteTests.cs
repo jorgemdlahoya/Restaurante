@@ -87,4 +87,34 @@ public class InterpreteMensajeClienteTests
         Assert.IsType<IntencionCliente.Saludo>(Texto("hola"));
         Assert.IsType<IntencionCliente.NoReconocido>(Texto("quiero dos tacos"));
     }
+
+    [Fact(DisplayName = "025/RF-02: la respuesta de botón usar-nombre es Seleccion(UsarNombre)")]
+    public void UsarNombre()
+    {
+        var r = InterpreteMensajeCliente.Interpretar(TipoMensajeEntrante.RespuestaBoton, null, "usar-nombre");
+        Assert.Equal(new IntencionCliente.Seleccion(new SeleccionLista.UsarNombre()), r);
+    }
+
+    [Fact(DisplayName = "025/RF-07: la respuesta de botón confirmar:{N}:2 es Seleccion(Confirmar)")]
+    public void Confirmar()
+    {
+        var id = Guid.NewGuid();
+        var r = InterpreteMensajeCliente.Interpretar(TipoMensajeEntrante.RespuestaBoton, null, PaginadorListasWhatsApp.IdConfirmar(id, 2));
+        Assert.Equal(new IntencionCliente.Seleccion(new SeleccionLista.Confirmar(id, 2)), r);
+    }
+
+    [Theory(DisplayName = "025/RF-11: una respuesta interactiva con id de confirmar mal formado es NoReconocido")]
+    [InlineData("confirmar:00000000000000000000000000000001:0")]
+    [InlineData("confirmar:00000000000000000000000000000001:-1")]
+    [InlineData("confirmar:00000000000000000000000000000001:x")]
+    [InlineData("confirmar:00000000000000000000000000000001")]
+    [InlineData("confirmar:xyz:1")]
+    [InlineData("confirmar:00000000000000000000000000000001:1:2")]
+    public void ConfirmarMalFormado(string id)
+    {
+        Assert.IsType<IntencionCliente.NoReconocido>(
+            InterpreteMensajeCliente.Interpretar(TipoMensajeEntrante.RespuestaBoton, null, id));
+        Assert.IsType<IntencionCliente.NoReconocido>(
+            InterpreteMensajeCliente.Interpretar(TipoMensajeEntrante.RespuestaLista, null, id));
+    }
 }
