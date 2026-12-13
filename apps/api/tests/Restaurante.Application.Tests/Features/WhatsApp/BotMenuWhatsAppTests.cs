@@ -58,7 +58,9 @@ public class BotMenuWhatsAppTests
         _cierres = new(contextoSucursal);
 
         var resumen = new ResumenCarritoWhatsApp(_platillos, _variantes);
-        var carrito = new BotCarritoWhatsApp(_carritos, resumen, _mensajero, _reloj);
+        var constructorMenu = new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones);
+        var carrito = new BotCarritoWhatsApp(
+            _carritos, resumen, _mensajero, _reloj, new BotOpcionesWhatsApp(constructorMenu, _mensajero), constructorMenu);
         var opciones = new OpcionesWhatsApp("https://web.test/");
         _pedidoRegistrado = PedidoDePrueba();
         _emisor = new EmisorMediatRFalso(new ResultadoCierreWhatsApp.Registrado(_pedidoRegistrado));

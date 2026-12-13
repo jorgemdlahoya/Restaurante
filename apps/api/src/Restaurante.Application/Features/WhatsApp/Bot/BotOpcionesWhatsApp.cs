@@ -46,6 +46,31 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
         return true;
     }
 
+    /// <summary>
+    /// Reinicia el recorrido tras rechazar la línea al dar la cantidad (RF-13): «Eso ya no está disponible.» y el primer
+    /// grupo sin opciones elegidas. Variante fuera del menú: <c>NoDisponible</c> sin enviar nada (quien llama responde).
+    /// </summary>
+    public async Task<ResultadoOpciones> ReiniciarAsync(
+        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, Guid varianteId, CancellationToken ct)
+    {
+        var menu = await constructor.ConstruirAsync(ct);
+        if (!menu.Variantes.TryGetValue(varianteId, out var variante))
+        {
+            conversacion.DejarDeEsperar();
+            return new ResultadoOpciones.NoDisponible();
+        }
+
+        await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.NoDisponible), ct);
+        var grupos = Preguntables(variante);
+        if (grupos.Count == 0)
+        {
+            Fijar(conversacion, varianteId, null, []);
+            return new ResultadoOpciones.PedirCantidad(varianteId);
+        }
+
+        return await MostrarAsync(mensaje, conversacion, varianteId, grupos[0], [], 1, ct);
+    }
+
     public Task<ResultadoOpciones> ElegirOpcionAsync(
         MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, EleccionWhatsApp eleccion, Guid opcionId, CancellationToken ct) =>
         PasoAsync(mensaje, conversacion, eleccion, ct, async (variante, grupos, indice) =>

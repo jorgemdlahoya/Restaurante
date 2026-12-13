@@ -37,6 +37,7 @@ public static class TextosBotWhatsApp
     public const string BotonTamanos = "Ver tamaños";
     public const string PreguntaCantidad = "¿Cuántos quieres? Toca un botón o escribe un número del 1 al 99.";
     public const string BotonOpciones = "Ver opciones";
+    public const string EleccionTerminada = "Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.";
 
     /// <summary>Cuerpo de la lista de un grupo (026/RF-04, RF-05): «Guisos: Elige 2» y, si hay elegidas, «Llevas 1: Tinga».</summary>
     public static string CuerpoGrupo(string grupo, int minimo, int maximo, IReadOnlyList<string> elegidas)

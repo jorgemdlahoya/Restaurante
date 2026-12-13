@@ -57,6 +57,7 @@ public sealed class BotMenuWhatsApp(
         // Sólo una conversación vigente espera la cantidad (024/RF-05); toda acción salvo esa espera la borra: se borra
         // aquí y el paso de la espera (o preguntar la cantidad) la vuelve a fijar.
         var espera = vigente ? conversacion!.VarianteEnEspera : null;
+        var eleccion = vigente ? EleccionWhatsApp.Desde(conversacion!) : null;
         if (conversacion is null)
         {
             conversacion = ConversacionWhatsApp.Iniciar(mensaje.RestauranteId, mensaje.SucursalId, mensaje.Telefono, ahora);
@@ -64,7 +65,7 @@ public sealed class BotMenuWhatsApp(
         }
 
         conversacion.DejarDeEsperar();
-        var categoriaId = await DecidirAsync(mensaje, intencion, conversacion, vigente, espera, restaurante, sucursal, ahora, ct);
+        var categoriaId = await DecidirAsync(mensaje, intencion, conversacion, vigente, espera, eleccion, restaurante, sucursal, ahora, ct);
         conversacion.Registrar(ahora, categoriaId);
     }
 
@@ -75,6 +76,7 @@ public sealed class BotMenuWhatsApp(
         ConversacionWhatsApp conversacion,
         bool vigente,
         Guid? espera,
+        EleccionWhatsApp? eleccion,
         Domain.Restaurantes.Restaurante restaurante,
         Domain.Sucursales.Sucursal sucursal,
         DateTimeOffset ahora,
@@ -96,8 +98,8 @@ public sealed class BotMenuWhatsApp(
                 case IntencionCliente.Seleccion { Valor: SeleccionLista.CantidadElegida elegida }:
                     // El carrito devuelve YaAplicado y se reenvía la confirmación con el carrito actual.
                     actual.DejarDeEsperarNombre();
-                    await carrito.AgregarAsync(
-                        mensaje, conversacion, elegida.VarianteId, elegida.Cantidad, await menu.CargarAsync(ct), ct);
+                    await carrito.AgregarCantidadAsync(
+                        mensaje, conversacion, elegida.VarianteId, elegida.Cantidad, await menu.CargarAsync(ct), eleccion, ct);
                     return null;
                 case IntencionCliente.Cantidad:
                     // La espera ya se borró en el primer intento: no se puede saber la variante; se muestra el carrito.
@@ -175,7 +177,7 @@ public sealed class BotMenuWhatsApp(
         // 9. Selección de lista o botón.
         if (intencion is IntencionCliente.Seleccion seleccion)
         {
-            return await AtenderSeleccionAsync(mensaje, conversacion, seleccion.Valor, actual, restaurante, sucursal, ct);
+            return await AtenderSeleccionAsync(mensaje, conversacion, seleccion.Valor, actual, eleccion, restaurante, sucursal, ct);
         }
 
         // 10. Espera de la cantidad (024/RF-05, RF-06).
@@ -183,11 +185,12 @@ public sealed class BotMenuWhatsApp(
         {
             if (intencion is IntencionCliente.Cantidad cantidad)
             {
-                await carrito.AgregarAsync(mensaje, conversacion, varianteId, cantidad.Valor, await menu.CargarAsync(ct), ct);
+                await carrito.AgregarCantidadAsync(
+                    mensaje, conversacion, varianteId, cantidad.Valor, await menu.CargarAsync(ct), eleccion, ct);
             }
             else
             {
-                await carrito.RepreguntarCantidadAsync(mensaje, conversacion, varianteId, ct);
+                await carrito.RepreguntarCantidadAsync(mensaje, conversacion, varianteId, ct, eleccion);
             }
 
             return null;
@@ -235,6 +238,7 @@ public sealed class BotMenuWhatsApp(
         ConversacionWhatsApp conversacion,
         SeleccionLista seleccion,
         CarritoWhatsApp? actual,
+        EleccionWhatsApp? eleccion,
         Domain.Restaurantes.Restaurante restaurante,
         Domain.Sucursales.Sucursal sucursal,
         CancellationToken ct)
@@ -255,7 +259,7 @@ public sealed class BotMenuWhatsApp(
                 await carrito.ElegirVarianteAsync(mensaje, conversacion, variante.VarianteId, vista, ct);
                 return null;
             case SeleccionLista.CantidadElegida elegida:
-                await carrito.AgregarAsync(mensaje, conversacion, elegida.VarianteId, elegida.Cantidad, vista, ct);
+                await carrito.AgregarCantidadAsync(mensaje, conversacion, elegida.VarianteId, elegida.Cantidad, vista, eleccion, ct);
                 return null;
             case SeleccionLista.PaginaCategorias pagina:
                 await EnviarCategoriasAsync(mensaje, vista, pagina.Pagina, ct);

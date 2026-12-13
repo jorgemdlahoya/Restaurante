@@ -1,3 +1,4 @@
+using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
 using Restaurante.Application.Features.WhatsApp.Bot;
 using Restaurante.Application.Features.WhatsApp.Mensajes;
 using Restaurante.Application.Tests.Dobles;
@@ -20,6 +21,10 @@ public class BotCarritoWhatsAppTests
     private readonly MensajeroWhatsAppEspia _mensajero = new();
     private readonly RelojFijo _reloj = new(Ahora);
     private readonly BotCarritoWhatsApp _bot;
+    private readonly CategoriaRepositoryEnMemoria _categorias;
+    private readonly OpcionModificadorRepositoryEnMemoria _opciones;
+    private readonly GrupoModificadoresRepositoryEnMemoria _grupos;
+    private readonly Categoria _categoria;
     private readonly ConversacionWhatsApp _conversacion = ConversacionWhatsApp.Iniciar(RestauranteId, SucursalId, Telefono, Ahora);
     private int _mensajes;
 
@@ -27,17 +32,44 @@ public class BotCarritoWhatsAppTests
     {
         _platillos = new(_contexto);
         _variantes = new(_contexto);
-        _bot = new BotCarritoWhatsApp(_carritos, new ResumenCarritoWhatsApp(_platillos, _variantes), _mensajero, _reloj);
+        _categorias = new(_contexto);
+        _opciones = new(_contexto);
+        _grupos = new(_contexto, _platillos, _variantes, _opciones);
+        var disponibilidad = new DisponibilidadRepositoryEnMemoria(
+            _categorias, _platillos, _variantes, _contexto, new ContextoSucursalFalso(SucursalId));
+        var constructor = new ConstructorMenuOfrecido(disponibilidad, _grupos, _opciones);
+        _categoria = Categoria.Crear(RestauranteId, new DatosCategoria("Antojitos", null, 1), Ahora);
+        _categorias.Categorias.Add(_categoria);
+        _bot = new BotCarritoWhatsApp(
+            _carritos, new ResumenCarritoWhatsApp(_platillos, _variantes), _mensajero, _reloj,
+            new BotOpcionesWhatsApp(constructor, _mensajero), constructor);
     }
 
     private (Platillo Platillo, Variante[] Variantes) Crear(string nombre, params (string Variante, decimal Precio)[] variantes)
     {
-        var platillo = Platillo.Crear(RestauranteId, Guid.NewGuid(), new DatosPlatillo(nombre, null, "desc", 1, ["sal"]), Ahora);
+        var platillo = Platillo.Crear(RestauranteId, _categoria.Id, new DatosPlatillo(nombre, null, "desc", 1, ["sal"]), Ahora);
         _platillos.Platillos.Add(platillo);
         var creadas = variantes.Select(v => Variante.Crear(RestauranteId, platillo.Id, new DatosVariante(v.Variante, v.Precio, null), Ahora)).ToArray();
         _variantes.Variantes.AddRange(creadas);
         return (platillo, creadas);
     }
+
+    private GrupoModificadores Grupo(Platillo platillo, string nombre, int min, int max, params (string Nombre, decimal Extra)[] opciones)
+    {
+        var grupo = GrupoModificadores.Crear(RestauranteId, new DatosGrupoModificadores(nombre, min, max), Ahora);
+        _grupos.Agregar(grupo);
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, grupo.Id, platillo.Id, Ahora));
+        var orden = 1;
+        foreach (var (n, extra) in opciones)
+        {
+            _opciones.Agregar(OpcionModificador.Crear(RestauranteId, grupo.Id, new DatosOpcionModificador(n, extra, orden++), Ahora));
+        }
+
+        return grupo;
+    }
+
+    private Guid IdOpcion(GrupoModificadores g, string nombre) =>
+        _opciones.ListarActivasDeGruposAsync([g.Id], CancellationToken.None).Result.Single(o => o.Nombre == nombre).Id;
 
     private static VistaMenuWhatsApp Menu(params PlatilloWhatsApp[] platillos) =>
         new([new CategoriaWhatsApp(Guid.NewGuid(), "Cat", null, platillos)]);
@@ -55,7 +87,7 @@ public class BotCarritoWhatsAppTests
     private static MensajeSalienteWhatsApp.Botones Botones(MensajeSalienteWhatsApp m) => Assert.IsType<MensajeSalienteWhatsApp.Botones>(m);
 
     private Task Agregar(Variante v, int cantidad, VistaMenuWhatsApp menu, MensajeEntranteWhatsApp? m = null) =>
-        _bot.AgregarAsync(m ?? Mensaje(), _conversacion, v.Id, cantidad, menu, CancellationToken.None);
+        _bot.AgregarCantidadAsync(m ?? Mensaje(), _conversacion, v.Id, cantidad, menu, EleccionWhatsApp.Desde(_conversacion), CancellationToken.None);
 
     [Fact(DisplayName = "026/RF-02: la lista de tamaños incluye la variante con grupo obligatorio, en el orden del menú y con su precio")]
     public async Task ListaDeTamanos()
@@ -292,5 +324,149 @@ public class BotCarritoWhatsAppTests
         await _bot.ElegirAgregarAsync(Mensaje(), _conversacion, pozole.Id, menu, CancellationToken.None);
 
         Assert.Equal(10, Assert.IsType<MensajeSalienteWhatsApp.Lista>(Ultimo).Filas.Count);
+    }
+
+    private void EsperarConOpciones(Guid varianteId, params Guid[] opciones)
+    {
+        _conversacion.EmpezarEleccion(varianteId, Guid.Empty);
+        foreach (var opcion in opciones)
+        {
+            _conversacion.ElegirOpcion(opcion);
+        }
+
+        _conversacion.EsperarCantidad(varianteId);
+    }
+
+    [Fact(DisplayName = "026/RF-07: con la elección esperando la cantidad, 2 agrega la variante con sus opciones y responde como 024/RF-10 con el total que incluye los extras")]
+    public async Task AgregaConOpcionesYTotalConExtras()
+    {
+        var (combinado, v) = Crear("Combinado", ("Regular", 100m));
+        var guisos = Grupo(combinado, "Guisos", 1, 1, ("Tinga", 0m), ("Mole", 10m));
+        var menu = Menu(EnMenu(combinado, v));
+        var mole = IdOpcion(guisos, "Mole");
+        EsperarConOpciones(v[0].Id, mole);
+
+        await Agregar(v[0], 2, menu);
+
+        var linea = Assert.Single(Assert.Single(_carritos.Carritos).Lineas);
+        Assert.Equal(2, linea.Cantidad);
+        Assert.Equal([mole], linea.OpcionIds);
+        Assert.Equal("2x Combinado agregado. Tu carrito: 2 artículos · $220.00", Botones(Ultimo).Cuerpo);
+        Assert.Null(_conversacion.VarianteEnEspera);
+        Assert.Empty(_conversacion.OpcionesElegidas);
+    }
+
+    [Fact(DisplayName = "026/RF-07: las opciones se guardan en orden canónico (grupos del menú y opciones por orden), no en orden de elección")]
+    public async Task GuardaEnOrdenCanonico()
+    {
+        var (combinado, v) = Crear("Combinado", ("Regular", 100m));
+        var guisos = Grupo(combinado, "Guisos", 1, 1, ("Tinga", 0m), ("Mole", 10m));
+        var salsa = Grupo(combinado, "Salsa", 1, 1, ("Verde", 0m), ("Roja", 5m));
+        var menu = Menu(EnMenu(combinado, v));
+        var tinga = IdOpcion(guisos, "Tinga");
+        var roja = IdOpcion(salsa, "Roja");
+        EsperarConOpciones(v[0].Id, roja, tinga);
+
+        await Agregar(v[0], 1, menu);
+
+        Assert.Equal([tinga, roja], Assert.Single(Assert.Single(_carritos.Carritos).Lineas).OpcionIds);
+        Assert.Equal("1x Combinado agregado. Tu carrito: 1 artículo · $105.00", Botones(Ultimo).Cuerpo);
+    }
+
+    [Fact(DisplayName = "026/RF-12: un cant: de una variante con grupos sin elección en curso responde \"Esa elección ya terminó…\" + categorías y no cambia el carrito")]
+    public async Task CantidadSinEleccionEnCurso()
+    {
+        var (combinado, v) = Crear("Combinado", ("Regular", 100m));
+        var (agua, a) = Crear("Agua", ("Regular", 30m));
+        Grupo(combinado, "Guisos", 1, 1, ("Tinga", 0m), ("Mole", 10m));
+        var menu = Menu(EnMenu(combinado, v), EnMenu(agua, a));
+        await Agregar(a[0], 1, menu);
+        var antes = _mensajero.Enviados.Count;
+
+        await Agregar(v[0], 2, menu);
+
+        Assert.Equal(antes + 2, _mensajero.Enviados.Count);
+        Assert.Equal(
+            "Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.",
+            Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[^2]).Cuerpo);
+        Assert.IsType<MensajeSalienteWhatsApp.Lista>(Ultimo);
+        Assert.Equal(a[0].Id, Assert.Single(Assert.Single(_carritos.Carritos).Lineas).VarianteId);
+        Assert.Null(_conversacion.VarianteEnEspera);
+    }
+
+    [Fact(DisplayName = "026/RF-12: una elección de otra variante, o que aún pregunta un grupo, tampoco permite agregar")]
+    public async Task EleccionAjenaOIncompleta()
+    {
+        var (combinado, v) = Crear("Combinado", ("Regular", 100m));
+        var (otro, o) = Crear("Otro", ("Regular", 50m));
+        var guisos = Grupo(combinado, "Guisos", 1, 1, ("Tinga", 0m), ("Mole", 10m));
+        var menu = Menu(EnMenu(combinado, v), EnMenu(otro, o));
+
+        EsperarConOpciones(o[0].Id);
+        await Agregar(v[0], 1, menu);
+        Assert.Equal("Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[^2]).Cuerpo);
+
+        _conversacion.EmpezarEleccion(v[0].Id, guisos.Id);
+        await Agregar(v[0], 1, menu);
+        Assert.Equal("Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[^2]).Cuerpo);
+        Assert.Empty(_carritos.Carritos);
+    }
+
+    [Fact(DisplayName = "026/RNF-03: un cant: de una variante sin grupos sin conversación vigente sigue agregando")]
+    public async Task VarianteSinGruposSinConversacionSigueAgregando()
+    {
+        var (agua, v) = Crear("Agua", ("Regular", 30m));
+        var menu = Menu(EnMenu(agua, v));
+
+        await _bot.AgregarCantidadAsync(Mensaje(), _conversacion, v[0].Id, 2, menu, null, CancellationToken.None);
+
+        var linea = Assert.Single(Assert.Single(_carritos.Carritos).Lineas);
+        Assert.Equal(2, linea.Cantidad);
+        Assert.Empty(linea.OpcionIds);
+        Assert.Equal("2x Agua agregado. Tu carrito: 2 artículos · $60.00", Botones(Ultimo).Cuerpo);
+    }
+
+    [Fact(DisplayName = "026/RF-13: si al dar la cantidad una opción ya no se ofrece, responde \"Eso ya no está disponible.\" y reinicia los grupos")]
+    public async Task OpcionYaNoSeOfrece()
+    {
+        var (combinado, v) = Crear("Combinado", ("Regular", 100m));
+        var guisos = Grupo(combinado, "Guisos", 1, 1, ("Tinga", 0m), ("Mole", 10m));
+        var menu = Menu(EnMenu(combinado, v));
+        EsperarConOpciones(v[0].Id, Guid.NewGuid());
+
+        await Agregar(v[0], 2, menu);
+
+        Assert.Equal("Eso ya no está disponible.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[^2]).Cuerpo);
+        var lista = Assert.IsType<MensajeSalienteWhatsApp.Lista>(Ultimo);
+        Assert.Equal("Guisos: Elige 1", lista.Cuerpo);
+        Assert.Equal(guisos.Id, _conversacion.GrupoEnCurso);
+        Assert.Empty(_conversacion.OpcionesElegidas);
+        Assert.Empty(_carritos.Carritos);
+    }
+
+    [Fact(DisplayName = "026/RF-03: elegir el tamaño de una variante con grupos manda la lista del primer grupo en lugar de preguntar la cantidad")]
+    public async Task ElegirVarianteEmpiezaLosGrupos()
+    {
+        var (combinado, v) = Crear("Combinado", ("Regular", 100m), ("Grande", 150m));
+        Grupo(combinado, "Guisos", 1, 1, ("Tinga", 0m), ("Mole", 10m));
+        var menu = Menu(EnMenu(combinado, v));
+
+        await _bot.ElegirVarianteAsync(Mensaje(), _conversacion, v[1].Id, menu, CancellationToken.None);
+
+        Assert.Equal("Guisos: Elige 1", Assert.IsType<MensajeSalienteWhatsApp.Lista>(Ultimo).Cuerpo);
+        Assert.Equal(v[1].Id, _conversacion.VarianteEnEspera);
+    }
+
+    [Fact(DisplayName = "026/RF-03: una variante agotada no empieza los grupos: responde no disponible")]
+    public async Task VarianteAgotadaNoEmpiezaGrupos()
+    {
+        var (combinado, v) = Crear("Combinado", ("Regular", 100m));
+        Grupo(combinado, "Guisos", 1, 1, ("Tinga", 0m));
+        var menu = Menu();
+
+        await _bot.ElegirVarianteAsync(Mensaje(), _conversacion, v[0].Id, menu, CancellationToken.None);
+
+        Assert.Equal("Eso ya no está disponible.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[^2]).Cuerpo);
+        Assert.Null(_conversacion.VarianteEnEspera);
     }
 }

@@ -67,13 +67,15 @@ public class BotCierreWhatsAppTests
     private BotCierreWhatsApp Bot(ISender? sender = null)
     {
         var resumen = new ResumenCarritoWhatsApp(_platillos, _variantes);
+        var constructorMenu = new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones);
         return new BotCierreWhatsApp(
             _carritos,
-            new ResumenFinalWhatsApp(new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones), resumen),
+            new ResumenFinalWhatsApp(constructorMenu, resumen),
             resumen,
             _pedidos,
             _aviso,
-            new BotCarritoWhatsApp(_carritos, resumen, _mensajero, _reloj),
+            new BotCarritoWhatsApp(
+                _carritos, resumen, _mensajero, _reloj, new BotOpcionesWhatsApp(constructorMenu, _mensajero), constructorMenu),
             _mensajero,
             _reloj,
             new OpcionesWhatsApp("https://x.test/"),
