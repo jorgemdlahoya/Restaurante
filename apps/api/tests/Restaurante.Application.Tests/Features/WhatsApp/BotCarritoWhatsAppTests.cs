@@ -394,21 +394,40 @@ public class BotCarritoWhatsAppTests
         Assert.Null(_conversacion.VarianteEnEspera);
     }
 
-    [Fact(DisplayName = "026/RF-12: una elección de otra variante, o que aún pregunta un grupo, tampoco permite agregar")]
-    public async Task EleccionAjenaOIncompleta()
+    [Fact(DisplayName = "026/RF-12: una elección de otra variante tampoco permite agregar")]
+    public async Task EleccionAjena()
     {
         var (combinado, v) = Crear("Combinado", ("Regular", 100m));
         var (otro, o) = Crear("Otro", ("Regular", 50m));
-        var guisos = Grupo(combinado, "Guisos", 1, 1, ("Tinga", 0m), ("Mole", 10m));
+        Grupo(combinado, "Guisos", 1, 1, ("Tinga", 0m), ("Mole", 10m));
         var menu = Menu(EnMenu(combinado, v), EnMenu(otro, o));
 
         EsperarConOpciones(o[0].Id);
         await Agregar(v[0], 1, menu);
-        Assert.Equal("Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[^2]).Cuerpo);
 
-        _conversacion.EmpezarEleccion(v[0].Id, guisos.Id);
-        await Agregar(v[0], 1, menu);
         Assert.Equal("Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[^2]).Cuerpo);
+        Assert.Empty(_carritos.Carritos);
+    }
+
+    [Fact(DisplayName = "026/RF-10: un cant: viejo de la misma variante a mitad de un grupo reenvía el grupo y conserva la elección")]
+    public async Task CantViejoAMitadDeUnGrupoReenviaElGrupo()
+    {
+        var (combinado, v) = Crear("Combinado", ("Regular", 100m));
+        var guisos = Grupo(combinado, "Guisos", 1, 1, ("Tinga", 0m), ("Mole", 10m));
+        var salsas = Grupo(combinado, "Salsas", 1, 2, ("Roja", 0m), ("Verde", 0m));
+        var menu = Menu(EnMenu(combinado, v));
+        var tinga = IdOpcion(guisos, "Tinga");
+        _conversacion.EmpezarEleccion(v[0].Id, salsas.Id);
+        _conversacion.ElegirOpcion(tinga);
+        var antes = _mensajero.Enviados.Count;
+
+        await Agregar(v[0], 2, menu);
+
+        Assert.Equal(antes + 1, _mensajero.Enviados.Count);
+        var lista = Assert.IsType<MensajeSalienteWhatsApp.Lista>(Ultimo);
+        Assert.StartsWith("Salsas", lista.Cuerpo);
+        Assert.Equal(salsas.Id, _conversacion.GrupoEnCurso);
+        Assert.Equal([tinga], _conversacion.OpcionesElegidas);
         Assert.Empty(_carritos.Carritos);
     }
 

@@ -36,7 +36,7 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
             return false;
         }
 
-        var grupos = Preguntables(variante);
+        var grupos = variante.Grupos;
         if (grupos.Count == 0)
         {
             return false;
@@ -61,7 +61,7 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
         }
 
         await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.NoDisponible), ct);
-        var grupos = Preguntables(variante);
+        var grupos = variante.Grupos;
         if (grupos.Count == 0)
         {
             Fijar(conversacion, varianteId, null, []);
@@ -95,7 +95,7 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
         PasoAsync(mensaje, conversacion, eleccion, ct, async (variante, grupos, indice) =>
         {
             var grupo = grupos[indice];
-            return NumeroElegidas(grupo, eleccion.Opciones) >= MinimoEfectivo(grupo)
+            return NumeroElegidas(grupo, eleccion.Opciones) >= grupo.Minimo
                 ? await AvanzarAsync(mensaje, conversacion, variante, grupos, indice, eleccion.Opciones, ct)
                 : await MostrarAsync(mensaje, conversacion, variante.Id, grupo, eleccion.Opciones, 1, ct);
         });
@@ -137,7 +137,7 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
             return new ResultadoOpciones.NoDisponible();
         }
 
-        var grupos = Preguntables(variante);
+        var grupos = variante.Grupos;
         var ofrecidas = grupos.SelectMany(g => g.Opciones).Select(o => o.Id).ToHashSet();
         var indice = eleccion.GrupoEnCurso is { } enCurso ? grupos.ToList().FindIndex(g => g.Id == enCurso) : -1;
         var vigente = eleccion.Opciones.All(ofrecidas.Contains) && (eleccion.EsperandoCantidad || indice >= 0);
@@ -194,8 +194,8 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
                 TextoWhatsApp.TituloFila(o.Nombre, null),
                 o.PrecioExtra == 0m ? null : $"+{FormatoMonto.Formatear(o.PrecioExtra)}"))
             .ToList();
-        var listo = k > 0 && k >= MinimoEfectivo(grupo) && k < grupo.Maximo;
-        var ninguno = k == 0 && MinimoEfectivo(grupo) == 0;
+        var listo = k > 0 && k >= grupo.Minimo && k < grupo.Maximo;
+        var ninguno = k == 0 && grupo.Minimo == 0;
         var filas = PaginadorListasWhatsApp.Opciones(libres, listo, ninguno, k > 0, pagina);
 
         await EnviarAsync(
@@ -221,15 +221,8 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
         }
     }
 
-    /// <summary>Grupos que se preguntan, en orden canónico: los que no tienen opciones activas no se preguntan.</summary>
-    private static IReadOnlyList<GrupoOfrecido> Preguntables(VarianteOfrecida variante) =>
-        variante.Grupos.Where(g => g.Opciones.Count > 0).ToList();
-
     private static int NumeroElegidas(GrupoOfrecido grupo, IReadOnlyList<Guid> opciones) =>
         opciones.Count(id => grupo.Opciones.Any(o => o.Id == id));
-
-    /// <summary>Un mínimo mayor que las opciones activas no se podría cumplir nunca: se acota para no atascar al cliente.</summary>
-    private static int MinimoEfectivo(GrupoOfrecido grupo) => Math.Min(grupo.Minimo, grupo.Opciones.Count);
 
     private Task EnviarAsync(MensajeEntranteWhatsApp mensaje, MensajeSalienteWhatsApp respuesta, CancellationToken ct) =>
         mensajero.EnviarAsync(mensaje.RestauranteId, mensaje.SucursalId, mensaje.Telefono, respuesta, ct);

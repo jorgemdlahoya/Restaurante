@@ -74,7 +74,8 @@ public sealed class BotCarritoWhatsApp(
     /// Entrada de «cant:» y del número escrito (026/RF-07, RF-12). <paramref name="eleccion"/> es la elección que la
     /// conversación tenía al empezar el mensaje: una variante con grupos sólo se agrega si esa elección espera la
     /// cantidad de esa misma variante; si no (RF-12) se responde que la elección terminó y el carrito no cambia. Una
-    /// variante sin grupos se agrega siempre (024, RNF-03). Un reintento ya aplicado sólo reenvía la confirmación.
+    /// variante sin grupos se agrega siempre (024, RNF-03). Un reintento ya aplicado sólo reenvía la confirmación. Un
+    /// toque viejo de la misma variante a mitad de un grupo reenvía el grupo en curso (RF-10).
     /// </summary>
     public async Task AgregarCantidadAsync(
         MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, Guid varianteId, int cantidad, VistaMenuWhatsApp menu,
@@ -92,6 +93,24 @@ public sealed class BotCarritoWhatsApp(
         if (eleccion is { EsperandoCantidad: true } && eleccion.VarianteId == varianteId)
         {
             await AgregarAsync(mensaje, conversacion, varianteId, eleccion.Opciones, cantidad, menu, ct);
+            return;
+        }
+
+        // Un toque de una lista de cantidad anterior de la misma variante, a mitad de un grupo (RF-10): reenvía el grupo
+        // en curso y conserva la elección; el carrito no cambia.
+        if (eleccion is { EsperandoCantidad: false } && eleccion.VarianteId == varianteId)
+        {
+            var resultado = await opciones.ReenviarAsync(mensaje, conversacion, eleccion, ct);
+            switch (resultado)
+            {
+                case ResultadoOpciones.PedirCantidad pedir:
+                    await PedirCantidadAsync(mensaje, conversacion, pedir.VarianteId, ct);
+                    break;
+                case ResultadoOpciones.NoDisponible:
+                    await EnviarNoDisponibleAsync(mensaje, menu, ct);
+                    break;
+            }
+
             return;
         }
 

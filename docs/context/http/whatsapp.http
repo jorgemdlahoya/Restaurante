@@ -92,7 +92,7 @@ X-Hub-Signature-256: {{signature}}
 
 {"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO6","timestamp":"1893456300","type":"interactive","interactive":{"type":"button_reply","button_reply":{"id":"confirmar:0123456789abcdef0123456789abcdef:1","title":"Confirmar pedido"}}}]}}]}]}
 
-### Elegir una opción de un grupo (026/RF-01, RF-03). Firmada como la anterior.
+### Elegir una opción de un grupo (026/RF-04, RF-05). Firmada como la anterior.
 # Tras `Agregar` y el tamaño, el bot manda la lista del primer grupo («Proteína: Elige 2», botón «Ver opciones»). Cada fila de opción trae el id `opc:{opcionId:N}` (GUID en formato N): léelo del
 # buzón simulado, no lo construyas. Al tocarla, el bot sigue en el grupo («Llevas 1: …») o, al llegar al máximo, pasa al siguiente y después a la cantidad (`cant:`).
 # @name elegirOpcion
@@ -102,7 +102,7 @@ X-Hub-Signature-256: {{signature}}
 
 {"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO7","timestamp":"1893456360","type":"interactive","interactive":{"type":"list_reply","list_reply":{"id":"opc:0123456789abcdef0123456789abcdef","title":"Pollo"}}}]}}]}]}
 
-### Terminar un grupo o rehacer la elección (026/RF-04, RF-05). Firmada como la anterior.
+### Terminar un grupo o rehacer la elección (026/RF-06, RF-08, RF-09, RF-12). Firmada como la anterior.
 # `opc-listo` es la fila «✅ Listo» (ya llegaste al mínimo) o «Ninguno» (grupo opcional sin elegidas) y pasa al grupo siguiente; `opc-rehacer` es «↩️ Volver a elegir» y vacía lo elegido en el grupo.
 # `opcs:{pagina}` («Ver más ▸» y «⬅ Volver al inicio», página entera ≥ 1) cambia de página de opciones. Si la elección ya terminó, el bot responde
 # «Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.» y muestra las categorías.

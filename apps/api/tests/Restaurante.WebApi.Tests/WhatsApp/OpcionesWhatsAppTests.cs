@@ -240,6 +240,35 @@ public sealed class OpcionesWhatsAppTests : IDisposable
         Assert.Contains("Total: $240.00", ticket);
     }
 
+    [Fact(DisplayName = "026/RF-13: un toque opc: con el id de una opción de otro restaurante no se elige")]
+    public async Task Un_toque_con_una_opcion_de_otro_restaurante_no_se_elige()
+    {
+        var otro = _fabrica.SembrarRestaurante("Resto B", "resto-b");
+        var grupoB = GrupoModificadores.Crear(otro.Id, new DatosGrupoModificadores("Extra B", 1, 1), Ahora);
+        _fabrica.Grupos.Grupos.Add(grupoB);
+        var opcionB = Opcion(otro.Id, grupoB, "Queso B", 0m, 1);
+
+        await FilaAsync(PaginadorListasWhatsApp.IdAgregar(_platillo.Id));
+        await FilaAsync(PaginadorListasWhatsApp.IdVariante(_grande.Id));
+        var antes = _fabrica.WhatsAppAlmacen.Buzon.Count;
+
+        await FilaAsync(PaginadorListasWhatsApp.IdOpcion(opcionB.Id));
+
+        Assert.Equal(antes + 1, _fabrica.WhatsAppAlmacen.Buzon.Count);
+        var lista = UltimaLista();
+        Assert.Equal("Proteína: Elige 2", lista.Cuerpo);
+        Assert.DoesNotContain(lista.Filas, f => f.Id == PaginadorListasWhatsApp.IdOpcion(opcionB.Id));
+        Assert.Empty(_fabrica.WhatsAppAlmacen.Carritos.SelectMany(c => c.Lineas));
+
+        // La opción ajena no quedó en la elección: dos opciones propias cierran «Proteína» y nada de B llega a la línea.
+        await FilaAsync(PaginadorListasWhatsApp.IdOpcion(_pollo.Id));
+        await FilaAsync(PaginadorListasWhatsApp.IdOpcion(_res.Id));
+        await FilaAsync(PaginadorListasWhatsApp.IdListo);
+        await BotonAsync(PaginadorListasWhatsApp.IdCantidad(_grande.Id, 1));
+        var linea = Assert.Single(Assert.Single(_fabrica.WhatsAppAlmacen.Carritos).Lineas);
+        Assert.Equal([_pollo.Id, _res.Id], linea.OpcionIds.ToArray());
+    }
+
     // ---- lectura del buzón ----
 
     private (string Cuerpo, string Boton, List<(string Id, string Titulo)> Filas) UltimaLista()
