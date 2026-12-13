@@ -123,6 +123,23 @@ public sealed class PedidoRepositoryEnMemoria(
         return Task.FromResult(vencidos.Count);
     }
 
+    private static readonly EstadoPedido[] EstadosConNombreRecordable =
+        [EstadoPedido.Confirmada, EstadoPedido.EnPreparacion, EstadoPedido.ListaParaEntrega, EstadoPedido.Entregada];
+
+    public Task<string?> ObtenerUltimoNombreAsync(Guid restauranteId, string telefono, CancellationToken ct) =>
+        // Como el repositorio real: ignora la sucursal del contexto y acota el restaurante a mano.
+        Task.FromResult(almacen.Pedidos
+            .Where(p => p.RestauranteId == restauranteId && p.TelefonoCliente == telefono
+                && EstadosConNombreRecordable.Contains(p.Estado))
+            .OrderByDescending(p => p.CreadoEn)
+            .Select(p => (string?)p.NombreCliente)
+            .FirstOrDefault());
+
+    public Task<int> ContarDeCanalDesdeAsync(string telefono, CanalPedido canal, DateTimeOffset desde, CancellationToken ct) =>
+        Task.FromResult(almacen.Pedidos.Count(p =>
+            p.RestauranteId == restaurante.RestauranteId && p.SucursalId == sucursal.SucursalId
+            && p.TelefonoCliente == telefono && p.Canal == canal && p.CreadoEn > desde));
+
     /// <summary>Zona que devuelve <see cref="ObtenerZonaHorariaSucursalAsync"/>.</summary>
     public string ZonaHoraria { get; set; } = "America/Mexico_City";
 

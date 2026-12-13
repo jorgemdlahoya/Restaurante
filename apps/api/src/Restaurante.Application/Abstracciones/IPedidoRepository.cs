@@ -26,6 +26,19 @@ public interface IPedidoRepository
     /// </summary>
     Task<IReadOnlyList<Pedido>> ListarActivosAsync(IReadOnlyCollection<EstadoPedido> estados, CancellationToken ct);
 
+    /// <summary>
+    /// Nombre del pedido más reciente (<c>CreadoEn</c> descendente) del teléfono en el restaurante, de cualquier
+    /// sucursal y canal, en <c>Confirmada</c>, <c>EnPreparacion</c>, <c>ListaParaEntrega</c> o <c>Entregada</c>; sin
+    /// pedidos así, <c>null</c>. Ignora el filtro de sucursal (025/RF-02).
+    /// </summary>
+    Task<string?> ObtenerUltimoNombreAsync(Guid restauranteId, string telefono, CancellationToken ct);
+
+    /// <summary>
+    /// Pedidos del teléfono en el canal, en la sucursal del contexto y en cualquier estado, creados estrictamente
+    /// después de <paramref name="desde"/> (025/RF-16).
+    /// </summary>
+    Task<int> ContarDeCanalDesdeAsync(string telefono, CanalPedido canal, DateTimeOffset desde, CancellationToken ct);
+
     /// <summary>Zona horaria (IANA) de la sucursal del contexto.</summary>
     Task<string> ObtenerZonaHorariaSucursalAsync(CancellationToken ct);
 

@@ -823,8 +823,6 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RestauranteId");
-
                     b.HasIndex("SucursalId", "ClaveIdempotencia")
                         .IsUnique()
                         .HasDatabaseName("ix_pedidos_sucursal_clave");
@@ -832,9 +830,15 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("SucursalId", "Estado")
                         .HasDatabaseName("ix_pedidos_sucursal_estado");
 
+                    b.HasIndex("RestauranteId", "TelefonoCliente", "CreadoEn")
+                        .HasDatabaseName("ix_pedidos_restaurante_telefono_creado");
+
                     b.HasIndex("SucursalId", "FechaLocal", "Numero")
                         .IsUnique()
                         .HasDatabaseName("ix_pedidos_sucursal_fecha_numero");
+
+                    b.HasIndex("SucursalId", "TelefonoCliente", "Canal", "CreadoEn")
+                        .HasDatabaseName("ix_pedidos_sucursal_telefono_canal_creado");
 
                     b.ToTable("pedidos", (string)null);
                 });
@@ -1293,6 +1297,17 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("NombreCliente")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("nombre_cliente");
+
+                    b.Property<short>("PasoCierre")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
+                        .HasColumnName("paso_cierre");
+
                     b.Property<Guid>("RestauranteId")
                         .HasColumnType("uuid")
                         .HasColumnName("restaurante_id");
@@ -1315,6 +1330,12 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
                         .HasColumnName("ultimo_mensaje_aplicado");
+
+                    b.Property<int>("VersionResumen")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("version_resumen");
 
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
@@ -1413,6 +1434,10 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                     b.Property<int>("Orden")
                         .HasColumnType("integer")
                         .HasColumnName("orden");
+
+                    b.Property<decimal?>("PrecioMostrado")
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("precio_mostrado");
 
                     b.Property<Guid>("VarianteId")
                         .HasColumnType("uuid")

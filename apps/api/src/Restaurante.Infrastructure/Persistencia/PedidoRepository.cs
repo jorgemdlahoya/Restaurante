@@ -66,6 +66,23 @@ public sealed class PedidoRepository(RestauranteDbContext contexto) : IPedidoRep
             .ToListAsync(ct);
     }
 
+    private static readonly EstadoPedido[] EstadosConNombreRecordable =
+        [EstadoPedido.Confirmada, EstadoPedido.EnPreparacion, EstadoPedido.ListaParaEntrega, EstadoPedido.Entregada];
+
+    public Task<string?> ObtenerUltimoNombreAsync(Guid restauranteId, string telefono, CancellationToken ct) =>
+        // Cualquier sucursal del restaurante: se ignoran los filtros globales y se acota el restaurante a mano.
+        contexto.Pedidos.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.RestauranteId == restauranteId && p.TelefonoCliente == telefono
+                && EstadosConNombreRecordable.Contains(p.Estado))
+            .OrderByDescending(p => p.CreadoEn)
+            .Select(p => (string?)p.NombreCliente)
+            .FirstOrDefaultAsync(ct);
+
+    public Task<int> ContarDeCanalDesdeAsync(string telefono, CanalPedido canal, DateTimeOffset desde, CancellationToken ct) =>
+        // Los filtros globales acotan restaurante y sucursal del contexto.
+        contexto.Pedidos.AsNoTracking()
+            .CountAsync(p => p.TelefonoCliente == telefono && p.Canal == canal && p.CreadoEn > desde, ct);
+
     public Task<string> ObtenerZonaHorariaSucursalAsync(CancellationToken ct) =>
         // Sucursal sólo se filtra por restaurante: la sucursal del contexto se acota por id.
         contexto.Sucursales.AsNoTracking()

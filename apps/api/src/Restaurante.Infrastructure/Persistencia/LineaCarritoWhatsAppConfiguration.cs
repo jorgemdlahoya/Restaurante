@@ -18,6 +18,8 @@ public sealed class LineaCarritoWhatsAppConfiguration : IEntityTypeConfiguration
         builder.Property(l => l.VarianteId).HasColumnName("variante_id").IsRequired();
         builder.Property(l => l.Cantidad).HasColumnName("cantidad").IsRequired();
         builder.Property(l => l.Orden).HasColumnName("orden").IsRequired();
+        // 025: precio unitario que vio el cliente en el resumen final.
+        builder.Property(l => l.PrecioMostrado).HasColumnName("precio_mostrado").HasColumnType("numeric(10,2)");
 
         var opciones = builder.Property(l => l.OpcionIds).HasColumnName("opcion_ids").HasColumnType("uuid[]")
             .HasDefaultValueSql("'{}'").IsRequired();
