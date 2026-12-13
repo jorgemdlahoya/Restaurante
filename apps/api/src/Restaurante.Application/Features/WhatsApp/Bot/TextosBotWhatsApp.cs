@@ -60,6 +60,10 @@ public static class TextosBotWhatsApp
     public static string BotonUsarNombre(string nombre) =>
         TextoWhatsApp.Recortar($"Usar {nombre}", TextoWhatsApp.LimiteTituloBoton);
 
+    /// <summary>Sólo la frase de «Quitamos…», sin la petición del nombre (para el resumen final).</summary>
+    public static string QuitamosSolo(IReadOnlyList<string> platillos) =>
+        $"Quitamos de tu carrito lo que ya no está disponible: {string.Join(", ", platillos)}.";
+
     public static string Quitamos(IReadOnlyList<string> platillos) =>
         $"Quitamos de tu carrito lo que ya no está disponible: {string.Join(", ", platillos)}.\n\n{PeticionNombre}";
 
