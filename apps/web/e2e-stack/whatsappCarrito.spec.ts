@@ -19,6 +19,9 @@ import {
 // el bot pide el nombre; el cierre completo se prueba en whatsappCierre.spec.ts). El bot responde en el buzón simulado
 // (WHATSAPP_MODO_PRUEBAS=true). Los ids de filas y botones se leen del buzón, nunca se construyen.
 
+// Sin ambas variables el webhook responde 404: fallar con un mensaje claro y no saltar en silencio.
+test.beforeAll(exigirVariablesWhatsApp);
+
 test('024/RF-13: el cliente agrega platillos por WhatsApp y ve su carrito', async ({ page, request }) => {
   test.setTimeout(150_000);
   const { phoneNumberId, waId, prefijoMensaje } = identificadores();
