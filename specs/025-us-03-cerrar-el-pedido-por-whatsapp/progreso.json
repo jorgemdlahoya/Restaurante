@@ -56,5 +56,9 @@
       "commit": "cb237b84fe57415145e53cad05f75089b3f15ff5"
     }
   },
-  "aceptadas": {}
+  "aceptadas": {
+    "HU-01": {
+      "fecha": "2026-12-13T14:56:59"
+    }
+  }
 }
