@@ -11,7 +11,6 @@ public static class TextosBotWhatsApp
     public const string BotonCategorias = "Ver categorías";
     public const string BotonPlatillos = "Ver platillos";
     public const string BotonAgregar = "Agregar";
-    public const string NoSePuedePedir = "Este platillo aún no se puede pedir por WhatsApp.";
     public const string CuerpoBotonesDetalle = "¿Qué quieres hacer?";
     /// <summary>Ayuda (024/RF-21: reemplaza la de la 023/RF-13).</summary>
     public const string Ayuda =

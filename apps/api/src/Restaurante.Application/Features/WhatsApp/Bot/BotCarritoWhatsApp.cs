@@ -23,7 +23,7 @@ public sealed class BotCarritoWhatsApp(
     {
         conversacion.DejarDeEsperar();
         var platillo = menu.Categorias.SelectMany(c => c.Platillos).FirstOrDefault(p => p.Id == platilloId);
-        var pedibles = platillo is { SePuedePedir: true } ? platillo.VariantesPedibles : [];
+        var pedibles = platillo?.Variantes ?? [];
         if (pedibles.Count == 0)
         {
             await EnviarNoDisponibleAsync(mensaje, menu, ct);
@@ -57,7 +57,7 @@ public sealed class BotCarritoWhatsApp(
         MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, Guid varianteId, VistaMenuWhatsApp menu, CancellationToken ct)
     {
         conversacion.DejarDeEsperar();
-        if (!EsPedible(menu, varianteId))
+        if (!EstaALaVenta(menu, varianteId))
         {
             await EnviarNoDisponibleAsync(mensaje, menu, ct);
             return;
@@ -78,7 +78,7 @@ public sealed class BotCarritoWhatsApp(
         }
 
         conversacion.DejarDeEsperar();
-        if (!EsPedible(menu, varianteId))
+        if (!EstaALaVenta(menu, varianteId))
         {
             await EnviarNoDisponibleAsync(mensaje, menu, ct);
             return;
@@ -209,9 +209,8 @@ public sealed class BotCarritoWhatsApp(
     public Task EnviarCategoriasAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, CancellationToken ct) =>
         EnviarAsync(mensaje, ListaCategoriasWhatsApp.Mensaje(menu, 1), ct);
 
-    private static bool EsPedible(VistaMenuWhatsApp menu, Guid varianteId) =>
-        menu.Categorias.SelectMany(c => c.Platillos)
-            .Any(p => p.SePuedePedir && p.Variantes.Any(v => v.Id == varianteId && v.Pedible));
+    private static bool EstaALaVenta(VistaMenuWhatsApp menu, Guid varianteId) =>
+        menu.Categorias.SelectMany(c => c.Platillos).Any(p => p.Variantes.Any(v => v.Id == varianteId));
 
     private async Task PreguntarCantidadAsync(
         MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, Guid varianteId, string cuerpo, CancellationToken ct)

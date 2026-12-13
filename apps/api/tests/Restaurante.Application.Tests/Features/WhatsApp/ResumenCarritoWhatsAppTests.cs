@@ -43,7 +43,7 @@ public class ResumenCarritoWhatsAppTests
     }
 
     private static VarianteWhatsApp EnMenu(Variante v, decimal? precio = null) =>
-        new(v.Id, v.Nombre, precio ?? v.Precio, true);
+        new(v.Id, v.Nombre, precio ?? v.Precio);
 
     private static VistaMenuWhatsApp Menu(params (Platillo Platillo, VarianteWhatsApp[] Variantes)[] platillos) =>
         new([new CategoriaWhatsApp(Guid.NewGuid(), "Cat", null, platillos.Select(p => new PlatilloWhatsApp(

@@ -42,10 +42,9 @@ public class BotCarritoWhatsAppTests
     private static VistaMenuWhatsApp Menu(params PlatilloWhatsApp[] platillos) =>
         new([new CategoriaWhatsApp(Guid.NewGuid(), "Cat", null, platillos)]);
 
-    private static PlatilloWhatsApp EnMenu(
-        Platillo p, IEnumerable<Variante> variantes, Func<Variante, bool>? pedible = null, bool exigeGrupo = false) =>
+    private static PlatilloWhatsApp EnMenu(Platillo p, IEnumerable<Variante> variantes) =>
         new(p.Id, p.CategoriaId, p.Nombre, null, null, [],
-            variantes.Select(v => new VarianteWhatsApp(v.Id, v.Nombre, v.Precio, pedible?.Invoke(v) ?? true)).ToList(), exigeGrupo);
+            variantes.Select(v => new VarianteWhatsApp(v.Id, v.Nombre, v.Precio)).ToList());
 
     private MensajeEntranteWhatsApp Mensaje() =>
         MensajeEntranteWhatsApp.Crear(
@@ -58,22 +57,25 @@ public class BotCarritoWhatsAppTests
     private Task Agregar(Variante v, int cantidad, VistaMenuWhatsApp menu, MensajeEntranteWhatsApp? m = null) =>
         _bot.AgregarAsync(m ?? Mensaje(), _conversacion, v.Id, cantidad, menu, CancellationToken.None);
 
-    [Fact(DisplayName = "024/RF-03: Agregar en un platillo con Regular y Grande responde la lista de tamaños con precio; una variante que exige modificadores no aparece")]
+    [Fact(DisplayName = "026/RF-02: la lista de tamaños incluye la variante con grupo obligatorio, en el orden del menú y con su precio")]
     public async Task ListaDeTamanos()
     {
         var (pozole, v) = Crear("Pozole", ("Regular", 90m), ("Grande", 120m), ("Familiar", 200m));
-        var menu = Menu(EnMenu(pozole, v, x => x.Nombre != "Familiar"));
+        var menu = Menu(EnMenu(pozole, v));
 
         await _bot.ElegirAgregarAsync(Mensaje(), _conversacion, pozole.Id, menu, CancellationToken.None);
 
         var lista = Assert.IsType<MensajeSalienteWhatsApp.Lista>(Ultimo);
         Assert.Equal("¿Qué tamaño quieres?", lista.Cuerpo);
         Assert.Equal("Ver tamaños", lista.TextoBoton);
-        Assert.Equal(2, lista.Filas.Count);
+        Assert.Equal(3, lista.Filas.Count);
         Assert.Equal(PaginadorListasWhatsApp.IdVariante(v[0].Id), lista.Filas[0].Id);
         Assert.Equal("Regular", lista.Filas[0].Titulo);
         Assert.Equal("$90.00", lista.Filas[0].Descripcion);
         Assert.Equal("Grande", lista.Filas[1].Titulo);
+        Assert.Equal(PaginadorListasWhatsApp.IdVariante(v[2].Id), lista.Filas[2].Id);
+        Assert.Equal("Familiar", lista.Filas[2].Titulo);
+        Assert.Equal("$200.00", lista.Filas[2].Descripcion);
         Assert.Null(_conversacion.VarianteEnEspera);
     }
 
@@ -228,12 +230,12 @@ public class BotCarritoWhatsAppTests
         Assert.Null(_conversacion.VarianteEnEspera);
     }
 
-    [Fact(DisplayName = "024/RF-11: una variante que pasó a exigir modificadores o agr: de un platillo que dejó de venderse responde no disponible")]
-    public async Task NoPedibleYPlatilloRetirado()
+    [Fact(DisplayName = "024/RF-11: agr: de un platillo que dejó de venderse o una variante fuera del menú responde no disponible")]
+    public async Task PlatilloRetirado()
     {
         var (pozole, v) = Crear("Pozole", ("Regular", 90m));
         var (agua, a) = Crear("Agua", ("Regular", 30m));
-        var menu = Menu(EnMenu(pozole, v, _ => false), EnMenu(agua, a));
+        var menu = Menu(EnMenu(agua, a));
 
         await _bot.ElegirAgregarAsync(Mensaje(), _conversacion, pozole.Id, menu, CancellationToken.None);
         Assert.Equal("Eso ya no está disponible.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[^2]).Cuerpo);

@@ -282,13 +282,12 @@ public sealed class BotMenuWhatsApp(
                 }
 
                 await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(DetallePlatilloWhatsApp.Texto(encontrado)), ct);
-                var botones = new List<BotonRespuesta>();
-                if (encontrado.SePuedePedir)
+                var botones = new List<BotonRespuesta>
                 {
-                    botones.Add(new BotonRespuesta(
+                    new(
                         PaginadorListasWhatsApp.IdAgregar(encontrado.Id),
-                        TextoWhatsApp.Recortar(TextosBotWhatsApp.BotonAgregar, TextoWhatsApp.LimiteTituloBoton)));
-                }
+                        TextoWhatsApp.Recortar(TextosBotWhatsApp.BotonAgregar, TextoWhatsApp.LimiteTituloBoton)),
+                };
 
                 botones.Add(new BotonRespuesta(
                     $"plas:{encontrado.CategoriaId:N}:1",
@@ -298,9 +297,7 @@ public sealed class BotMenuWhatsApp(
                     TextoWhatsApp.Recortar(TextosBotWhatsApp.BotonCategorias, TextoWhatsApp.LimiteTituloBoton)));
                 await EnviarAsync(
                     mensaje,
-                    new MensajeSalienteWhatsApp.Botones(
-                        encontrado.SePuedePedir ? TextosBotWhatsApp.CuerpoBotonesDetalle : TextosBotWhatsApp.NoSePuedePedir,
-                        botones),
+                    new MensajeSalienteWhatsApp.Botones(TextosBotWhatsApp.CuerpoBotonesDetalle, botones),
                     ct);
                 return encontrado.CategoriaId;
             default:
