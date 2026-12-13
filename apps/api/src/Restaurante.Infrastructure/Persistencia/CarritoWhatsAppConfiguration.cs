@@ -21,6 +21,13 @@ public sealed class CarritoWhatsAppConfiguration : IEntityTypeConfiguration<Carr
         builder.Property(c => c.Telefono).HasColumnName("telefono").HasMaxLength(13).IsRequired();
         builder.Property(c => c.UltimoCambio).HasColumnName("ultimo_cambio").IsRequired();
         builder.Property(c => c.UltimoMensajeAplicado).HasColumnName("ultimo_mensaje_aplicado").HasMaxLength(128);
+
+        // 025: estado del cierre del pedido.
+        builder.Property(c => c.PasoCierre).HasColumnName("paso_cierre").HasConversion<short>().HasDefaultValue(PasoCierreWhatsApp.Ninguno)
+            .IsRequired();
+        builder.Property(c => c.NombreCliente).HasColumnName("nombre_cliente").HasMaxLength(80);
+        builder.Property(c => c.VersionResumen).HasColumnName("version_resumen").HasDefaultValue(0).IsRequired();
+
         builder.Property<uint>("xmin").IsRowVersion();
 
         builder.HasMany(c => c.Lineas).WithOne().HasForeignKey(l => l.CarritoId).OnDelete(DeleteBehavior.Cascade);

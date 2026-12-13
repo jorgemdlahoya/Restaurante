@@ -403,4 +403,9 @@ fallo de una vuelta se registra y no lo detiene).
 - **`WEB_PUBLIC_URL`**: URL pública de la web para el aviso de privacidad del bot; si falta, el primer origen de `CORS_ALLOWED_ORIGINS`.
 - **Carrito de WhatsApp** (024): pedido en construcción de un teléfono con una sucursal (`CarritoWhatsApp` + líneas). Se agrega desde el detalle del platillo con
   `Agregar` (`agr:`), eligiendo variante (`var:`, lista de máx. 10) y cantidad (`cant:{variante}:{n}` o un número escrito del 1 al 99). Tope de 99 por línea y
-  20 líneas; caduca a las 2 h del último cambio. `CARRITO`/`Ver carrito` lo muestran, `TERMINAR` avisa que el cierre llegará pronto y `CANCELAR` lo vacía.
+  20 líneas; caduca a las 2 h del último cambio. `CARRITO`/`Ver carrito` lo muestran, `TERMINAR` inicia el cierre (025) y `CANCELAR` lo vacía.
+- **Cierre por WhatsApp** (025): `Terminar pedido` pide el nombre (botón `Usar {nombre}`, id `usar-nombre`, si hay uno recordado), muestra el **resumen final** y, al tocar
+  `Confirmar pedido` (id `confirmar:{carritoId:N}:{version}`), registra el pedido `Confirmada` con canal `WhatsAppBot` y envía el ticket «✅ Pedido #N confirmado». Llega a Caja
+  con la etiqueta «WhatsApp». Máximo 3 pedidos por hora por teléfono; margen de 30 min antes del cierre de la sucursal.
+- **Resumen final** (WhatsApp, 025): texto `🧾 Tu pedido en {sucursal}:` con líneas, `Total`, `IVA incluido`, `Pago al recoger en caja.`, nombre y aviso de privacidad, más un mensaje
+  de botones `Confirmar pedido` · `Agregar más`. Lleva una versión (`VersionResumen`): el «Confirmar» de un resumen anterior ya no está vigente.

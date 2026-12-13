@@ -26,5 +26,12 @@ public sealed class LineaCarritoWhatsApp
     /// <summary>Posición de inserción en el carrito (base 0).</summary>
     public int Orden { get; private set; }
 
+    /// <summary>Precio unitario que vio el cliente en el resumen final (025/RF-05); null si no hay resumen.</summary>
+    public decimal? PrecioMostrado { get; private set; }
+
     internal void Sumar(int cantidad) => Cantidad += cantidad;
+
+    internal void FijarPrecioMostrado(decimal? precio) => PrecioMostrado = precio;
+
+    internal void FijarOrden(int orden) => Orden = orden;
 }

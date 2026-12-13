@@ -24,6 +24,10 @@ public abstract record SeleccionLista
     public sealed record VerCarrito : SeleccionLista;
 
     public sealed record Terminar : SeleccionLista;
+
+    public sealed record UsarNombre : SeleccionLista;
+
+    public sealed record Confirmar(Guid CarritoId, int Version) : SeleccionLista;
 }
 
 /// <summary>Reparte categorías y platillos en listas de a lo más 10 filas, con filas de navegación.</summary>
@@ -35,6 +39,7 @@ public static class PaginadorListasWhatsApp
 
     public const string IdVerCarrito = "carrito";
     public const string IdTerminar = "terminar";
+    public const string IdUsarNombre = "usar-nombre";
 
     private const int MaximoFilas = 10;
     private const int ConVerMas = 9;
@@ -89,6 +94,9 @@ public static class PaginadorListasWhatsApp
     public static string IdCantidad(Guid varianteId, int cantidad) =>
         $"cant:{varianteId:N}:{cantidad.ToString(CultureInfo.InvariantCulture)}";
 
+    public static string IdConfirmar(Guid carritoId, int version) =>
+        $"confirmar:{carritoId:N}:{version.ToString(CultureInfo.InvariantCulture)}";
+
     public static bool TryLeerId(string id, out SeleccionLista? seleccion)
     {
         seleccion = null;
@@ -115,6 +123,12 @@ public static class PaginadorListasWhatsApp
             return true;
         }
 
+        if (id == IdUsarNombre)
+        {
+            seleccion = new SeleccionLista.UsarNombre();
+            return true;
+        }
+
         switch (id.Split(':'))
         {
             case ["cat", var guid] when TryGuid(guid, out var cat):
@@ -137,6 +151,9 @@ public static class PaginadorListasWhatsApp
                 return true;
             case ["cant", var guid, var n] when TryGuid(guid, out var elegida) && TryCantidad(n, out var cantidad):
                 seleccion = new SeleccionLista.CantidadElegida(elegida, cantidad);
+                return true;
+            case ["confirmar", var guid, var v] when TryGuid(guid, out var carrito) && TryPagina(v, out var version):
+                seleccion = new SeleccionLista.Confirmar(carrito, version);
                 return true;
             default:
                 return false;

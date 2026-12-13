@@ -46,6 +46,12 @@ public sealed class PedidoConfiguration : IEntityTypeConfiguration<Pedido>
         // 016: la carrera confirmar/expirar se resuelve con concurrencia optimista sobre xmin (columna de sistema).
         builder.Property<uint>("xmin").IsRowVersion();
 
+        // 025: límite por hora y nombre recordado, ambos por teléfono.
+        builder.HasIndex(p => new { p.SucursalId, p.TelefonoCliente, p.Canal, p.CreadoEn })
+            .HasDatabaseName("ix_pedidos_sucursal_telefono_canal_creado");
+        builder.HasIndex(p => new { p.RestauranteId, p.TelefonoCliente, p.CreadoEn })
+            .HasDatabaseName("ix_pedidos_restaurante_telefono_creado");
+
         builder.HasIndex(p => new { p.SucursalId, p.ClaveIdempotencia }).IsUnique().HasDatabaseName(IndiceClave);
         builder.HasIndex(p => new { p.SucursalId, p.FechaLocal, p.Numero }).IsUnique()
             .HasDatabaseName("ix_pedidos_sucursal_fecha_numero");

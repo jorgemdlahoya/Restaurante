@@ -970,5 +970,22 @@ pedibles el bot ofrece la lista «¿Qué tamaño quieres?» (filas `var:{variant
 (`cant:{varianteId}:{n}`) o un número escrito del 1 al 99 (también `uno` … `diez`). Agregar la misma variante suma a su línea. Límites: 99 por línea
 (`MaximoPorLinea`), 20 líneas distintas (`MaximoLineas`) y vigencia de 2 h desde el último cambio (`UltimoCambio`; sólo agregar lo cambia). `CARRITO` o el botón
 `Ver carrito` muestran el resumen (`ResumenCarritoWhatsApp`: `{cantidad}x {platillo} · {subtotal}`, `ya no disponible` si dejó de venderse, y `Total`);
-`TERMINAR` o `Terminar pedido` agregan «El cierre de pedidos por WhatsApp estará disponible muy pronto.» (aún no se genera el pedido); `CANCELAR` lo vacía.
+`TERMINAR` o `Terminar pedido` inician el cierre por WhatsApp (feature 025, más abajo); `CANCELAR` lo vacía.
 `PurgarCarritosWhatsAppCommand` borra los caducados desde el procesador de la bandeja. Los registros nunca llevan el teléfono completo ni el contenido del carrito.
+
+## Cierre por WhatsApp (feature 025)
+
+Cierre por WhatsApp: tramo final de la conversación con el que el cliente convierte su carrito en un pedido confirmado. `Terminar pedido` (o `TERMINAR`) pide el nombre
+(«Para identificar tu pedido al recogerlo, por favor escribe tu nombre.»); si el teléfono ya tiene un nombre recordado (el del carrito o el de su pedido más reciente
+confirmado) se ofrece el botón `Usar {nombre}` (id `usar-nombre`). Un nombre inválido se vuelve a pedir («Escribe tu nombre con letras, de 3 a 80 caracteres.»). Antes de pedirlo se
+quitan las líneas que ya no están disponibles y se avisa cuáles. Con el nombre, el bot manda el **resumen final** y los botones `Confirmar pedido` (id
+`confirmar:{carritoId:N}:{version}`, versión entera ≥ 1) y `Agregar más` (`volver:cats`). Cada resumen nuevo sube `VersionResumen`: el botón `Confirmar pedido` de un
+resumen anterior responde «Ese resumen ya no está vigente.» y no registra nada. Si cambió un precio o una línea dejó de venderse, el bot avisa «Tu pedido cambió:» y manda el
+resumen nuevo. Al confirmar se registra el pedido ya `Confirmada`, con canal `WhatsAppBot`, y el cliente recibe el ticket «✅ Pedido #N confirmado»; el pedido llega al tablero
+de Caja con la etiqueta «WhatsApp» y a la impresión. Límites: la sucursal debe estar abierta con margen de 30 min (`AtencionWhatsApp`), tener el aviso de privacidad y el
+cliente puede hacer hasta 3 pedidos por hora (si no, «Ya hiciste varios pedidos en la última hora…»).
+
+Resumen final: mensaje de texto `🧾 Tu pedido en {sucursal}:` con una línea `{cantidad}x {platillo} · {subtotal}` por platillo, `Total`, `IVA incluido` (`FormatoMonto.IvaIncluido`),
+`Pago al recoger en caja.`, `A nombre de: {nombre}` y el enlace del Aviso de Privacidad; los botones van en un mensaje aparte («¿Qué quieres hacer?») porque un resumen
+largo no cabe en el cuerpo de un mensaje de botones (1024 caracteres). Los precios y la disponibilidad se calculan con `ConstructorMenuOfrecido` y `ValidadorPedido`, no con
+lo que el cliente vio antes. Los registros nunca llevan el teléfono, el nombre ni el contenido del pedido.

@@ -227,4 +227,48 @@ public class PaginadorListasWhatsAppTests
             Assert.Null(sel);
         }
     }
+
+    [Fact(DisplayName = "025/RF-02: el id usar-nombre se lee como UsarNombre")]
+    public void TryLeerId_usarNombre()
+    {
+        Assert.Equal("usar-nombre", PaginadorListasWhatsApp.IdUsarNombre);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId("usar-nombre", out var sel));
+        Assert.IsType<SeleccionLista.UsarNombre>(sel);
+    }
+
+    [Fact(DisplayName = "025/RF-07: IdConfirmar(id, 3) produce confirmar:{N}:3 y se lee como Confirmar(id, 3)")]
+    public void TryLeerId_confirmar()
+    {
+        var id = Guid.NewGuid();
+
+        Assert.Equal($"confirmar:{id:N}:3", PaginadorListasWhatsApp.IdConfirmar(id, 3));
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(PaginadorListasWhatsApp.IdConfirmar(id, 3), out var sel));
+        Assert.Equal(new SeleccionLista.Confirmar(id, 3), sel);
+    }
+
+    [Fact(DisplayName = "025/RF-11: confirmar con versión 0, negativa, no numérica, ausente, guid inválido o segmentos de más no se reconoce")]
+    public void TryLeerId_confirmarMalFormado()
+    {
+        var id = Guid.NewGuid();
+
+        foreach (var malo in new[]
+        {
+            $"confirmar:{id:N}:0", $"confirmar:{id:N}:-1", $"confirmar:{id:N}:+1", $"confirmar:{id:N}:x", $"confirmar:{id:N}",
+            "confirmar:xyz:1", $"confirmar:{id:N}:1:2", $"confirmar:{id:N}:", "usar-nombre:1",
+        })
+        {
+            Assert.False(PaginadorListasWhatsApp.TryLeerId(malo, out var sel), malo);
+            Assert.Null(sel);
+        }
+    }
+
+    [Fact(DisplayName = "025/RF-10: el mismo id leído dos veces da el mismo valor")]
+    public void TryLeerId_sinEstado()
+    {
+        var id = PaginadorListasWhatsApp.IdConfirmar(Guid.NewGuid(), 2);
+
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(id, out var primera));
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(id, out var segunda));
+        Assert.Equal(primera, segunda);
+    }
 }

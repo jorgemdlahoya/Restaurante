@@ -150,6 +150,12 @@ public sealed class AccionesTableroConcurrenciaTests(PostgresFixture postgres)
         public Task<IReadOnlyList<Pedido>> ListarActivosAsync(IReadOnlyCollection<EstadoPedido> estados, CancellationToken ct) =>
             real.ListarActivosAsync(estados, ct);
 
+        public Task<string?> ObtenerUltimoNombreAsync(Guid restauranteId, string telefono, CancellationToken ct) =>
+            real.ObtenerUltimoNombreAsync(restauranteId, telefono, ct);
+
+        public Task<int> ContarDeCanalDesdeAsync(string telefono, CanalPedido canal, DateTimeOffset desde, CancellationToken ct) =>
+            real.ContarDeCanalDesdeAsync(telefono, canal, desde, ct);
+
         public Task<string> ObtenerZonaHorariaSucursalAsync(CancellationToken ct) => real.ObtenerZonaHorariaSucursalAsync(ct);
 
         public Task<Restaurante.Application.Features.Impresion.Tickets.DatosTicketSucursal> ObtenerDatosTicketSucursalAsync(CancellationToken ct) =>

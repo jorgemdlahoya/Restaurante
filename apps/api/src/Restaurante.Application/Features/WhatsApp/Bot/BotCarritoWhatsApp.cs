@@ -138,34 +138,6 @@ public sealed class BotCarritoWhatsApp(
             ct);
     }
 
-    /// <summary>
-    /// «Terminar pedido» / TERMINAR (024/RF-15, RF-16): resumen con el aviso de cierre próximo y botones Agregar más ·
-    /// Ver carrito; el carrito se conserva.
-    /// </summary>
-    public async Task TerminarAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, CancellationToken ct)
-    {
-        var vista = await VistaVigenteAsync(mensaje, menu, ct);
-        if (vista is null)
-        {
-            await EnviarVacioAsync(mensaje, menu, ct);
-            return;
-        }
-
-        await EnviarAsync(
-            mensaje,
-            new MensajeSalienteWhatsApp.Texto($"{TextosBotWhatsApp.Resumen(vista)}\n\n{TextosBotWhatsApp.CierreProximo}"),
-            ct);
-        await EnviarAsync(
-            mensaje,
-            new MensajeSalienteWhatsApp.Botones(
-                TextosBotWhatsApp.CuerpoBotonesDetalle,
-                [
-                    new BotonRespuesta("volver:cats", TextosBotWhatsApp.BotonAgregarMas),
-                    new BotonRespuesta(PaginadorListasWhatsApp.IdVerCarrito, TextosBotWhatsApp.BotonVerCarrito),
-                ]),
-            ct);
-    }
-
     /// <summary>CANCELAR (024/RF-19): vacía el carrito, deja de esperar la cantidad y responde con las categorías.</summary>
     public async Task CancelarAsync(
         MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, VistaMenuWhatsApp menu, CancellationToken ct)

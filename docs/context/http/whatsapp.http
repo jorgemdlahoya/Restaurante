@@ -51,10 +51,43 @@ X-Hub-Signature-256: {{signature}}
 
 ### Ver el carrito por texto (024/RF-13). Firmada como la anterior.
 # El texto CARRITO (sin importar mayúsculas ni acentos) responde con «🛒 Tu carrito:», una línea por platillo, «Total: $…» y los botones «Agregar más» y
-# «Terminar pedido»; TERMINAR agrega el aviso de cierre próximo y CANCELAR vacía el carrito. El resultado se lee con la petición del buzón simulado (más arriba).
+# «Terminar pedido»; TERMINAR inicia el cierre (025, más abajo) y CANCELAR vacía el carrito. El resultado se lee con la petición del buzón simulado (más arriba).
 # @name verCarrito
 POST {{baseUrl}}/api/whatsapp/webhook
 Content-Type: application/json
 X-Hub-Signature-256: {{signature}}
 
 {"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO3","timestamp":"1893456120","type":"text","text":{"body":"CARRITO"}}]}}]}]}
+
+
+### Terminar el pedido (025/RF-01). Firmada como la anterior.
+# El botón «Terminar pedido» (id `terminar`, que el bot manda en el resumen del carrito) o el texto TERMINAR inician el cierre. El bot responde «Para identificar tu pedido al
+# recogerlo, por favor escribe tu nombre.»; si el teléfono ya tiene un nombre recordado, la petición lleva el botón «Usar {nombre}» (id `usar-nombre`).
+# @name terminarPedido
+POST {{baseUrl}}/api/whatsapp/webhook
+Content-Type: application/json
+X-Hub-Signature-256: {{signature}}
+
+{"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO4","timestamp":"1893456180","type":"text","text":{"body":"TERMINAR"}}]}}]}]}
+
+### Dar el nombre (025/RF-03, RF-05). Firmada como la anterior.
+# Mientras el bot espera el nombre, el siguiente mensaje de TEXTO se toma como nombre (3 a 80 caracteres con letras; si no, «Escribe tu nombre con letras, de 3 a 80 caracteres.»).
+# El bot responde con el resumen final (🧾 Tu pedido en …, Total, IVA incluido, Pago al recoger en caja., A nombre de y el Aviso de Privacidad) y los botones
+# «Confirmar pedido» y «Agregar más». «Usar {nombre}» (id `usar-nombre`) llega como respuesta de botón y hace lo mismo con el nombre recordado.
+# @name darNombre
+POST {{baseUrl}}/api/whatsapp/webhook
+Content-Type: application/json
+X-Hub-Signature-256: {{signature}}
+
+{"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO5","timestamp":"1893456240","type":"text","text":{"body":"Ana López"}}]}}]}]}
+
+### Confirmar el pedido (025/RF-07, RF-08). Firmada como la anterior.
+# El botón «Confirmar pedido» trae el id `confirmar:{carritoId:N}:{version}` (GUID en formato N y versión entera ≥ 1 del resumen). Léelo del buzón simulado, no lo construyas.
+# Con un resumen vigente se registra el pedido ya confirmado (canal WhatsAppBot) y llega el ticket «✅ Pedido #N confirmado»; el pedido aparece en Caja con la etiqueta «WhatsApp».
+# Con un resumen anterior responde «Ese resumen ya no está vigente.» y no registra nada.
+# @name confirmarPedido
+POST {{baseUrl}}/api/whatsapp/webhook
+Content-Type: application/json
+X-Hub-Signature-256: {{signature}}
+
+{"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO6","timestamp":"1893456300","type":"interactive","interactive":{"type":"button_reply","button_reply":{"id":"confirmar:0123456789abcdef0123456789abcdef:1","title":"Confirmar pedido"}}}]}}]}]}

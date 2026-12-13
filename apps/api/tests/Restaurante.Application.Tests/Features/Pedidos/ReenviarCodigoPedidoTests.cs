@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.Pedidos;
 using Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 using Restaurante.Application.Features.Pedidos.ReenviarCodigoPedido;
 using Restaurante.Application.Features.Pedidos.Verificacion;
@@ -66,8 +67,9 @@ public partial class ReenviarCodigoPedidoTests
         Handler(modoPruebas).Handle(new ReenviarCodigoPedidoCommand(pedidoId ?? _pedido.Id), CancellationToken.None);
 
     private Task<PedidoConfirmadoDto> ConfirmarAsync(string codigo) =>
-        new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, _reloj, new NotificadorTableroEspia(),
-            CreadorTrabajosImpresionDePrueba.SinImpresoras(_reloj), new NotificadorImpresionEspia(), new LoggerGrabador<ConfirmarPedidoWebHandler>())
+        new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, _reloj,
+            CreadorTrabajosImpresionDePrueba.SinImpresoras(_reloj), new AvisosPedidoConfirmado(
+                new NotificadorTableroEspia(), new NotificadorImpresionEspia(), new LoggerGrabador<AvisosPedidoConfirmado>()))
             .Handle(new ConfirmarPedidoWebCommand(_pedido.Id, codigo), CancellationToken.None);
 
     private string UltimoCodigoEnviado() => RegexCodigo().Match(_whatsApp.Mensajes[^1].Texto).Groups[1].Value;

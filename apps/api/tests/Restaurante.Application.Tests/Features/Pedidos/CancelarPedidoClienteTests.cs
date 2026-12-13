@@ -1,4 +1,5 @@
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.Pedidos;
 using Restaurante.Application.Features.Pedidos.CancelarPedidoCliente;
 using Restaurante.Application.Features.Pedidos.ConfirmarPedidoWeb;
 using Restaurante.Application.Features.Pedidos.ObtenerPedidoPublico;
@@ -120,8 +121,9 @@ public sealed class CancelarPedidoClienteTests
         await CancelarAsync();
 
         var confirmar = await Assert.ThrowsAsync<ConflictoException>(() =>
-            new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, _reloj, _notificador,
-                CreadorTrabajosImpresionDePrueba.SinImpresoras(_reloj), new NotificadorImpresionEspia(), new LoggerGrabador<ConfirmarPedidoWebHandler>())
+            new ConfirmarPedidoWebHandler(_pedidos, _verificaciones, _reloj,
+                CreadorTrabajosImpresionDePrueba.SinImpresoras(_reloj), new AvisosPedidoConfirmado(
+                    _notificador, new NotificadorImpresionEspia(), new LoggerGrabador<AvisosPedidoConfirmado>()))
                 .Handle(new ConfirmarPedidoWebCommand(_pedido.Id, "4821"), CancellationToken.None));
         var servicio = new ServicioCodigoPedido(
             _whatsApp, _verificaciones, _sucursales, _restaurantes, _reloj, new LoggerGrabador<ServicioCodigoPedido>());

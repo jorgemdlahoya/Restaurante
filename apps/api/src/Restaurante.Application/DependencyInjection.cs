@@ -39,12 +39,16 @@ public static class DependencyInjection
         services.AddScoped<ComprobadorUnicidadOpcion>();
         services.AddScoped<ConstructorMenuOfrecido>();
         services.AddScoped<Features.WhatsApp.Bot.MenuWhatsApp>();
+        services.AddScoped<Features.WhatsApp.Bot.AtencionWhatsApp>();
         services.AddScoped<Features.WhatsApp.Bot.BotMenuWhatsApp>();
         services.AddScoped<Features.WhatsApp.Bot.ResumenCarritoWhatsApp>();
+        services.AddScoped<Features.WhatsApp.Bot.ResumenFinalWhatsApp>();
         services.AddScoped<Features.WhatsApp.Bot.BotCarritoWhatsApp>();
+        services.AddScoped<Features.WhatsApp.Bot.BotCierreWhatsApp>();
         services.AddSingleton(whatsApp ?? new Features.WhatsApp.Bot.OpcionesWhatsApp(string.Empty));
         services.AddScoped<ServicioCodigoPedido>();
         services.AddScoped<Features.Impresion.CreadorTrabajosImpresion>();
+        services.AddScoped<Features.Pedidos.AvisosPedidoConfirmado>();
         services.AddScoped<Features.Tablero.Acciones.AccionTablero>();
         services.AddSingleton(verificacion ?? new OpcionesVerificacion(ModoPruebas: false));
 

@@ -1,4 +1,7 @@
 using Restaurante.Application.Features.Impresion.Tickets;
+using Restaurante.Application.Features.WhatsApp.Mensajes;
+using Restaurante.Domain.Menu;
+using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.Application.Features.WhatsApp.Bot;
 
@@ -42,7 +45,62 @@ public static class TextosBotWhatsApp
     public const string BotonTerminar = "Terminar pedido";
     public const string CarritoVacio = "Tu carrito está vacío.";
     public const string Cancelado = "Listo, vacié tu carrito.";
-    public const string CierreProximo = "El cierre de pedidos por WhatsApp estará disponible muy pronto.";
+
+    // ---- Cierre del pedido (025) ----
+
+    public const string PeticionNombre = "Para identificar tu pedido al recogerlo, por favor escribe tu nombre.";
+    public const string NombreInvalido = "Escribe tu nombre con letras, de 3 a 80 caracteres.";
+    public const string BotonConfirmar = "Confirmar pedido";
+    public const string NoVigente = "Ese resumen ya no está vigente.";
+    public const string SinAviso = "Por ahora no podemos recibir pedidos por WhatsApp. Escríbenos más tarde.";
+    public const string Limite = "Ya hiciste varios pedidos en la última hora. Si necesitas algo más, llama a la sucursal.";
+    public const string CarritoQuedoVacio = "Tu carrito quedó vacío.";
+
+    public static string BotonUsarNombre(string nombre) =>
+        TextoWhatsApp.Recortar($"Usar {nombre}", TextoWhatsApp.LimiteTituloBoton);
+
+    /// <summary>Sólo la frase de «Quitamos…», sin la petición del nombre (para el resumen final).</summary>
+    public static string QuitamosSolo(IReadOnlyList<string> platillos) =>
+        $"Quitamos de tu carrito lo que ya no está disponible: {string.Join(", ", platillos)}.";
+
+    public static string Quitamos(IReadOnlyList<string> platillos) =>
+        $"Quitamos de tu carrito lo que ya no está disponible: {string.Join(", ", platillos)}.\n\n{PeticionNombre}";
+
+    public static string ResumenFinal(string sucursal, VistaCarrito vista, string nombre, string urlAviso)
+    {
+        var lineas = vista.Lineas.Select(l => $"{l.Cantidad}x {l.Descripcion} · {FormatoMonto.Formatear(l.Subtotal ?? 0m)}");
+        return $"🧾 Tu pedido en {sucursal}:\n{string.Join('\n', lineas)}\n" +
+               $"Total: {FormatoMonto.Formatear(vista.Total)}\nIVA incluido: {FormatoMonto.Formatear(FormatoMonto.IvaIncluido(vista.Total))}\n" +
+               $"Pago al recoger en caja.\nA nombre de: {nombre}\nAl confirmar aceptas nuestro Aviso de Privacidad: {urlAviso}";
+    }
+
+    /// <summary>Línea del ticket: la variante sólo se muestra si no está vacía ni es la regular (regla de <c>GeneradorTicket</c>).</summary>
+    public static string LineaTicket(LineaPedido linea)
+    {
+        var nombre = string.IsNullOrWhiteSpace(linea.NombreVariante) || linea.NombreVariante == Variante.NombreRegular
+            ? linea.NombrePlatillo
+            : $"{linea.NombrePlatillo} ({linea.NombreVariante})";
+        return $"{linea.Cantidad}x {nombre} · {FormatoMonto.Formatear(linea.Subtotal)}";
+    }
+
+    public static string Ticket(Pedido pedido)
+    {
+        var lineas = pedido.Lineas.OrderBy(l => l.Orden).Select(LineaTicket);
+        return $"✅ Pedido #{pedido.Numero} confirmado\nA nombre de: {pedido.NombreCliente}\n{string.Join('\n', lineas)}\n" +
+               $"Total: {FormatoMonto.Formatear(pedido.Total)}\nIVA incluido: {FormatoMonto.Formatear(FormatoMonto.IvaIncluido(pedido.Total))}\n" +
+               "Pago al recoger en caja.\nTe avisaremos por aquí cuando esté listo para recoger.";
+    }
+
+    public static string CambioQuitado(string platillo) => $"{platillo}: ya no está disponible, lo quitamos.";
+
+    public static string CambioPrecio(string platillo, decimal nuevo, decimal anterior) =>
+        $"{platillo}: ahora {FormatoMonto.Formatear(nuevo)} (antes {FormatoMonto.Formatear(anterior)}).";
+
+    public static string TuPedidoCambio(IReadOnlyList<string> lineas, bool vacio)
+    {
+        var texto = $"Tu pedido cambió:\n{string.Join('\n', lineas)}";
+        return vacio ? $"{texto}\n\n{CarritoQuedoVacio}" : texto;
+    }
 
     public static string TopePorLinea(int actual) =>
         $"No puedes llevar más de 99 de un mismo platillo. Ya tienes {actual} en tu carrito.";

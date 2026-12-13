@@ -34,6 +34,15 @@ public sealed class CarritoWhatsApp : IEntidadDeSucursal
     public string? UltimoMensajeAplicado { get; private set; }
     public IReadOnlyList<LineaCarritoWhatsApp> Lineas => _lineas;
 
+    /// <summary>Paso del cierre del pedido (025/RF-01).</summary>
+    public PasoCierreWhatsApp PasoCierre { get; private set; }
+
+    /// <summary>Nombre dado para el pedido; se conserva al reiniciar el cierre (025/RF-02).</summary>
+    public string? NombreCliente { get; private set; }
+
+    /// <summary>Versión del último resumen final mostrado; 0 al crear (025/RF-05).</summary>
+    public int VersionResumen { get; private set; }
+
     public static CarritoWhatsApp Crear(Guid restauranteId, Guid sucursalId, string telefono, DateTimeOffset ahora)
     {
         TelefonoWhatsApp.ExigirE164(telefono);
@@ -72,6 +81,7 @@ public sealed class CarritoWhatsApp : IEntidadDeSucursal
 
         UltimoCambio = ahora;
         UltimoMensajeAplicado = idMensaje;
+        ReiniciarCierre();
         return resultado;
     }
 
@@ -79,5 +89,45 @@ public sealed class CarritoWhatsApp : IEntidadDeSucursal
     {
         _lineas.Clear();
         UltimoMensajeAplicado = null;
+        ReiniciarCierre();
+    }
+
+    public void EsperarNombre() => PasoCierre = PasoCierreWhatsApp.EsperandoNombre;
+
+    public void DejarDeEsperarNombre()
+    {
+        if (PasoCierre == PasoCierreWhatsApp.EsperandoNombre)
+            PasoCierre = PasoCierreWhatsApp.Ninguno;
+    }
+
+    /// <summary>Guarda el nombre y los precios vistos en el resumen final; incrementa la versión.</summary>
+    public void MostrarResumen(string nombre, IReadOnlyDictionary<Guid, decimal> precios)
+    {
+        ArgumentNullException.ThrowIfNull(nombre);
+        ArgumentNullException.ThrowIfNull(precios);
+
+        NombreCliente = nombre;
+        foreach (var linea in _lineas)
+            linea.FijarPrecioMostrado(precios.TryGetValue(linea.VarianteId, out var precio) ? precio : null);
+        VersionResumen++;
+        PasoCierre = PasoCierreWhatsApp.ResumenMostrado;
+    }
+
+    /// <summary>Vuelve a Ninguno y borra los precios mostrados; conserva el nombre y la versión.</summary>
+    public void ReiniciarCierre()
+    {
+        PasoCierre = PasoCierreWhatsApp.Ninguno;
+        foreach (var linea in _lineas)
+            linea.FijarPrecioMostrado(null);
+    }
+
+    /// <summary>Quita la línea de la variante y reordena; no cambia <see cref="UltimoCambio"/>.</summary>
+    public void Quitar(Guid varianteId)
+    {
+        if (_lineas.RemoveAll(l => l.VarianteId == varianteId) == 0)
+            return;
+
+        for (var i = 0; i < _lineas.Count; i++)
+            _lineas[i].FijarOrden(i);
     }
 }

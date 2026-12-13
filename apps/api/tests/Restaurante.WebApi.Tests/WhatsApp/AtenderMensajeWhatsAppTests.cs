@@ -92,6 +92,57 @@ public sealed class AtenderMensajeWhatsAppTests : IDisposable
         }
     }
 
+    [Fact(DisplayName = "025/RNF-01: el log de atender el nombre y la confirmación no contiene el teléfono, el nombre ni el platillo")]
+    public async Task El_log_del_cierre_no_contiene_telefono_nombre_ni_platillo()
+    {
+        const string Nombre = "Ximena Quiroga";
+        File.WriteAllText(Path.Combine(_fabrica.CarpetaAvisos, "resto-a.json"), Aviso);
+        Entrante("wamid.1", TipoMensajeEntrante.RespuestaBoton, null, PaginadorListasWhatsApp.IdCantidad(_variante.Id, 2), 0);
+        Entrante("wamid.2", TipoMensajeEntrante.Texto, "terminar", null, 1);
+        Entrante("wamid.3", TipoMensajeEntrante.Texto, Nombre, null, 2);
+        Assert.Equal(3, await _procesador.ProcesarVueltaAsync(CancellationToken.None));
+
+        var almacen = _fabrica.WhatsAppAlmacen;
+        var carrito = Assert.Single(almacen.Carritos);
+        Assert.Equal(PasoCierreWhatsApp.ResumenMostrado, carrito.PasoCierre);
+        Entrante(
+            "wamid.4", TipoMensajeEntrante.RespuestaBoton, null,
+            PaginadorListasWhatsApp.IdConfirmar(carrito.Id, carrito.VersionResumen), 3);
+        Assert.Equal(1, await _procesador.ProcesarVueltaAsync(CancellationToken.None));
+
+        // El flujo sí llegó al registro: el pedido existe y el ticket sale con el nombre y el platillo.
+        var pedido = Assert.Single(_fabrica.Pedidos.Pedidos);
+        Assert.Equal(Nombre, pedido.NombreCliente);
+        Assert.Contains(almacen.Buzon, m => Cuerpos(m).Any(c => c.StartsWith($"✅ Pedido #{pedido.Numero} confirmado")
+            && c.Contains(Nombre) && c.Contains(NombrePlatillo)));
+
+        lock (_entradasLog)
+        {
+            Assert.NotEmpty(_entradasLog);
+            Assert.All(_entradasLog, e =>
+            {
+                Assert.DoesNotContain("5511112222", e);
+                Assert.DoesNotContain("Ximena", e);
+                Assert.DoesNotContain("Quiroga", e);
+                Assert.DoesNotContain(NombrePlatillo, e);
+                Assert.DoesNotContain("Pozole", e);
+                Assert.DoesNotContain("Tu pedido", e);
+            });
+        }
+    }
+
+    private const string Aviso = """
+        {
+          "version": "2026-11-10",
+          "fechaActualizacion": "2026-11-10",
+          "titulo": "Aviso de privacidad",
+          "responsable": { "razonSocial": "Resto A SA", "domicilio": "Calle 1", "correoContacto": "p@resto-a.mx" },
+          "secciones": [ { "titulo": "Datos", "parrafos": ["Uno"] } ],
+          "textoConsentimiento": "Acepto",
+          "textoBienvenidaWhatsApp": "Hola"
+        }
+        """;
+
     private static IEnumerable<string> Cuerpos(MensajeBuzonWhatsApp mensaje)
     {
         using var json = JsonDocument.Parse(mensaje.Contenido);
