@@ -198,6 +198,15 @@ public sealed class BotCarritoWhatsApp(
             mensaje, conversacion, varianteId, TextosBotWhatsApp.CantidadInvalida, ct,
             eleccion is { EsperandoCantidad: true } && eleccion.VarianteId == varianteId ? eleccion.Opciones : []);
 
+    /// <summary>
+    /// Pregunta la cantidad al terminar los grupos (026/RF-07): conserva las opciones que
+    /// <see cref="BotOpcionesWhatsApp"/> dejó en la conversación y sigue esperando la cantidad.
+    /// </summary>
+    public Task PedirCantidadAsync(
+        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, Guid varianteId, CancellationToken ct) =>
+        PreguntarCantidadAsync(
+            mensaje, conversacion, varianteId, TextosBotWhatsApp.PreguntaCantidad, ct, conversacion.OpcionesElegidas.ToList());
+
     private static bool TieneGrupos(VarianteOfrecida variante) => variante.Grupos.Any(g => g.Opciones.Count > 0);
 
     /// <summary>Opciones en orden canónico: grupos como los trae el menú y, dentro, el orden de sus opciones; las desconocidas al final.</summary>
