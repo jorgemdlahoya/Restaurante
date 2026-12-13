@@ -461,6 +461,28 @@ public class BotCarritoWhatsAppTests
         Assert.Empty(_carritos.Carritos);
     }
 
+    [Fact(DisplayName = "026/RF-16: el total de la confirmación es (precio de la variante + extras de dos opciones de grupos distintos, una gratis) × cantidad")]
+    public async Task PrecioDeLaLineaIncluyeLosExtras()
+    {
+        var (combinado, v) = Crear("Combinado", ("Regular", 100m));
+        var guisos = Grupo(combinado, "Guisos", 1, 1, ("Tinga", 0m), ("Mole", 12.50m));
+        var salsa = Grupo(combinado, "Salsa", 1, 1, ("Verde", 0m), ("Roja", 7.50m));
+        var menu = Menu(EnMenu(combinado, v));
+        EsperarConOpciones(v[0].Id, IdOpcion(guisos, "Mole"), IdOpcion(salsa, "Roja"));
+
+        await Agregar(v[0], 3, menu);
+
+        // (100 + 12.50 + 7.50) × 3 = 360
+        Assert.Equal("3x Combinado agregado. Tu carrito: 3 artículos · $360.00", Botones(Ultimo).Cuerpo);
+
+        EsperarConOpciones(v[0].Id, IdOpcion(guisos, "Tinga"), IdOpcion(salsa, "Verde"));
+        await Agregar(v[0], 2, menu);
+
+        // La opción gratis suma 0: 360 + (100 + 0 + 0) × 2 = 560
+        Assert.Equal(2, _carritos.Carritos.Single().Lineas.Count);
+        Assert.Equal("2x Combinado agregado. Tu carrito: 5 artículos · $560.00", Botones(Ultimo).Cuerpo);
+    }
+
     [Fact(DisplayName = "026/RF-03: elegir el tamaño de una variante con grupos manda la lista del primer grupo en lugar de preguntar la cantidad")]
     public async Task ElegirVarianteEmpiezaLosGrupos()
     {
