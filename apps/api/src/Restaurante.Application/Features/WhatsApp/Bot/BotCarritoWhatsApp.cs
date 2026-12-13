@@ -82,15 +82,22 @@ public sealed class BotCarritoWhatsApp(
     {
         var ofrecido = await constructor.ConstruirAsync(ct);
         var conGrupos = ofrecido.Variantes.TryGetValue(varianteId, out var variante) && TieneGrupos(variante);
-        if (!conGrupos || await YaAplicadoAsync(mensaje, ct))
+        if (await YaAplicadoAsync(mensaje, ct))
         {
             await AgregarAsync(mensaje, conversacion, varianteId, [], cantidad, menu, ct);
             return;
         }
 
+        // Con una elección esperando la cantidad de esta variante, sus opciones se validan aunque ya no haya grupos (RF-13).
         if (eleccion is { EsperandoCantidad: true } && eleccion.VarianteId == varianteId)
         {
             await AgregarAsync(mensaje, conversacion, varianteId, eleccion.Opciones, cantidad, menu, ct);
+            return;
+        }
+
+        if (!conGrupos)
+        {
+            await AgregarAsync(mensaje, conversacion, varianteId, [], cantidad, menu, ct);
             return;
         }
 
@@ -192,7 +199,7 @@ public sealed class BotCarritoWhatsApp(
         EleccionWhatsApp? eleccion = null) =>
         PreguntarCantidadAsync(
             mensaje, conversacion, varianteId, TextosBotWhatsApp.CantidadInvalida, ct,
-            eleccion is not null && eleccion.VarianteId == varianteId ? eleccion.Opciones : []);
+            eleccion is { EsperandoCantidad: true } && eleccion.VarianteId == varianteId ? eleccion.Opciones : []);
 
     private static bool TieneGrupos(VarianteOfrecida variante) => variante.Grupos.Any(g => g.Opciones.Count > 0);
 

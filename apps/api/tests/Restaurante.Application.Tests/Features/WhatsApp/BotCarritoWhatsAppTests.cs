@@ -444,6 +444,23 @@ public class BotCarritoWhatsAppTests
         Assert.Empty(_carritos.Carritos);
     }
 
+    [Fact(DisplayName = "026/RF-13: si tras elegir opciones el grupo se desactiva antes de dar la cantidad, no agrega sin opciones: avisa y vuelve a preguntar la cantidad")]
+    public async Task GrupoDesactivadoAntesDeLaCantidad()
+    {
+        var (combinado, v) = Crear("Combinado", ("Regular", 100m));
+        var guisos = Grupo(combinado, "Guisos", 1, 1, ("Tinga", 0m), ("Mole", 10m));
+        var menu = Menu(EnMenu(combinado, v));
+        EsperarConOpciones(v[0].Id, IdOpcion(guisos, "Mole"));
+        guisos.Desactivar();
+
+        await Agregar(v[0], 2, menu);
+
+        Assert.Equal("Eso ya no está disponible.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[^2]).Cuerpo);
+        Assert.Equal("¿Cuántos quieres? Toca un botón o escribe un número del 1 al 99.", Botones(Ultimo).Cuerpo);
+        Assert.Equal(v[0].Id, _conversacion.VarianteEnEspera);
+        Assert.Empty(_carritos.Carritos);
+    }
+
     [Fact(DisplayName = "026/RF-03: elegir el tamaño de una variante con grupos manda la lista del primer grupo en lugar de preguntar la cantidad")]
     public async Task ElegirVarianteEmpiezaLosGrupos()
     {
