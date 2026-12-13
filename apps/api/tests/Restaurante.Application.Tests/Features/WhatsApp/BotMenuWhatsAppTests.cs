@@ -1151,30 +1151,35 @@ public class BotMenuWhatsAppTests
         Assert.Equal([m.Roja.Id, m.Verde.Id], conversacion.OpcionesElegidas);
     }
 
-    [Fact(DisplayName = "026/RF-12: un toque de opción, Listo o página con la elección esperando la cantidad responde \"Esa elección ya terminó…\"")]
-    public async Task Toque_con_eleccion_esperando_cantidad_responde_terminada()
+    [Fact(DisplayName = "026/RF-10: un doble toque (opción que llena el grupo, Listo, Volver a elegir o página) con la elección esperando la cantidad vuelve a preguntarla y conserva las opciones")]
+    public async Task Doble_toque_con_eleccion_esperando_cantidad_repregunta_y_conserva()
     {
         var m = ConSalsas();
         await EleccionConRojaAsync(m);
+        await Lista(PaginadorListasWhatsApp.IdOpcion(m.Verde.Id));
+        var conversacion = Assert.Single(_conversaciones.Conversaciones);
+
         foreach (var id in new[]
                  {
-                     PaginadorListasWhatsApp.IdOpcion(m.Habanero.Id), PaginadorListasWhatsApp.IdListo, "opcs:2",
+                     PaginadorListasWhatsApp.IdOpcion(m.Verde.Id), PaginadorListasWhatsApp.IdOpcion(m.Habanero.Id),
+                     PaginadorListasWhatsApp.IdListo, PaginadorListasWhatsApp.IdRehacer, "opcs:2",
                  })
         {
-            await Lista(PaginadorListasWhatsApp.IdOpcion(m.Verde.Id));
             _mensajero.Enviados.Clear();
 
             await Lista(id);
 
-            Assert.Equal(TextoEleccionTerminada, UnicoTexto0().Cuerpo);
-            AssertCategorias(_mensajero.Mensajes[1], m.Tacos);
-            Assert.Null(Assert.Single(_conversaciones.Conversaciones).VarianteEnEspera);
+            var botones = Botones(Assert.Single(_mensajero.Mensajes));
+            Assert.Equal("¿Cuántos quieres? Toca un botón o escribe un número del 1 al 99.", botones.Cuerpo);
+            Assert.Null(conversacion.GrupoEnCurso);
+            Assert.Equal(VarianteDe(m.Pastor).Id, conversacion.VarianteEnEspera);
+            Assert.Equal([m.Roja.Id, m.Verde.Id], conversacion.OpcionesElegidas);
             Assert.Empty(_carritos.Carritos);
-
-            await Lista($"agr:{m.Pastor.Id:N}");
-            await Lista(PaginadorListasWhatsApp.IdOpcion(m.Roja.Id));
-            _mensajero.Enviados.Clear();
         }
+
+        await Boton(PaginadorListasWhatsApp.IdCantidad(VarianteDe(m.Pastor).Id, 1));
+        Assert.Equal([m.Roja.Id, m.Verde.Id], Assert.Single(Assert.Single(_carritos.Carritos).Lineas).OpcionIds);
+        Assert.Null(conversacion.VarianteEnEspera);
     }
 
     [Theory(DisplayName = "026/RF-11: CARRITO, otra categoría, otro platillo, CANCELAR o el saludo a mitad de la elección descartan la elección; luego un toque de opción responde \"Esa elección ya terminó…\"")]

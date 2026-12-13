@@ -275,9 +275,9 @@ public sealed class BotMenuWhatsApp(
                 await carrito.AgregarCantidadAsync(mensaje, conversacion, elegida.VarianteId, elegida.Cantidad, vista, eleccion, ct);
                 return null;
             case SeleccionLista.Opcion or SeleccionLista.Listo or SeleccionLista.VolverAElegir or SeleccionLista.PaginaOpciones:
-                // Sin una elección capturada en un grupo (descartada, caducada o esperando la cantidad) la elección ya
-                // terminó (026/RF-11, RF-12): sólo CARRITO/CANCELAR/otro mensaje la descartaron antes.
-                if (eleccion is not { EsperandoCantidad: false })
+                // Sin elección capturada (descartada o caducada) la elección ya terminó (026/RF-11, RF-12). Con la
+                // elección esperando la cantidad (doble toque) BotOpciones vuelve a pedirla y conserva las opciones.
+                if (eleccion is null)
                 {
                     await carrito.EnviarEleccionTerminadaAsync(mensaje, vista, ct);
                     return null;
