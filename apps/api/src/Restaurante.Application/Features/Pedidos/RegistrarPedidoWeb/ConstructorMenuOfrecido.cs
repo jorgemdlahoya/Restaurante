@@ -65,6 +65,7 @@ public sealed class ConstructorMenuOfrecido(
             p => new GrupoOfrecido(
                 p.Key, p.Value.Nombre, p.Value.Minimo, p.Value.Maximo,
                 opcionesPorGrupo[p.Key]
+                    .OrderBy(o => o.Orden).ThenBy(o => o.NombreNormalizado, StringComparer.Ordinal).ThenBy(o => o.Id)
                     .Select(o => new OpcionOfrecida(o.Id, p.Value.Nombre, o.Nombre, o.PrecioExtra))
                     .ToList()));
     }

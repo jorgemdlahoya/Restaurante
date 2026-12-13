@@ -86,6 +86,38 @@ public class ConstructorMenuOfrecidoOrdenTests
         Assert.Equal(["Aderezo", "Bebida", "Carne", "Ancla", "Zumo"], nombres);
     }
 
+    [Fact(DisplayName = "026/RF-04: las opciones de un grupo salen por orden, nombre e id aunque el repositorio las devuelva en otro orden")]
+    public async Task Opciones_salen_por_orden_nombre_e_id_aunque_el_repositorio_las_desordene()
+    {
+        var grupo = CrearConIdsInversos("Extras")[0];
+        VincularPlatillo(grupo);
+        // Orden 1 con dos nombres, y Orden 2 al final; se agregan en otro orden que el esperado.
+        foreach (var (nombre, orden) in new[] { ("Zeta", 2), ("Queso", 1), ("Aguacate", 1) })
+        {
+            _opciones.Agregar(OpcionModificador.Crear(RestauranteId, grupo.Id, new DatosOpcionModificador(nombre, 0m, orden), Ahora));
+        }
+
+        var desordenado = new OpcionesInvertidas(_opciones);
+        var menu = await new ConstructorMenuOfrecido(_disponibilidad, _grupos, desordenado).ConstruirAsync(CancellationToken.None);
+
+        var nombres = menu.Variantes[_variante.Id].Grupos.Single().Opciones.Select(o => o.Nombre);
+        // La opción "Opción" (Orden 1) creada por CrearConIdsInversos entra entre Aguacate y Queso por nombre.
+        Assert.Equal(["Aguacate", "Opción", "Queso", "Zeta"], nombres);
+    }
+
+    private sealed class OpcionesInvertidas(OpcionModificadorRepositoryEnMemoria inner) : Restaurante.Application.Abstracciones.IOpcionModificadorRepository
+    {
+        public async Task<IReadOnlyList<OpcionModificador>> ListarActivasDeGruposAsync(IReadOnlyCollection<Guid> grupoIds, CancellationToken ct) =>
+            (await inner.ListarActivasDeGruposAsync(grupoIds, ct)).Reverse().ToList();
+
+        public Task<OpcionModificador?> ObtenerPorIdAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<OpcionModificador>> ListarPorGrupoAsync(Guid grupoId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<OpcionModificador>> ListarParaModificarAsync(Guid grupoId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> ExisteNombreAsync(Guid grupoId, string nombreNormalizado, Guid? excluirId, CancellationToken ct) => throw new NotSupportedException();
+        public void Agregar(OpcionModificador opcion) => throw new NotSupportedException();
+        public Task GuardarCambiosAsync(CancellationToken ct) => throw new NotSupportedException();
+    }
+
     [Fact(DisplayName = "026/RF-03: un grupo vinculado al platillo y a la variante aparece una vez, en la posición del platillo")]
     public async Task Grupo_en_platillo_y_variante_aparece_una_vez_en_la_posicion_del_platillo()
     {
