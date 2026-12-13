@@ -6,8 +6,10 @@ public sealed class LineaCarritoWhatsApp
     // Requerido por EF Core.
     private LineaCarritoWhatsApp() { }
 
-    internal LineaCarritoWhatsApp(Guid carritoId, Guid varianteId, int cantidad, int orden)
+    internal LineaCarritoWhatsApp(
+        Guid carritoId, Guid varianteId, IReadOnlyList<Guid> opcionIds, int cantidad, int orden)
     {
+        OpcionIds = opcionIds;
         Id = Guid.NewGuid();
         CarritoId = carritoId;
         VarianteId = varianteId;
@@ -20,7 +22,7 @@ public sealed class LineaCarritoWhatsApp
     public Guid VarianteId { get; private set; }
     public int Cantidad { get; private set; }
 
-    /// <summary>Opciones de modificadores elegidas; vacía hasta la US-02b.</summary>
+    /// <summary>Opciones de modificadores elegidas en orden canónico (026/RF-15); vacía si no hay.</summary>
     public IReadOnlyList<Guid> OpcionIds { get; private set; } = [];
 
     /// <summary>Posición de inserción en el carrito (base 0).</summary>
@@ -28,6 +30,10 @@ public sealed class LineaCarritoWhatsApp
 
     /// <summary>Precio unitario que vio el cliente en el resumen final (025/RF-05); null si no hay resumen.</summary>
     public decimal? PrecioMostrado { get; private set; }
+
+    /// <summary>Compara las opciones como conjunto, sin importar el orden.</summary>
+    internal bool TieneLasOpciones(IReadOnlyList<Guid> opcionIds) =>
+        OpcionIds.Count == opcionIds.Count && OpcionIds.Order().SequenceEqual(opcionIds.Order());
 
     internal void Sumar(int cantidad) => Cantidad += cantidad;
 

@@ -52,15 +52,24 @@ public sealed class CarritoWhatsApp : IEntidadDeSucursal
     public bool EstaVigente(DateTimeOffset ahora) => ahora - UltimoCambio < Vigencia;
 
     /// <summary>Suma <paramref name="cantidad"/> de la variante; sólo un resultado aplicado cambia el carrito.</summary>
-    public ResultadoAgregarCarrito Agregar(Guid varianteId, int cantidad, string idMensaje, DateTimeOffset ahora)
+    public ResultadoAgregarCarrito Agregar(Guid varianteId, int cantidad, string idMensaje, DateTimeOffset ahora) =>
+        Agregar(varianteId, [], cantidad, idMensaje, ahora);
+
+    /// <summary>
+    /// Suma <paramref name="cantidad"/> de la variante con ese conjunto de opciones (026/RF-15). Las opciones se
+    /// guardan tal cual llegan (ya en orden canónico) y se comparan como conjunto.
+    /// </summary>
+    public ResultadoAgregarCarrito Agregar(
+        Guid varianteId, IReadOnlyList<Guid> opcionIds, int cantidad, string idMensaje, DateTimeOffset ahora)
     {
+        ArgumentNullException.ThrowIfNull(opcionIds);
         ArgumentOutOfRangeException.ThrowIfLessThan(cantidad, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(cantidad, MaximoPorLinea);
 
         if (idMensaje == UltimoMensajeAplicado)
             return new ResultadoAgregarCarrito.YaAplicado();
 
-        var existente = _lineas.FirstOrDefault(l => l.VarianteId == varianteId);
+        var existente = _lineas.FirstOrDefault(l => l.VarianteId == varianteId && l.TieneLasOpciones(opcionIds));
         ResultadoAgregarCarrito resultado;
         if (existente is not null)
         {
@@ -75,7 +84,7 @@ public sealed class CarritoWhatsApp : IEntidadDeSucursal
             if (_lineas.Count >= MaximoLineas)
                 return new ResultadoAgregarCarrito.ExcedeMaximoLineas();
 
-            _lineas.Add(new LineaCarritoWhatsApp(Id, varianteId, cantidad, _lineas.Count));
+            _lineas.Add(new LineaCarritoWhatsApp(Id, varianteId, opcionIds.ToArray(), cantidad, _lineas.Count));
             resultado = new ResultadoAgregarCarrito.Agregada();
         }
 

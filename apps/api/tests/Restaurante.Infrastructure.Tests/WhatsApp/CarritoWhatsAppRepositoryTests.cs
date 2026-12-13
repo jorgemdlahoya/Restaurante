@@ -51,6 +51,27 @@ public sealed class CarritoWhatsAppRepositoryTests(PostgresFixture postgres)
         Assert.Equal(1, await lectura.Set<LineaCarritoWhatsApp>().CountAsync(Ct));
     }
 
+    [Fact(DisplayName = "026/RF-15 (integración): una línea con opcion_ids se guarda y se relee con sus opciones en orden")]
+    public async Task Linea_con_opciones_se_relee_en_orden()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (r, s) = await SemillaVerificacion.SembrarAsync(cadena, "car-026rf15");
+        var variante = Guid.NewGuid();
+        var opciones = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var carrito = CarritoWhatsApp.Crear(r, s, Cliente, Ahora);
+        carrito.Agregar(variante, opciones, 2, "m1", Ahora);
+        carrito.Agregar(variante, 1, "m2", Ahora);
+        await GuardarAsync(cadena, r, s, carrito);
+
+        await using var ctx = PostgresFixture.CrearContexto(cadena, r, s);
+        var leido = await new CarritoWhatsAppRepository(ctx).ObtenerAsync(Cliente, Ct);
+
+        Assert.NotNull(leido);
+        Assert.Equal(2, leido.Lineas.Count);
+        Assert.Equal(opciones, leido.Lineas.Single(l => l.Cantidad == 2).OpcionIds);
+        Assert.Empty(leido.Lineas.Single(l => l.Cantidad == 1).OpcionIds);
+    }
+
     [Fact(DisplayName = "024/RF-16: ObtenerAsync en la sucursal B no ve el carrito del mismo teléfono en la sucursal A")]
     public async Task Obtener_no_ve_el_carrito_de_otra_sucursal()
     {
