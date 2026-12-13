@@ -1,4 +1,6 @@
+using MediatR;
 using Restaurante.Application.Features.Impresion.Tickets;
+using Restaurante.Application.Features.WhatsApp.Cierre;
 using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
 using Restaurante.Application.Features.WhatsApp.Bot;
 using Restaurante.Application.Features.WhatsApp.Mensajes;
@@ -62,7 +64,7 @@ public class BotCierreWhatsAppTests
         _variantes.Variantes.AddRange([_tacos, _agua]);
     }
 
-    private BotCierreWhatsApp Bot()
+    private BotCierreWhatsApp Bot(ISender? sender = null)
     {
         var resumen = new ResumenCarritoWhatsApp(_platillos, _variantes);
         return new BotCierreWhatsApp(
@@ -74,7 +76,8 @@ public class BotCierreWhatsAppTests
             new BotCarritoWhatsApp(_carritos, resumen, _mensajero, _reloj),
             _mensajero,
             _reloj,
-            new OpcionesWhatsApp("https://x.test/"));
+            new OpcionesWhatsApp("https://x.test/"),
+            sender ?? new EmisorMediatRFalso(new ResultadoCierreWhatsApp.NoVigente()));
     }
 
     private static VistaMenuWhatsApp Menu() => new([new CategoriaWhatsApp(Guid.NewGuid(), "Antojitos", null, [])]);
@@ -309,5 +312,122 @@ public class BotCierreWhatsAppTests
         Assert.Equal(PasoCierreWhatsApp.Ninguno, carrito.PasoCierre);
         Assert.Single(carrito.Lineas);
         Assert.Equal(["la-esquina"], _aviso.SlugsPedidos);
+    }
+
+    private Task Confirmar(object resultado, Guid carritoId, int version = 1) =>
+        Bot(new EmisorMediatRFalso(resultado))
+            .ConfirmarAsync(Mensaje(), _restaurante, _sucursal, Menu(), carritoId, version, CancellationToken.None);
+
+    private Pedido PedidoRegistrado()
+    {
+        var validadas = new[]
+        {
+            new LineaValidada(new VarianteOfrecida(_tacos.Id, _platilloTacos.Id, "Tacos", "Regular", true, 130m, []), [], 2, 130m),
+        };
+        var pedido = Pedido.Crear(
+            _restaurante.Id, _sucursal.Id, 7, new DateOnly(2030, 1, 1), CanalPedido.WhatsAppBot, "Ana López", Telefono, validadas,
+            Guid.NewGuid(), Ahora);
+        pedido.Confirmar();
+        return pedido;
+    }
+
+    private const string TicketEsperado =
+        "✅ Pedido #7 confirmado\nA nombre de: Ana López\n2x Tacos · $260.00\nTotal: $260.00\nIVA incluido: $35.86\n" +
+        "Pago al recoger en caja.\nTe avisaremos por aquí cuando esté listo para recoger.";
+
+    [Fact(DisplayName = "025/RF-08: Registrado responde el ticket exacto con el número del pedido")]
+    public async Task RegistradoResponderTicket()
+    {
+        var carrito = Carrito((_tacos, 2));
+
+        await Confirmar(new ResultadoCierreWhatsApp.Registrado(PedidoRegistrado()), carrito.Id);
+
+        Assert.Equal(TicketEsperado, Assert.IsType<MensajeSalienteWhatsApp.Texto>(Assert.Single(_mensajero.Mensajes)).Cuerpo);
+    }
+
+    [Fact(DisplayName = "025/RF-10: YaRegistrado responde el mismo ticket")]
+    public async Task YaRegistradoMismoTicket()
+    {
+        var carrito = Carrito((_tacos, 2));
+
+        await Confirmar(new ResultadoCierreWhatsApp.YaRegistrado(PedidoRegistrado()), carrito.Id);
+
+        Assert.Equal(TicketEsperado, Assert.IsType<MensajeSalienteWhatsApp.Texto>(Assert.Single(_mensajero.Mensajes)).Cuerpo);
+    }
+
+    [Fact(DisplayName = "025/RF-11: NoVigente responde «Ese resumen ya no está vigente.» y el resumen del carrito de la 024")]
+    public async Task NoVigenteConCarrito()
+    {
+        var carrito = Carrito((_tacos, 1));
+
+        await Confirmar(new ResultadoCierreWhatsApp.NoVigente(), carrito.Id);
+
+        Assert.Equal("Ese resumen ya no está vigente.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[0]).Cuerpo);
+        Assert.Contains("1x Tacos", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[1]).Cuerpo);
+        Assert.Equal(3, _mensajero.Mensajes.Count);
+    }
+
+    [Fact(DisplayName = "025/RF-11: NoVigente con carrito vacío responde «Tu carrito está vacío.» y categorías")]
+    public async Task NoVigenteSinCarrito()
+    {
+        await Confirmar(new ResultadoCierreWhatsApp.NoVigente(), Guid.NewGuid());
+
+        Assert.Equal("Ese resumen ya no está vigente.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[0]).Cuerpo);
+        Assert.Equal("Tu carrito está vacío.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[1]).Cuerpo);
+        Assert.Equal(3, _mensajero.Mensajes.Count);
+    }
+
+    [Fact(DisplayName = "025/RF-13: Cambios con un precio responde «Tu pedido cambió:» y un nuevo resumen con versión siguiente")]
+    public async Task CambiosConPrecio()
+    {
+        var carrito = Carrito((_tacos, 1));
+        carrito.MostrarResumen("Ana López", new Dictionary<Guid, decimal> { [_tacos.Id] = 120m });
+        Assert.Equal(1, carrito.VersionResumen);
+
+        await Confirmar(
+            new ResultadoCierreWhatsApp.Cambios([new CambioCierre(_tacos.Id, false, 120m, 130m)]), carrito.Id);
+
+        Assert.Equal(
+            "Tu pedido cambió:\nTacos: ahora $130.00 (antes $120.00).",
+            Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[0]).Cuerpo);
+        Assert.StartsWith("🧾", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[1]).Cuerpo);
+        var botones = Assert.IsType<MensajeSalienteWhatsApp.Botones>(Ultimo);
+        Assert.Equal($"confirmar:{carrito.Id:N}:2", botones.Opciones[0].Id);
+        Assert.Equal(2, carrito.VersionResumen);
+    }
+
+    [Fact(DisplayName = "025/RF-13: Cambios que vacían el carrito responden «Tu carrito quedó vacío.» y categorías")]
+    public async Task CambiosVacian()
+    {
+        var carrito = Carrito((_tacos, 1));
+        carrito.MostrarResumen("Ana López", new Dictionary<Guid, decimal> { [_tacos.Id] = 130m });
+        carrito.Quitar(_tacos.Id);
+        carrito.ReiniciarCierre();
+
+        await Confirmar(
+            new ResultadoCierreWhatsApp.Cambios([new CambioCierre(_tacos.Id, true, null, null)]), carrito.Id);
+
+        Assert.Equal(
+            "Tu pedido cambió:\nTacos: ya no está disponible, lo quitamos.\n\nTu carrito quedó vacío.",
+            Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[0]).Cuerpo);
+        Assert.Equal(2, _mensajero.Mensajes.Count);
+    }
+
+    [Fact(DisplayName = "025/RF-14: Cerrado responde el mensaje de cerrado")]
+    public async Task CerradoResponde()
+    {
+        await Confirmar(new ResultadoCierreWhatsApp.Cerrado("Cerrado por hoy."), Guid.NewGuid());
+
+        Assert.Equal("Cerrado por hoy.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(Assert.Single(_mensajero.Mensajes)).Cuerpo);
+    }
+
+    [Fact(DisplayName = "025/RF-16: Limite responde «Ya hiciste varios pedidos en la última hora. Si necesitas algo más, llama a la sucursal.»")]
+    public async Task LimiteResponde()
+    {
+        await Confirmar(new ResultadoCierreWhatsApp.Limite(), Guid.NewGuid());
+
+        Assert.Equal(
+            "Ya hiciste varios pedidos en la última hora. Si necesitas algo más, llama a la sucursal.",
+            Assert.IsType<MensajeSalienteWhatsApp.Texto>(Assert.Single(_mensajero.Mensajes)).Cuerpo);
     }
 }

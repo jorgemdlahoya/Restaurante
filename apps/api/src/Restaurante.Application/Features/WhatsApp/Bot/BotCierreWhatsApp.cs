@@ -1,4 +1,6 @@
+using MediatR;
 using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Features.WhatsApp.Cierre;
 using Restaurante.Application.Features.WhatsApp.Mensajes;
 using Restaurante.Domain.Pedidos;
 using Restaurante.Domain.WhatsApp;
@@ -21,7 +23,8 @@ public sealed class BotCierreWhatsApp(
     BotCarritoWhatsApp botCarrito,
     IMensajeroWhatsApp mensajero,
     IReloj reloj,
-    OpcionesWhatsApp opciones)
+    OpcionesWhatsApp opciones,
+    ISender sender)
 {
     /// <summary>«Terminar pedido» / TERMINAR: pide el nombre o responde sin aviso / carrito vacío.</summary>
     public async Task IniciarAsync(
@@ -89,6 +92,77 @@ public sealed class BotCierreWhatsApp(
         }
 
         await IniciarAsync(mensaje, restaurante, sucursal, menu, ct);
+    }
+
+    /// <summary>
+    /// «Confirmar pedido» (025/RF-08, RF-10, RF-11, RF-13, RF-14, RF-16): envía el comando y traduce el resultado. No guarda
+    /// (lo hace quien llama). Un cambio de precio sin precio anterior o nuevo no se puede listar y se omite.
+    /// </summary>
+    public async Task ConfirmarAsync(
+        MensajeEntranteWhatsApp mensaje, RestauranteEntidad restaurante, SucursalEntidad sucursal, VistaMenuWhatsApp menu,
+        Guid carritoId, int version, CancellationToken ct)
+    {
+        var resultado = await sender.Send(
+            new CerrarPedidoWhatsAppCommand(mensaje.Telefono, carritoId, version, restaurante.Slug), ct);
+        switch (resultado)
+        {
+            case ResultadoCierreWhatsApp.Registrado r:
+                await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.Ticket(r.Pedido)), ct);
+                break;
+            case ResultadoCierreWhatsApp.YaRegistrado y:
+                await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.Ticket(y.Pedido)), ct);
+                break;
+            case ResultadoCierreWhatsApp.NoVigente:
+                await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.NoVigente), ct);
+                await botCarrito.VerCarritoAsync(mensaje, menu, ct);
+                break;
+            case ResultadoCierreWhatsApp.Cerrado c:
+                await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(c.Mensaje), ct);
+                break;
+            case ResultadoCierreWhatsApp.SinAviso:
+                await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.SinAviso), ct);
+                break;
+            case ResultadoCierreWhatsApp.Limite:
+                await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.Limite), ct);
+                break;
+            case ResultadoCierreWhatsApp.Cambios cambios:
+                await ResponderCambiosAsync(mensaje, restaurante, sucursal, menu, cambios.Lista, ct);
+                break;
+        }
+    }
+
+    private async Task ResponderCambiosAsync(
+        MensajeEntranteWhatsApp mensaje, RestauranteEntidad restaurante, SucursalEntidad sucursal, VistaMenuWhatsApp menu,
+        IReadOnlyList<CambioCierre> cambios, CancellationToken ct)
+    {
+        var lineas = new List<string>();
+        foreach (var cambio in cambios)
+        {
+            if (await resumen.NombreLineaAsync(cambio.VarianteId, ct) is not { } nombre)
+            {
+                continue;
+            }
+
+            if (cambio.Quitada)
+            {
+                lineas.Add(TextosBotWhatsApp.CambioQuitado(nombre));
+            }
+            else if (cambio.PrecioAnterior is { } anterior && cambio.PrecioNuevo is { } nuevo)
+            {
+                lineas.Add(TextosBotWhatsApp.CambioPrecio(nombre, nuevo, anterior));
+            }
+        }
+
+        var carrito = await carritos.ObtenerAsync(mensaje.Telefono, ct);
+        var vacio = carrito is null || carrito.Lineas.Count == 0;
+        await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.TuPedidoCambio(lineas, vacio)), ct);
+        if (vacio)
+        {
+            await botCarrito.EnviarCategoriasAsync(mensaje, menu, ct);
+            return;
+        }
+
+        await MostrarResumenAsync(mensaje, carrito!, restaurante, sucursal, menu, carrito!.NombreCliente!, ct);
     }
 
     private async Task MostrarResumenAsync(
