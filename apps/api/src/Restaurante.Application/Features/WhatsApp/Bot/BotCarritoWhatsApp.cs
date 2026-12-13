@@ -186,9 +186,6 @@ public sealed class BotCarritoWhatsApp(
         }
 
         var vista = await resumen.CalcularAsync(carrito, menu, ct);
-        // Total con los extras de las opciones de todas las líneas (RF-07). T-08 hace que CalcularAsync los incluya:
-        // entonces este ajuste sobra.
-        vista = vista with { Total = vista.Total + ExtrasDelCarrito(carrito, ofrecido) };
         var nombre = await resumen.NombreLineaAsync(varianteId, ct) ?? string.Empty;
         await EnviarBotonesAsync(mensaje, TextosBotWhatsApp.Confirmacion(cantidad, nombre, vista), ct);
     }
@@ -218,11 +215,6 @@ public sealed class BotCarritoWhatsApp(
             ofrecido, [new LineaSolicitada(variante.Id, opcionIds, cantidad, variante.Precio + extras)]);
         return resultado.Lineas.Count == 1 && resultado.Cambios.Count == 0;
     }
-
-    private static decimal ExtrasDelCarrito(CarritoWhatsApp carrito, MenuOfrecido ofrecido) =>
-        carrito.Lineas.Sum(l => ofrecido.Variantes.TryGetValue(l.VarianteId, out var v)
-            ? l.Cantidad * l.OpcionIds.Sum(id => v.Grupos.SelectMany(g => g.Opciones).FirstOrDefault(o => o.Id == id)?.PrecioExtra ?? 0m)
-            : 0m);
 
     private async Task<bool> YaAplicadoAsync(MensajeEntranteWhatsApp mensaje, CancellationToken ct)
     {

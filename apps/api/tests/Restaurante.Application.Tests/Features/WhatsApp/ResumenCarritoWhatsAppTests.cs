@@ -1,3 +1,4 @@
+using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
 using Restaurante.Application.Features.WhatsApp.Bot;
 using Restaurante.Application.Tests.Dobles;
 using Restaurante.Domain.Menu;
@@ -14,18 +15,55 @@ public class ResumenCarritoWhatsAppTests
     private readonly ContextoRestauranteFalso _restaurante = new(RestauranteId);
     private readonly PlatilloRepositoryEnMemoria _platillos;
     private readonly VarianteRepositoryEnMemoria _variantes;
+    private readonly OpcionModificadorRepositoryEnMemoria _opciones;
+    private readonly GrupoModificadoresRepositoryEnMemoria _grupos;
+    private readonly ConstructorMenuOfrecido _constructor;
+    private readonly Categoria _categoria;
     private int _mensaje;
 
     public ResumenCarritoWhatsAppTests()
     {
         _platillos = new(_restaurante);
         _variantes = new(_restaurante);
+        var categorias = new CategoriaRepositoryEnMemoria(_restaurante);
+        _opciones = new(_restaurante);
+        _grupos = new(_restaurante, _platillos, _variantes, _opciones);
+        var disponibilidad = new DisponibilidadRepositoryEnMemoria(
+            categorias, _platillos, _variantes, _restaurante, new ContextoSucursalFalso(SucursalId));
+        _constructor = new ConstructorMenuOfrecido(disponibilidad, _grupos, _opciones);
+        _categoria = Categoria.Crear(RestauranteId, new DatosCategoria("Antojitos", null, 1), Ahora);
+        categorias.Categorias.Add(_categoria);
+    }
+
+    private GrupoModificadores Grupo(
+        Platillo platillo, string nombre, int min, int max, params (string Nombre, decimal Extra)[] opciones)
+    {
+        var grupo = GrupoModificadores.Crear(RestauranteId, new DatosGrupoModificadores(nombre, min, max), Ahora);
+        _grupos.Agregar(grupo);
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, grupo.Id, platillo.Id, Ahora));
+        var orden = 1;
+        foreach (var (n, extra) in opciones)
+        {
+            _opciones.Agregar(OpcionModificador.Crear(RestauranteId, grupo.Id, new DatosOpcionModificador(n, extra, orden++), Ahora));
+        }
+
+        return grupo;
+    }
+
+    private Guid IdOpcion(GrupoModificadores g, string nombre) =>
+        _opciones.ListarActivasDeGruposAsync([g.Id], CancellationToken.None).Result.Single(o => o.Nombre == nombre).Id;
+
+    private CarritoWhatsApp CarritoConOpciones(Variante variante, int cantidad, params Guid[] opcionIds)
+    {
+        var carrito = CarritoWhatsApp.Crear(RestauranteId, SucursalId, "+525511111111", Ahora);
+        carrito.Agregar(variante.Id, opcionIds, cantidad, $"m{_mensaje++}", Ahora);
+        return carrito;
     }
 
     private Platillo Platillo(string nombre)
     {
         var platillo = Domain.Menu.Platillo.Crear(
-            RestauranteId, Guid.NewGuid(), new DatosPlatillo(nombre, null, "desc", 1, ["sal"]), Ahora);
+            RestauranteId, _categoria.Id, new DatosPlatillo(nombre, null, "desc", 1, ["sal"]), Ahora);
         _platillos.Platillos.Add(platillo);
         return platillo;
     }
@@ -60,7 +98,68 @@ public class ResumenCarritoWhatsAppTests
         return carrito;
     }
 
-    private ResumenCarritoWhatsApp Resumen() => new(_platillos, _variantes);
+    private ResumenCarritoWhatsApp Resumen() => new(_platillos, _variantes, _constructor);
+
+    [Fact(DisplayName = "026/RF-16: el subtotal es (precio de la variante + extras) × cantidad con los precios actuales")]
+    public async Task SubtotalConExtras()
+    {
+        var tacos = Platillo("Tacos");
+        var orden = Variante(tacos, "Orden", 100m);
+        var relleno = Grupo(tacos, "Relleno", 1, 1, ("Tinga", 0m), ("Queso extra", 15m));
+        var carrito = CarritoConOpciones(orden, 2, IdOpcion(relleno, "Tinga"), IdOpcion(relleno, "Queso extra"));
+        var menu = Menu((tacos, [EnMenu(orden, 110m)]));
+
+        // el grupo es Elige 1: con dos opciones la línea ya no vale; con una sí
+        var uno = CarritoConOpciones(orden, 2, IdOpcion(relleno, "Queso extra"));
+        var vista = await CalcularAsync(uno, menu);
+
+        Assert.Equal(250m, vista.Lineas.Single().Subtotal);
+        Assert.Equal(250m, vista.Total);
+        Assert.Equal(2, vista.Articulos);
+        Assert.Null((await CalcularAsync(carrito, menu)).Lineas.Single().Subtotal);
+    }
+
+    [Fact(DisplayName = "026/RF-17: el resumen escribe \"\\n   + Tinga\\n   + Queso extra\" bajo la línea, en orden de grupos y opciones")]
+    public async Task RenglonesDeOpciones()
+    {
+        var tacos = Platillo("Tacos");
+        var orden = Variante(tacos, "Orden", 100m);
+        var relleno = Grupo(tacos, "Relleno", 1, 1, ("Tinga", 0m));
+        var extras = Grupo(tacos, "Extras", 0, 2, ("Queso extra", 15m));
+        var carrito = CarritoConOpciones(orden, 1, IdOpcion(relleno, "Tinga"), IdOpcion(extras, "Queso extra"));
+
+        var vista = await CalcularAsync(carrito, Menu((tacos, [EnMenu(orden)])));
+
+        Assert.Equal(["Tinga", "Queso extra"], vista.Lineas.Single().Opciones);
+        Assert.Equal(
+            "🛒 Tu carrito:\n1x Tacos · $115.00\n   + Tinga\n   + Queso extra\nTotal: $115.00",
+            TextosBotWhatsApp.Resumen(vista));
+    }
+
+    [Fact(DisplayName = "026/RF-18: una línea con una opción que ya no se ofrece o que ya no cumple el mínimo es \"ya no disponible\" y no suma")]
+    public async Task LineaConOpcionesInvalidasNoDisponible()
+    {
+        var tacos = Platillo("Tacos");
+        var orden = Variante(tacos, "Orden", 100m);
+        var relleno = Grupo(tacos, "Relleno", 1, 1, ("Tinga", 0m), ("Pastor", 0m));
+        var agua = Platillo("Agua");
+        var regular = Variante(agua, "Regular", 30m);
+        var carrito = CarritoWhatsApp.Crear(RestauranteId, SucursalId, "+525511111111", Ahora);
+        carrito.Agregar(orden.Id, [IdOpcion(relleno, "Tinga")], 1, "a", Ahora);
+        carrito.Agregar(regular.Id, 1, "b", Ahora);
+        var activas = await _opciones.ListarActivasDeGruposAsync([relleno.Id], CancellationToken.None);
+        activas.Single(o => o.Nombre == "Tinga").Desactivar();
+        var menu = Menu((tacos, [EnMenu(orden)]), (agua, [EnMenu(regular)]));
+
+        var vista = await CalcularAsync(carrito, menu);
+
+        Assert.Null(vista.Lineas[0].Subtotal);
+        Assert.Equal(30m, vista.Total);
+        Assert.Equal(1, vista.Articulos);
+        Assert.Equal(
+            "🛒 Tu carrito:\n1x Tacos · ya no disponible\n1x Agua · $30.00\nTotal: $30.00",
+            TextosBotWhatsApp.Resumen(vista));
+    }
 
     private Task<VistaCarrito> CalcularAsync(CarritoWhatsApp carrito, VistaMenuWhatsApp menu) =>
         Resumen().CalcularAsync(carrito, menu, CancellationToken.None);

@@ -41,7 +41,7 @@ public class BotCarritoWhatsAppTests
         _categoria = Categoria.Crear(RestauranteId, new DatosCategoria("Antojitos", null, 1), Ahora);
         _categorias.Categorias.Add(_categoria);
         _bot = new BotCarritoWhatsApp(
-            _carritos, new ResumenCarritoWhatsApp(_platillos, _variantes), _mensajero, _reloj,
+            _carritos, new ResumenCarritoWhatsApp(_platillos, _variantes, constructor), _mensajero, _reloj,
             new BotOpcionesWhatsApp(constructor, _mensajero), constructor);
     }
 

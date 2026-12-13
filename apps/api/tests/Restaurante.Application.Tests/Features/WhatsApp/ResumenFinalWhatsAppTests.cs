@@ -63,7 +63,7 @@ public class ResumenFinalWhatsAppTests
     }
 
     private ResumenFinalWhatsApp Resumen() =>
-        new(new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones), new ResumenCarritoWhatsApp(_platillos, _variantes));
+        new(new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones), new ResumenCarritoWhatsApp(_platillos, _variantes, new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones)));
 
     private CarritoWhatsApp Carrito(params (Variante Variante, int Cantidad)[] lineas)
     {
@@ -102,7 +102,7 @@ public class ResumenFinalWhatsAppTests
     public void ResumenLargoCompleto()
     {
         var nombre = new string('p', 60);
-        var lineas = Enumerable.Range(0, 20).Select(_ => new LineaVista(nombre, 1, 10m)).ToList();
+        var lineas = Enumerable.Range(0, 20).Select(_ => new LineaVista(nombre, 1, 10m, [])).ToList();
         var vista = new VistaCarrito(lineas, 20, 200m);
 
         var texto = TextosBotWhatsApp.ResumenFinal("Centro", vista, "Ana", UrlAviso);
@@ -124,7 +124,8 @@ public class ResumenFinalWhatsAppTests
 
         Assert.Equal([_agua.Id], calculado.NoDisponibles);
         var linea = Assert.Single(calculado.Vista.Lineas);
-        Assert.Equal(new LineaVista("Pozole (Grande)", 2, 240m), linea);
+        Assert.Equal(("Pozole (Grande)", 2, 240m), (linea.Descripcion, linea.Cantidad, linea.Subtotal));
+        Assert.Empty(linea.Opciones);
         Assert.Equal(240m, calculado.Vista.Total);
         Assert.Equal(2, calculado.Vista.Articulos);
         Assert.Equal(120m, calculado.Precios[_grande.Id]);
@@ -134,7 +135,7 @@ public class ResumenFinalWhatsAppTests
     [Fact(DisplayName = "025/RF-06: el IVA de $100.00 es $13.79")]
     public void IvaDeCien()
     {
-        var texto = TextosBotWhatsApp.ResumenFinal("Centro", new VistaCarrito([new LineaVista("Agua", 1, 100m)], 1, 100m), "Ana", UrlAviso);
+        var texto = TextosBotWhatsApp.ResumenFinal("Centro", new VistaCarrito([new LineaVista("Agua", 1, 100m, [])], 1, 100m), "Ana", UrlAviso);
 
         Assert.Contains("\nIVA incluido: $13.79\n", texto);
     }

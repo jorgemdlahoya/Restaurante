@@ -57,7 +57,7 @@ public class BotMenuWhatsAppTests
         _disponibilidad = new(_categorias, _platillos, _variantes, _contextoRestaurante, contextoSucursal);
         _cierres = new(contextoSucursal);
 
-        var resumen = new ResumenCarritoWhatsApp(_platillos, _variantes);
+        var resumen = new ResumenCarritoWhatsApp(_platillos, _variantes, new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones));
         var constructorMenu = new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones);
         var carrito = new BotCarritoWhatsApp(
             _carritos, resumen, _mensajero, _reloj, new BotOpcionesWhatsApp(constructorMenu, _mensajero), constructorMenu);

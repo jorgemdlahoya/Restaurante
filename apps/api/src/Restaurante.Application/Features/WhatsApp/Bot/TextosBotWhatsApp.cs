@@ -120,7 +120,8 @@ public static class TextosBotWhatsApp
     public static string Resumen(VistaCarrito vista)
     {
         var lineas = vista.Lineas.Select(l =>
-            $"{l.Cantidad}x {l.Descripcion} · {(l.Subtotal is { } s ? FormatoMonto.Formatear(s) : "ya no disponible")}");
+            $"{l.Cantidad}x {l.Descripcion} · {(l.Subtotal is { } s ? FormatoMonto.Formatear(s) : "ya no disponible")}"
+            + string.Concat(l.Opciones.Select(o => $"\n   + {o}")));
         return $"🛒 Tu carrito:\n{string.Join('\n', lineas)}\nTotal: {FormatoMonto.Formatear(vista.Total)}";
     }
 
