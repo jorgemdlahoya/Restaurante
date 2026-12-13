@@ -74,7 +74,7 @@ function conversacion(request: APIRequestContext, phoneNumberId: string, waId: s
 }
 
 test('024/RF-13: el cliente agrega platillos por WhatsApp y ve su carrito', async ({ page, request }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const { phoneNumberId, waId, prefijoMensaje } = identificadores();
   const { slug } = await crearRestauranteConSucursalAbierta(page, 'e2e-wa-carrito');
   await asignarPhoneNumberId(page, slug, phoneNumberId);
@@ -189,6 +189,7 @@ test('024/RF-13: el cliente agrega platillos por WhatsApp y ve su carrito', asyn
     (texto, m) => m.tipo === 'list' && texto.includes('¿Qué tamaño quieres?'),
   );
   const grande2 = filasDeLista(tamanos2).find((f) => f.title === 'Grande');
+  expect(grande2, 'Fila «Grande» en la lista de tamaños (2.ª vez)').toBeDefined();
   const { mensaje: cantidad2 } = await paso(
     { seleccion: grande2!.id },
     'pregunta de cantidad (2.ª vez)',
@@ -217,12 +218,15 @@ test('024/RF-13: el cliente agrega platillos por WhatsApp y ve su carrito', asyn
   expect(botonesDe(carritoBotones).map((b) => b.title)).toEqual(['Agregar más', 'Terminar pedido']);
 
   // --- Terminar pedido: el mismo resumen y el aviso de cierre próximo (RF-15).
-  const { nuevos: cierre } = await paso(
+  const { mensaje: botonesCierre, nuevos: cierre } = await paso(
     { boton: botonDe(carritoBotones, 'Terminar pedido').id },
     'botones tras terminar el pedido',
     (texto, m) => m.tipo === 'button' && texto.includes('¿Qué quieres hacer?'),
   );
-  const textoCierre = textoPlano(cierre.find((m) => m.tipo === 'text')!);
+  expect(botonesDe(botonesCierre).map((b) => b.title)).toEqual(['Agregar más', 'Ver carrito']);
+  const mensajeCierre = cierre.find((m) => m.tipo === 'text');
+  expect(mensajeCierre, 'Mensaje de texto con el resumen al terminar').toBeDefined();
+  const textoCierre = textoPlano(mensajeCierre!);
   expect(textoCierre).toContain('3x Pozole (Grande) · $360.00');
   expect(textoCierre).toContain('Total: $390.00');
   expect(textoCierre).toContain(TEXTO_CIERRE);

@@ -51,7 +51,7 @@ X-Hub-Signature-256: {{signature}}
 
 ### Ver el carrito por texto (024/RF-13). Firmada como la anterior.
 # El texto CARRITO (sin importar mayúsculas ni acentos) responde con «🛒 Tu carrito:», una línea por platillo, «Total: $…» y los botones «Agregar más» y
-# «Terminar pedido»; TERMINAR agrega el aviso de cierre próximo y CANCELAR vacía el carrito. El resultado se lee en el buzón simulado de abajo.
+# «Terminar pedido»; TERMINAR agrega el aviso de cierre próximo y CANCELAR vacía el carrito. El resultado se lee con la petición del buzón simulado (más arriba).
 # @name verCarrito
 POST {{baseUrl}}/api/whatsapp/webhook
 Content-Type: application/json

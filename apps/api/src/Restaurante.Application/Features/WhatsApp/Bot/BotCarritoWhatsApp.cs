@@ -204,7 +204,7 @@ public sealed class BotCarritoWhatsApp(
 
     /// <summary>
     /// Resumen del carrito vigente con alguna línea que mostrar, o <c>null</c> si no hay carrito, caducó o todas sus
-    /// líneas ya no existen. Un carrito caducado no se borra aquí: lo trata como vacío y lo borra la purga (RF-17).
+    /// líneas ya no existen. Un carrito caducado no se borra en esta lectura: se trata como vacío y queda para la purga periódica (RF-17), que lo elimina en aproximadamente un minuto.
     /// </summary>
     private async Task<VistaCarrito?> VistaVigenteAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, CancellationToken ct)
     {
@@ -232,10 +232,6 @@ public sealed class BotCarritoWhatsApp(
         await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.CarritoVacio), ct);
         await EnviarCategoriasAsync(mensaje, menu, ct);
     }
-
-    /// <summary>Texto de cantidad escrito que no es válido y no hay variante en espera.</summary>
-    public Task CantidadInvalidaAsync(MensajeEntranteWhatsApp mensaje, CancellationToken ct) =>
-        EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.CantidadInvalida), ct);
 
     /// <summary>La lista de categorías (primera página), o el aviso de menú vacío.</summary>
     public Task EnviarCategoriasAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, CancellationToken ct) =>

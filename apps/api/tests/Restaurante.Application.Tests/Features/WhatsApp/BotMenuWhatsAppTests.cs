@@ -628,6 +628,18 @@ public class BotMenuWhatsAppTests
         }
     }
 
+    [Fact(DisplayName = "024/RF-12: fuera de horario un texto no reconocido responde el cerrado")]
+    public async Task Fuera_de_horario_texto_no_reconocido_responde_cerrado()
+    {
+        Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        ConversacionPrevia(TimeSpan.FromMinutes(1));
+        SemanaCerrada();
+
+        await Texto("quiero una pizza");
+
+        Assert.Equal("Estamos cerrados por el momento.", UnicoTexto().Cuerpo);
+    }
+
     [Fact(DisplayName = "024/RF-12: fuera de horario, Agregar, una cantidad escrita, CARRITO y Terminar responden el cerrado, sin cambiar el carrito y borrando la espera; CANCELAR sí vacía")]
     public async Task Fuera_de_horario_comandos_del_carrito()
     {

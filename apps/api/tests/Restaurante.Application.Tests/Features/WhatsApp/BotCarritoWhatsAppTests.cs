@@ -143,14 +143,6 @@ public class BotCarritoWhatsAppTests
         Assert.Empty(_carritos.Carritos);
     }
 
-    [Fact(DisplayName = "024/RF-06: CantidadInvalidaAsync responde el texto de cantidad inválida sin botones de variante")]
-    public async Task CantidadInvalidaSinVariante()
-    {
-        await _bot.CantidadInvalidaAsync(Mensaje(), CancellationToken.None);
-
-        Assert.Equal("Escribe un número del 1 al 99.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(Ultimo).Cuerpo);
-    }
-
     [Fact(DisplayName = "024/RF-07: agregar dos veces la misma variante deja una sola línea con la suma")]
     public async Task SumaLaMismaLinea()
     {

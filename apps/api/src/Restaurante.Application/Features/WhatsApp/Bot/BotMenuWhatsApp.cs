@@ -108,12 +108,9 @@ public sealed class BotMenuWhatsApp(
             or IntencionCliente.Seleccion { Valor: SeleccionLista.VerCarrito or SeleccionLista.Terminar };
         var esBienvenida = !esSeleccion && !esComandoCarrito
             && (!vigente || intencion is IntencionCliente.Menu or IntencionCliente.Saludo);
-        var esAyuda = !esSeleccion && !esComandoCarrito && !esBienvenida
-            && espera is null && intencion is not IntencionCliente.Cantidad;
 
-        // 5. Fuera de horario (023/RF-11, 024/RF-12): la espera ya quedó borrada y el carrito no cambia. La ayuda pura
-        // (texto no reconocido sin espera) se responde como en la 023.
-        if (!esAyuda)
+        // 5. Fuera de horario (023/RF-11, 024/RF-12): sólo CANCELAR y BAJA funcionan; todo lo demás (incluido un texto
+        // no reconocido) recibe el cerrado. La espera ya quedó borrada y el carrito no cambia.
         {
             var cerrado = await MensajeDeCierreAsync(sucursal, ahora, ct);
             if (cerrado is not null)
