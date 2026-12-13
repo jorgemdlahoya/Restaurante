@@ -38,7 +38,8 @@ public sealed class ConstructorMenuOfrecido(
                     platillosAgotados.Contains(platillo.Id), variantesAgotadas);
                 foreach (var variante in variantes)
                 {
-                    // Un grupo vinculado al platillo y a la variante cuenta una vez.
+                    // Orden de 013/RF-02 (026/RF-03): los del platillo por nombre normalizado, luego los de la variante;
+                    // un grupo vinculado a ambos cuenta una vez, en la posición del platillo.
                     var grupos = delPlatillo.GetValueOrDefault(platillo.Id, [])
                         .Concat(delaVariante.GetValueOrDefault(variante.Id, []))
                         .GroupBy(g => g.Id).Select(g => g.First())
@@ -73,5 +74,9 @@ public sealed class ConstructorMenuOfrecido(
         IReadOnlyDictionary<Guid, GrupoOfrecido> gruposOfrecidos) =>
         vinculos.Where(v => clave(v) is not null)
             .GroupBy(v => clave(v)!.Value)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<GrupoOfrecido>)g.Select(v => gruposOfrecidos[v.Grupo.Id]).ToList());
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<GrupoOfrecido>)g
+                    .OrderBy(v => v.Grupo.NombreNormalizado, StringComparer.Ordinal).ThenBy(v => v.Grupo.Id)
+                    .Select(v => gruposOfrecidos[v.Grupo.Id]).ToList());
 }
