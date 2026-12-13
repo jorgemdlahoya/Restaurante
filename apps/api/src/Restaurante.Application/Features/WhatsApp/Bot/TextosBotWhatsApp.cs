@@ -45,7 +45,6 @@ public static class TextosBotWhatsApp
     public const string BotonTerminar = "Terminar pedido";
     public const string CarritoVacio = "Tu carrito está vacío.";
     public const string Cancelado = "Listo, vacié tu carrito.";
-    public const string CierreProximo = "El cierre de pedidos por WhatsApp estará disponible muy pronto.";
 
     // ---- Cierre del pedido (025) ----
 

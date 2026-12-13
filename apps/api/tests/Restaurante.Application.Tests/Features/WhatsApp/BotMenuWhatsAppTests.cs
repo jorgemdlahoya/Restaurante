@@ -1,7 +1,11 @@
+using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
 using Restaurante.Application.Features.WhatsApp.Bot;
+using Restaurante.Application.Features.WhatsApp.Cierre;
 using Restaurante.Application.Features.WhatsApp.Mensajes;
 using Restaurante.Application.Tests.Dobles;
 using Restaurante.Domain.Menu;
+using Restaurante.Domain.Pedidos;
+using Restaurante.Domain.Privacidad;
 using Restaurante.Domain.Restaurantes;
 using Restaurante.Domain.Sucursales;
 using Restaurante.Domain.WhatsApp;
@@ -53,11 +57,44 @@ public class BotMenuWhatsAppTests
         _disponibilidad = new(_categorias, _platillos, _variantes, _contextoRestaurante, contextoSucursal);
         _cierres = new(contextoSucursal);
 
-        var carrito = new BotCarritoWhatsApp(_carritos, new ResumenCarritoWhatsApp(_platillos, _variantes), _mensajero, _reloj);
+        var resumen = new ResumenCarritoWhatsApp(_platillos, _variantes);
+        var carrito = new BotCarritoWhatsApp(_carritos, resumen, _mensajero, _reloj);
+        var opciones = new OpcionesWhatsApp("https://web.test/");
+        _pedidoRegistrado = PedidoDePrueba();
+        _emisor = new EmisorMediatRFalso(new ResultadoCierreWhatsApp.Registrado(_pedidoRegistrado));
+        var cierre = new BotCierreWhatsApp(
+            _carritos,
+            new ResumenFinalWhatsApp(new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones), resumen),
+            resumen,
+            new PedidoRepositoryEnMemoria(_almacenPedidos),
+            new ProveedorAvisoFalso(new AvisoPrivacidad("2026-11-10", null, null, null, null, null, null)),
+            carrito,
+            _mensajero,
+            _reloj,
+            opciones,
+            _emisor);
         var bot = new BotMenuWhatsApp(
-            _sucursales, _cierres, _restaurantes, new MenuWhatsApp(_disponibilidad, _grupos), _conversaciones, _bajas, _carritos,
-            carrito, _mensajero, _reloj, new OpcionesWhatsApp("https://web.test/"));
+            _sucursales, _restaurantes, new MenuWhatsApp(_disponibilidad, _grupos), _conversaciones, _bajas, _carritos,
+            carrito, cierre, new AtencionWhatsApp(_sucursales, _cierres), _mensajero, _reloj, opciones);
         _handler = new AtenderMensajeWhatsAppHandler(_bandeja, bot, _conversaciones, _carritos, _reloj);
+    }
+
+    private readonly AlmacenPedidos _almacenPedidos = new();
+    private readonly EmisorMediatRFalso _emisor;
+    private readonly Pedido _pedidoRegistrado;
+
+    /// <summary>Pedido que devuelve el emisor falso al confirmar (el registro real se prueba en CerrarPedidoWhatsAppTests).</summary>
+    private Pedido PedidoDePrueba()
+    {
+        var validadas = new[]
+        {
+            new LineaValidada(new VarianteOfrecida(Guid.NewGuid(), Guid.NewGuid(), "Pastor", "Normal", true, 85m, []), [], 2, 85m),
+        };
+        var pedido = Pedido.Crear(
+            RestauranteId, _sucursal.Id, 7, new DateOnly(2030, 1, 1), CanalPedido.WhatsAppBot, "Ana", Telefono, validadas,
+            Guid.NewGuid(), Ahora);
+        pedido.Confirmar();
+        return pedido;
     }
 
     private Guid RestauranteId => _restaurante.Id;
@@ -582,30 +619,254 @@ public class BotMenuWhatsAppTests
         Assert.Equal("¿Qué quieres hacer?", Botones(_mensajero.Mensajes[1]).Cuerpo);
     }
 
-    [Fact(DisplayName = "024/RF-15: «Terminar pedido» con carrito responde el resumen, el aviso de cierre próximo y los botones Agregar más y Ver carrito, y conserva el carrito")]
-    public async Task Terminar_responde_resumen_y_aviso()
+    private const string Peticion = "Para identificar tu pedido al recogerlo, por favor escribe tu nombre.";
+
+    /// <summary>Carrito vigente con 2 Pastor, en <see cref="PasoCierreWhatsApp.EsperandoNombre"/>, y conversación vigente.</summary>
+    private CarritoWhatsApp CarritoEsperandoNombre(Variante variante)
+    {
+        var carrito = CarritoPrevio(variante, 2, TimeSpan.FromMinutes(10));
+        carrito.EsperarNombre();
+        ConversacionPrevia(TimeSpan.FromMinutes(1));
+        return carrito;
+    }
+
+    /// <summary>Carrito vigente con 2 Pastor y el resumen final (versión 1) mostrado a nombre de Ana; conversación vigente.</summary>
+    private CarritoWhatsApp CarritoConResumen(Variante variante)
+    {
+        var carrito = CarritoPrevio(variante, 2, TimeSpan.FromMinutes(10));
+        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [variante.Id] = 85m });
+        ConversacionPrevia(TimeSpan.FromMinutes(1));
+        return carrito;
+    }
+
+    /// <summary>Ahora son las 12:00 en la Ciudad de México: la sucursal cerró hace <paramref name="minutos"/> minutos.</summary>
+    private void CerradaHace(int minutos)
+    {
+        _sucursales.Horarios.Clear();
+        _sucursales.Horarios.AddRange(Semana(TimeOnly.Parse("08:00"), new TimeOnly(12, 0).AddMinutes(-minutos)));
+    }
+
+    [Fact(DisplayName = "025/RF-01: «Terminar pedido» y TERMINAR piden el nombre (ya no el aviso de cierre próximo de la 024/RF-15) y conservan el carrito")]
+    public async Task Terminar_pide_el_nombre()
     {
         var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
         var carrito = CarritoPrevio(VarianteDe(pastor), 2, TimeSpan.FromMinutes(10));
 
         await Boton(PaginadorListasWhatsApp.IdTerminar);
-        await Texto("terminar");
+        Assert.Equal(PasoCierreWhatsApp.EsperandoNombre, carrito.PasoCierre);
+        carrito.ReiniciarCierre();
+        await Texto("TERMINAR");
 
-        Assert.Equal(4, _mensajero.Mensajes.Count);
-        for (var i = 0; i < 4; i += 2)
-        {
-            Assert.Equal(
-                ResumenPastor + "\n\nEl cierre de pedidos por WhatsApp estará disponible muy pronto.",
-                Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[i]).Cuerpo);
-            var botones = Botones(_mensajero.Mensajes[i + 1]);
-            Assert.Equal("¿Qué quieres hacer?", botones.Cuerpo);
-            Assert.Equal(
-                [new BotonRespuesta("volver:cats", "Agregar más"), new BotonRespuesta("carrito", "Ver carrito")],
-                botones.Opciones);
-        }
-
+        Assert.Equal(2, _mensajero.Mensajes.Count);
+        Assert.All(_mensajero.Mensajes, m => Assert.Equal(Peticion, Assert.IsType<MensajeSalienteWhatsApp.Texto>(m).Cuerpo));
+        Assert.DoesNotContain(_mensajero.Mensajes, m => Cuerpo(m).Contains("muy pronto"));
+        Assert.Equal(PasoCierreWhatsApp.EsperandoNombre, carrito.PasoCierre);
         Assert.Same(carrito, Assert.Single(_carritos.Carritos));
         Assert.Equal(2, Assert.Single(carrito.Lineas).Cantidad);
+    }
+
+    [Fact(DisplayName = "025/RF-03: con la conversación vigente y esperando nombre, «Ana» muestra el resumen final")]
+    public async Task Nombre_con_conversacion_vigente_muestra_el_resumen_final()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        var carrito = CarritoEsperandoNombre(VarianteDe(pastor));
+
+        await Texto("Ana");
+
+        Assert.Equal(2, _mensajero.Mensajes.Count);
+        Assert.Equal(
+            "🧾 Tu pedido en Centro:\n2x Pastor · $170.00\nTotal: $170.00\nIVA incluido: $23.45\nPago al recoger en caja.\n" +
+            "A nombre de: Ana\nAl confirmar aceptas nuestro Aviso de Privacidad: https://web.test/r/la-esquina/aviso-de-privacidad",
+            Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[0]).Cuerpo);
+        Assert.Equal(
+            [PaginadorListasWhatsApp.IdConfirmar(carrito.Id, 1), "volver:cats"],
+            Botones(_mensajero.Mensajes[1]).Opciones.Select(o => o.Id));
+        Assert.Equal(PasoCierreWhatsApp.ResumenMostrado, carrito.PasoCierre);
+        Assert.Equal("Ana", carrito.NombreCliente);
+    }
+
+    [Fact(DisplayName = "025/RF-03: esperando nombre, «Ana María O’Neil» se toma como nombre; un número escrito es un nombre inválido y sigue esperando")]
+    public async Task Nombre_con_apostrofo_y_numero_invalido()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        var carrito = CarritoEsperandoNombre(VarianteDe(pastor));
+
+        await Texto("3");
+        Assert.Equal("Escribe tu nombre con letras, de 3 a 80 caracteres.", UnicoTexto().Cuerpo);
+        Assert.Equal(PasoCierreWhatsApp.EsperandoNombre, carrito.PasoCierre);
+
+        await Texto("  Ana María O’Neil ");
+
+        Assert.Equal(PasoCierreWhatsApp.ResumenMostrado, carrito.PasoCierre);
+        Assert.Equal("Ana María O’Neil", carrito.NombreCliente);
+        Assert.StartsWith("🧾 Tu pedido en Centro:", Cuerpo(_mensajero.Mensajes[1]));
+    }
+
+    [Fact(DisplayName = "025/RF-03: con la conversación caducada, «Ana» recibe la bienvenida y el carrito deja de esperar")]
+    public async Task Nombre_con_conversacion_caducada_recibe_la_bienvenida()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        var carrito = CarritoPrevio(VarianteDe(pastor), 2, TimeSpan.FromMinutes(10));
+        carrito.EsperarNombre();
+        ConversacionPrevia(TimeSpan.FromMinutes(31));
+
+        await Texto("Ana");
+
+        Assert.StartsWith("¡Hola! Bienvenido", Assert.IsType<MensajeSalienteWhatsApp.Lista>(_mensajero.Mensajes[0]).Cuerpo);
+        Assert.Equal(PasoCierreWhatsApp.Ninguno, carrito.PasoCierre);
+        Assert.Null(carrito.NombreCliente);
+    }
+
+    [Fact(DisplayName = "025/RF-04: esperando nombre, «hola» repite la petición; «Menú», «Carrito», una categoría y «Ver carrito» se atienden como en la 024 y dejan Ninguno")]
+    public async Task Esperando_nombre_comandos_y_saludo()
+    {
+        var tacos = Categoria("Tacos", 1);
+        var pastor = Platillo(tacos, "Pastor", 1);
+        var carrito = CarritoEsperandoNombre(VarianteDe(pastor));
+
+        await Texto("¡Hola!");
+        Assert.Equal(Peticion, UnicoTexto().Cuerpo);
+        Assert.Equal(PasoCierreWhatsApp.EsperandoNombre, carrito.PasoCierre);
+        Assert.Null(carrito.NombreCliente);
+
+        _mensajero.Enviados.Clear();
+        await Texto("Menú");
+        Assert.StartsWith("¡Hola! Bienvenido", Cuerpo(_mensajero.Mensajes[0]));
+        Assert.Equal(PasoCierreWhatsApp.Ninguno, carrito.PasoCierre);
+
+        _mensajero.Enviados.Clear();
+        carrito.EsperarNombre();
+        await Texto("Carrito");
+        Assert.Equal(ResumenPastor, Cuerpo(_mensajero.Mensajes[0]));
+        Assert.Equal(PasoCierreWhatsApp.Ninguno, carrito.PasoCierre);
+
+        _mensajero.Enviados.Clear();
+        carrito.EsperarNombre();
+        await Lista($"cat:{tacos.Id:N}");
+        Assert.Equal("Tacos: elige un platillo.", Cuerpo(Assert.Single(_mensajero.Mensajes)));
+        Assert.Equal(PasoCierreWhatsApp.Ninguno, carrito.PasoCierre);
+
+        _mensajero.Enviados.Clear();
+        carrito.EsperarNombre();
+        await Boton(PaginadorListasWhatsApp.IdVerCarrito);
+        Assert.Equal(ResumenPastor, Cuerpo(_mensajero.Mensajes[0]));
+        Assert.Equal(PasoCierreWhatsApp.Ninguno, carrito.PasoCierre);
+        Assert.Null(carrito.NombreCliente);
+    }
+
+    [Fact(DisplayName = "025/RF-04: un botón con id malformado recibe la ayuda y no se toma como nombre")]
+    public async Task Boton_malformado_recibe_la_ayuda()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        var carrito = CarritoEsperandoNombre(VarianteDe(pastor));
+
+        await AtenderAsync(TipoMensajeEntrante.RespuestaBoton, texto: "Ana López", idRespuesta: "no-existe:123");
+
+        Assert.Equal(TextosBotWhatsApp.Ayuda, UnicoTexto().Cuerpo);
+        Assert.Equal(PasoCierreWhatsApp.Ninguno, carrito.PasoCierre);
+        Assert.Null(carrito.NombreCliente);
+    }
+
+    [Fact(DisplayName = "025/RF-12: «Agregar más» del resumen final muestra las categorías y deja el cierre en Ninguno; después «Terminar pedido» pide el nombre otra vez")]
+    public async Task Agregar_mas_reinicia_el_cierre()
+    {
+        var tacos = Categoria("Tacos", 1);
+        var pastor = Platillo(tacos, "Pastor", 1);
+        var carrito = CarritoConResumen(VarianteDe(pastor));
+
+        await Boton("volver:cats");
+
+        AssertCategorias(Assert.Single(_mensajero.Mensajes), tacos);
+        Assert.Equal(PasoCierreWhatsApp.Ninguno, carrito.PasoCierre);
+        Assert.Null(Assert.Single(carrito.Lineas).PrecioMostrado);
+
+        await Boton(PaginadorListasWhatsApp.IdTerminar);
+
+        var peticion = Botones(_mensajero.Mensajes[1]);
+        Assert.Equal(Peticion, peticion.Cuerpo);
+        Assert.Equal([new BotonRespuesta("usar-nombre", "Usar Ana")], peticion.Opciones);
+        Assert.Equal(PasoCierreWhatsApp.EsperandoNombre, carrito.PasoCierre);
+    }
+
+    [Fact(DisplayName = "025/RF-12: ver una categoría desde ResumenMostrado conserva el resumen vigente")]
+    public async Task Categoria_desde_el_resumen_lo_conserva()
+    {
+        var tacos = Categoria("Tacos", 1);
+        var pastor = Platillo(tacos, "Pastor", 1);
+        var carrito = CarritoConResumen(VarianteDe(pastor));
+
+        await Lista($"cat:{tacos.Id:N}");
+        await Boton(PaginadorListasWhatsApp.IdConfirmar(carrito.Id, 1));
+
+        Assert.Equal(PasoCierreWhatsApp.ResumenMostrado, carrito.PasoCierre);
+        Assert.Equal(1, carrito.VersionResumen);
+        Assert.Equal(new CerrarPedidoWhatsAppCommand(Telefono, carrito.Id, 1, "la-esquina"), Assert.Single(_emisor.Peticiones));
+    }
+
+    [Fact(DisplayName = "025/RF-14: cerrada hace 20 min, Terminar, el nombre y Confirmar funcionan; cerrada hace 40 min responden el cerrado y el carrito conserva su paso")]
+    public async Task Margen_de_cierre_para_las_acciones_de_cierre()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        var carrito = CarritoPrevio(VarianteDe(pastor), 2, TimeSpan.FromMinutes(10));
+        ConversacionPrevia(TimeSpan.FromMinutes(1));
+        CerradaHace(20);
+
+        await Texto("terminar");
+        Assert.Equal(Peticion, Cuerpo(_mensajero.Mensajes[^1]));
+        await Texto("Ana");
+        Assert.Equal(PasoCierreWhatsApp.ResumenMostrado, carrito.PasoCierre);
+        await Boton(PaginadorListasWhatsApp.IdConfirmar(carrito.Id, 1));
+        Assert.StartsWith("✅ Pedido #7 confirmado", Cuerpo(_mensajero.Mensajes[^1]));
+        Assert.Equal(new CerrarPedidoWhatsAppCommand(Telefono, carrito.Id, 1, "la-esquina"), Assert.Single(_emisor.Peticiones));
+
+        _mensajero.Enviados.Clear();
+        CerradaHace(40);
+        carrito.ReiniciarCierre();
+        carrito.EsperarNombre();
+        await Texto("terminar");
+        await Texto("Beto");
+        Assert.Equal(PasoCierreWhatsApp.EsperandoNombre, carrito.PasoCierre);
+        await Boton("usar-nombre");
+        Assert.Equal(PasoCierreWhatsApp.EsperandoNombre, carrito.PasoCierre);
+        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [VarianteDe(pastor).Id] = 85m });
+        await Boton(PaginadorListasWhatsApp.IdConfirmar(carrito.Id, 2));
+
+        Assert.Equal(4, _mensajero.Mensajes.Count);
+        Assert.All(_mensajero.Mensajes, m => Assert.StartsWith("Estamos cerrados", Assert.IsType<MensajeSalienteWhatsApp.Texto>(m).Cuerpo));
+        Assert.Equal(PasoCierreWhatsApp.ResumenMostrado, carrito.PasoCierre);
+        Assert.Equal("Ana", carrito.NombreCliente);
+        Assert.Single(_emisor.Peticiones);
+    }
+
+    [Fact(DisplayName = "025/RF-14: fuera de horario, CARRITO sigue respondiendo el cerrado")]
+    public async Task Fuera_de_horario_carrito_responde_cerrado()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        var carrito = CarritoEsperandoNombre(VarianteDe(pastor));
+        CerradaHace(20);
+
+        await Texto("CARRITO");
+        await Texto("hola");
+
+        Assert.Equal(2, _mensajero.Mensajes.Count);
+        Assert.All(_mensajero.Mensajes, m => Assert.StartsWith("Estamos cerrados", Assert.IsType<MensajeSalienteWhatsApp.Texto>(m).Cuerpo));
+        Assert.Equal(PasoCierreWhatsApp.EsperandoNombre, carrito.PasoCierre);
+    }
+
+    [Fact(DisplayName = "025/RF-17: con la sucursal inactiva, Confirmar responde el texto de inactiva y no registra")]
+    public async Task Sucursal_inactiva_confirmar_no_registra()
+    {
+        var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
+        var carrito = CarritoConResumen(VarianteDe(pastor));
+        _sucursal.Desactivar();
+
+        await Boton(PaginadorListasWhatsApp.IdConfirmar(carrito.Id, 1));
+
+        Assert.Equal(TextosBotWhatsApp.Inactiva, UnicoTexto().Cuerpo);
+        Assert.Empty(_emisor.Peticiones);
+        Assert.Empty(_almacenPedidos.Pedidos);
+        Assert.Same(carrito, Assert.Single(_carritos.Carritos));
+        Assert.Equal(PasoCierreWhatsApp.ResumenMostrado, carrito.PasoCierre);
     }
 
     [Fact(DisplayName = "024/RF-16: ver o terminar con carrito vacío o caducado responde «Tu carrito está vacío.» y las categorías")]

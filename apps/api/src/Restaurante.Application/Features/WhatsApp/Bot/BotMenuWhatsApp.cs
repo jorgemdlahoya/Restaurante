@@ -1,25 +1,27 @@
 using Restaurante.Application.Abstracciones;
-using Restaurante.Application.Features.Sucursales.EstadoAtencion;
 using Restaurante.Domain.WhatsApp;
 using Restaurante.Application.Features.WhatsApp.Mensajes;
 
 namespace Restaurante.Application.Features.WhatsApp.Bot;
 
 /// <summary>
-/// Decide la respuesta a un mensaje de un cliente (023/RF-09 a RF-20, 024), en este orden: BAJA (+ vaciar carrito),
-/// sucursal inactiva, CANCELAR, reintento de un agregado ya aplicado, fuera de horario, CARRITO/TERMINAR, bienvenida
-/// (+ recordatorio del carrito), selección, espera de la cantidad, ayuda. Toda acción salvo la espera borra la espera.
-/// Nunca registra teléfonos, textos ni el contenido del carrito.
+/// Decide la respuesta a un mensaje de un cliente (023/RF-09 a RF-20, 024, 025), en este orden: BAJA (+ vaciar
+/// carrito), sucursal inactiva, CANCELAR, reintento de un agregado ya aplicado, fuera de horario (las acciones de cierre
+/// con el margen de 30 min), CARRITO/TERMINAR, saludo esperando el nombre, bienvenida (+ recordatorio del carrito),
+/// selección, espera de la cantidad, nombre esperado, ayuda. Toda acción salvo la espera borra la espera de la cantidad;
+/// toda acción salvo el saludo, el nombre y las de cierre deja de esperar el nombre. Nunca registra teléfonos, nombres,
+/// textos ni el contenido del carrito.
 /// </summary>
 public sealed class BotMenuWhatsApp(
     ISucursalRepository sucursales,
-    ICierreTemporalRepository cierres,
     IRestauranteRepository restaurantes,
     MenuWhatsApp menu,
     IConversacionWhatsAppRepository conversaciones,
     IBajaAvisosRepository bajas,
     ICarritoWhatsAppRepository carritos,
     BotCarritoWhatsApp carrito,
+    BotCierreWhatsApp cierre,
+    AtencionWhatsApp atencion,
     IMensajeroWhatsApp mensajero,
     IReloj reloj,
     OpcionesWhatsApp opciones)
@@ -66,7 +68,7 @@ public sealed class BotMenuWhatsApp(
         conversacion.Registrar(ahora, categoriaId);
     }
 
-    /// <summary>Pasos 3 a 10 del orden de decisión (024, diseño); devuelve la categoría en navegación, si la hay.</summary>
+    /// <summary>Pasos 3 a 12 del orden de decisión (025, diseño); devuelve la categoría en navegación, si la hay.</summary>
     private async Task<Guid?> DecidirAsync(
         MensajeEntranteWhatsApp mensaje,
         IntencionCliente intencion,
@@ -93,40 +95,60 @@ public sealed class BotMenuWhatsApp(
             {
                 case IntencionCliente.Seleccion { Valor: SeleccionLista.CantidadElegida elegida }:
                     // El carrito devuelve YaAplicado y se reenvía la confirmación con el carrito actual.
+                    actual.DejarDeEsperarNombre();
                     await carrito.AgregarAsync(
                         mensaje, conversacion, elegida.VarianteId, elegida.Cantidad, await menu.CargarAsync(ct), ct);
                     return null;
                 case IntencionCliente.Cantidad:
                     // La espera ya se borró en el primer intento: no se puede saber la variante; se muestra el carrito.
+                    actual.DejarDeEsperarNombre();
                     await carrito.VerCarritoAsync(mensaje, await menu.CargarAsync(ct), ct);
                     return null;
             }
         }
 
         var esSeleccion = intencion is IntencionCliente.Seleccion;
-        var esComandoCarrito = intencion is IntencionCliente.VerCarrito or IntencionCliente.Terminar
-            or IntencionCliente.Seleccion { Valor: SeleccionLista.VerCarrito or SeleccionLista.Terminar };
+        var esTerminar = intencion is IntencionCliente.Terminar or IntencionCliente.Seleccion { Valor: SeleccionLista.Terminar };
+        var esComandoCarrito = esTerminar
+            || intencion is IntencionCliente.VerCarrito or IntencionCliente.Seleccion { Valor: SeleccionLista.VerCarrito };
         var esBienvenida = !esSeleccion && !esComandoCarrito
             && (!vigente || intencion is IntencionCliente.Menu or IntencionCliente.Saludo);
+        // Sólo una conversación vigente con el carrito vigente espera el nombre (025/RF-03, RF-04); sólo un texto (no un
+        // botón con id malformado) que no es comando ni saludo se toma como nombre.
+        var esperandoNombre = vigente && actual is { PasoCierre: PasoCierreWhatsApp.EsperandoNombre }
+            && actual.EstaVigente(ahora);
+        var esNombre = esperandoNombre && espera is null && mensaje.Tipo == TipoMensajeEntrante.Texto
+            && intencion is IntencionCliente.NoReconocido or IntencionCliente.Cantidad;
+        var esSaludoEsperandoNombre = esperandoNombre && intencion is IntencionCliente.Saludo;
+        var esAccionDeCierre = esTerminar || esNombre
+            || intencion is IntencionCliente.Seleccion { Valor: SeleccionLista.UsarNombre or SeleccionLista.Confirmar };
 
-        // 5. Fuera de horario (023/RF-11, 024/RF-12): sólo CANCELAR y BAJA funcionan; todo lo demás (incluido un texto
-        // no reconocido) recibe el cerrado. La espera ya quedó borrada y el carrito no cambia.
+        // 5. Fuera de horario (023/RF-11, 024/RF-12, 025/RF-14): las acciones de cierre siguen dentro del margen de 30 min
+        // tras el cierre; todo lo demás (incluido un texto no reconocido) recibe el cerrado. La espera de la cantidad ya
+        // quedó borrada y el carrito (con su paso del cierre) no cambia.
         {
-            var cerrado = await MensajeDeCierreAsync(sucursal, ahora, ct);
-            if (cerrado is not null)
+            var cerrado = await atencion.MensajeCerradoAsync(sucursal, ahora, ct);
+            if (cerrado is not null && !(esAccionDeCierre && await atencion.AceptaPedidosAsync(sucursal, ahora, ct)))
             {
                 await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(cerrado), ct);
                 return null;
             }
         }
 
-        // 6. CARRITO / TERMINAR (RF-13, RF-15, RF-16): aunque la conversación haya caducado.
+        // Toda acción salvo el saludo esperando el nombre (paso 7), el nombre (paso 11) y las de cierre deja de esperar el
+        // nombre (025/RF-04).
+        if (!esAccionDeCierre && !esSaludoEsperandoNombre)
+        {
+            actual?.DejarDeEsperarNombre();
+        }
+
+        // 6. CARRITO (024/RF-13, RF-16) / TERMINAR (025/RF-01): aunque la conversación haya caducado.
         if (esComandoCarrito)
         {
             var vista = await menu.CargarAsync(ct);
-            if (intencion is IntencionCliente.Terminar or IntencionCliente.Seleccion { Valor: SeleccionLista.Terminar })
+            if (esTerminar)
             {
-                await carrito.TerminarAsync(mensaje, vista, ct);
+                await cierre.IniciarAsync(mensaje, restaurante, sucursal, vista, ct);
             }
             else
             {
@@ -136,20 +158,27 @@ public sealed class BotMenuWhatsApp(
             return null;
         }
 
-        // 7. Bienvenida (023/RF-09, RF-14) + recordatorio del carrito (RF-18).
+        // 7. Saludo esperando el nombre (025/RF-04): repite la petición.
+        if (esSaludoEsperandoNombre)
+        {
+            await cierre.RepetirPeticionAsync(mensaje, actual!, ct);
+            return null;
+        }
+
+        // 8. Bienvenida (023/RF-09, RF-14) + recordatorio del carrito (RF-18).
         if (esBienvenida)
         {
             await EnviarBienvenidaAsync(mensaje, restaurante, sucursal.Nombre, ct);
             return null;
         }
 
-        // 8. Selección de lista o botón.
+        // 9. Selección de lista o botón.
         if (intencion is IntencionCliente.Seleccion seleccion)
         {
-            return await AtenderSeleccionAsync(mensaje, conversacion, seleccion.Valor, ct);
+            return await AtenderSeleccionAsync(mensaje, conversacion, seleccion.Valor, actual, restaurante, sucursal, ct);
         }
 
-        // 9. Espera de la cantidad (RF-05, RF-06).
+        // 10. Espera de la cantidad (024/RF-05, RF-06).
         if (espera is { } varianteId)
         {
             if (intencion is IntencionCliente.Cantidad cantidad)
@@ -164,19 +193,17 @@ public sealed class BotMenuWhatsApp(
             return null;
         }
 
-        // 10. Ayuda (RF-21).
+        // 11. Nombre esperado (025/RF-03).
+        if (esNombre)
+        {
+            await cierre.RecibirNombreAsync(
+                mensaje, restaurante, sucursal, await menu.CargarAsync(ct), mensaje.Texto ?? string.Empty, ct);
+            return null;
+        }
+
+        // 12. Ayuda (024/RF-21).
         await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.Ayuda), ct);
         return null;
-    }
-
-    /// <summary>Horario estricto (sin margen de cierre): el mensaje de la calculadora más un punto, o <c>null</c> si abierta.</summary>
-    private async Task<string?> MensajeDeCierreAsync(Domain.Sucursales.Sucursal sucursal, DateTimeOffset ahora, CancellationToken ct)
-    {
-        var zona = TimeZoneInfo.FindSystemTimeZoneById(sucursal.ZonaHoraria);
-        var horario = await sucursales.ObtenerHorarioAsync(ct);
-        var vigentes = await cierres.ListarDesdeAsync(ahora, ct);
-        var estado = CalculadoraEstadoAtencion.Calcular(ahora, zona, horario, vigentes);
-        return estado.Abierta ? null : $"{estado.Mensaje ?? CalculadoraEstadoAtencion.MensajeSinApertura}.";
     }
 
     private async Task EnviarBienvenidaAsync(
@@ -204,11 +231,23 @@ public sealed class BotMenuWhatsApp(
 
     /// <summary>Atiende la opción elegida; devuelve la categoría en navegación (para la conversación) si la hay.</summary>
     private async Task<Guid?> AtenderSeleccionAsync(
-        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, SeleccionLista seleccion, CancellationToken ct)
+        MensajeEntranteWhatsApp mensaje,
+        ConversacionWhatsApp conversacion,
+        SeleccionLista seleccion,
+        CarritoWhatsApp? actual,
+        Domain.Restaurantes.Restaurante restaurante,
+        Domain.Sucursales.Sucursal sucursal,
+        CancellationToken ct)
     {
         var vista = await menu.CargarAsync(ct);
         switch (seleccion)
         {
+            case SeleccionLista.UsarNombre:
+                await cierre.UsarNombreAsync(mensaje, restaurante, sucursal, vista, ct);
+                return null;
+            case SeleccionLista.Confirmar confirmar:
+                await cierre.ConfirmarAsync(mensaje, restaurante, sucursal, vista, confirmar.CarritoId, confirmar.Version, ct);
+                return null;
             case SeleccionLista.Agregar agregar:
                 await carrito.ElegirAgregarAsync(mensaje, conversacion, agregar.PlatilloId, vista, ct);
                 return null;
@@ -222,6 +261,12 @@ public sealed class BotMenuWhatsApp(
                 await EnviarCategoriasAsync(mensaje, vista, pagina.Pagina, ct);
                 return null;
             case SeleccionLista.VolverCategorias:
+                // «Agregar más» del resumen final deja el cierre sin efecto (025/RF-12).
+                if (actual is { PasoCierre: PasoCierreWhatsApp.ResumenMostrado })
+                {
+                    actual.ReiniciarCierre();
+                }
+
                 await EnviarCategoriasAsync(mensaje, vista, 1, ct);
                 return null;
             case SeleccionLista.Categoria categoria:

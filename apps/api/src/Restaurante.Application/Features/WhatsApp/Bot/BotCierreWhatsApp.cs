@@ -78,6 +78,16 @@ public sealed class BotCierreWhatsApp(
         await MostrarResumenAsync(mensaje, carrito, restaurante, sucursal, menu, NombreCliente.Normalizar(texto), ct);
     }
 
+    /// <summary>
+    /// Un saludo mientras se espera el nombre (025/RF-04): repite la petición (con «Usar {nombre}» si hay nombre
+    /// recordado) sin cambiar el carrito.
+    /// </summary>
+    public async Task RepetirPeticionAsync(MensajeEntranteWhatsApp mensaje, CarritoWhatsApp carrito, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(carrito);
+        await EnviarPeticionAsync(mensaje, carrito, TextosBotWhatsApp.PeticionNombre, ct);
+    }
+
     /// <summary>Botón «Usar {nombre}»: resumen con el nombre recordado; sin él se comporta como <see cref="IniciarAsync"/>.</summary>
     public async Task UsarNombreAsync(
         MensajeEntranteWhatsApp mensaje, RestauranteEntidad restaurante, SucursalEntidad sucursal, VistaMenuWhatsApp menu,
