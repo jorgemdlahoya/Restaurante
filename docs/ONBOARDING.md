@@ -396,9 +396,12 @@ Prueba automática contra el sistema real: `apps/web/e2e-stack/impresion.spec.ts
     `WHATSAPP_APP_SECRET` y `WHATSAPP_VERIFY_TOKEN` exportadas; si faltan, la prueba falla con un mensaje claro (no se salta).**
   - `whatsappCarrito.spec.ts` (024/RF-13), con un restaurante nuevo: menú con un platillo de dos variantes (Regular $95.00 y Grande $120.00) y otro de una;
     por el webhook firmado el cliente elige `Agregar`, el tamaño `Grande`, escribe «2» y ve la confirmación; agrega el otro platillo con el botón `1` y
-    vuelve a sumar `Grande`; `Ver carrito` muestra `3x … (Grande) · $360.00` con el total y `Terminar pedido` el aviso de cierre próximo. Los ids se leen
+    vuelve a sumar `Grande`; `Ver carrito` muestra `3x … (Grande) · $360.00` con el total y `Terminar pedido` la petición del nombre (desde la 025). Los ids se leen
     del buzón. Comparte los helpers con la 023 (`whatsappComun.ts`) y **requiere las mismas variables** (`WHATSAPP_MODO_PRUEBAS=true`,
     `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`); si faltan, falla con un mensaje claro.
+  - `whatsappCierre.spec.ts` (025/RF-07), con un restaurante nuevo y un teléfono único por ejecución: el cliente agrega 2 `Pozole`, toca `Terminar pedido`, escribe «Ana López»,
+    ve el resumen final (`Total`, `IVA incluido` y el enlace del aviso) y toca `Confirmar pedido`; recibe el ticket `✅ Pedido #N confirmado` y el tablero de Caja (sesión del
+    administrador) muestra ese número con la etiqueta «WhatsApp», `Nuevo` y `Por cobrar`. Ids leídos del buzón. **Requiere las mismas variables** que la 023 y la 024.
 
   **Cómo comprobar el aviso de orden lista (020) en local:** con la API en marcha, marca un pedido como `Lista` en
   Cocina y busca en el log de la API la línea `WhatsApp desde <número de la sucursal> a •••NNNN (N caracteres)` (teléfono del cliente

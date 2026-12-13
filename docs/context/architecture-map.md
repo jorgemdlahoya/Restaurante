@@ -861,3 +861,18 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - Registros (Art. 1.5): sólo ids; nunca el teléfono completo, el texto de los mensajes ni el contenido del carrito.
 - E2E con el sistema real: `apps/web/e2e-stack/whatsappCarrito.spec.ts` (024/RF-13); helpers compartidos con la 023 en `apps/web/e2e-stack/whatsappComun.ts`.
 - Ejemplos HTTP: `docs/context/http/whatsapp.http` (agregar con `agr:`/`cant:` y `CARRITO`).
+
+## Cierre por WhatsApp (feature 025)
+
+- Domain (`WhatsApp/`): `CarritoWhatsApp` gana el estado del cierre (`PasoCierre`, `NombreCliente`, `VersionResumen`, `PrecioMostrado` por línea).
+- Application: `AvisosPedidoConfirmado` (avisos tras confirmar, extraído de la confirmación web); `AtencionWhatsApp` (sucursal cerrada y margen de 30 min, compartido por el bot y el
+  comando); `ResumenFinalWhatsApp` (precios con `ConstructorMenuOfrecido` + `ValidadorPedido`, textos del resumen final, ticket y cambios); `CerrarPedidoWhatsAppCommand`
+  (registro del pedido `Confirmada` con canal `WhatsAppBot`, límite de 3 por hora, transacción y clave de idempotencia); `BotCierreWhatsApp` (petición del nombre, resumen
+  y confirmación); `BotMenuWhatsApp` con el nuevo orden de decisión de 12 pasos. Ids nuevos: `usar-nombre` y `confirmar:{carritoId:N}:{version}`.
+- Infrastructure: columnas del cierre en `carritos_whatsapp` y `lineas_carrito_whatsapp`, migración `WhatsAppCierre` y dos consultas nuevas de `IPedidoRepository`
+  (pedidos recientes del teléfono por canal y nombre recordado).
+- Sin cambios en tablero, impresión, aviso de lista, bandeja ni buzón: el pedido entra por los mismos avisos que el de la web.
+- Registros (Art. 1.5): sólo ids; nunca el teléfono, el nombre, el texto de los mensajes ni el contenido del pedido.
+- E2E con el sistema real: `apps/web/e2e-stack/whatsappCierre.spec.ts` (025/RF-07); `whatsappCarrito.spec.ts` ahora termina en la petición del nombre. Los helpers de
+  conversación (`conversacion`, `botonDe`, `botonesDe`, `textoPlano`, `cuerpoDe`) viven en `whatsappComun.ts`.
+- Ejemplos HTTP: `docs/context/http/whatsapp.http` (terminar, nombre y confirmar).

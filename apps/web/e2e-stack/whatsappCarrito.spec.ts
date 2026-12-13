@@ -1,77 +1,23 @@
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { crearCategoria, crearPlatillo, crearRestauranteConSucursalAbierta, fila } from './arranquePedido';
 import {
   agregarVariante,
   asignarPhoneNumberId,
-  enviarFirmado,
+  botonDe,
+  botonesDe,
+  conversacion,
+  cuerpoDe,
+  exigirVariablesWhatsApp,
   filasDeLista,
   identificadores,
-  leerBuzon,
-  notificacion,
-  exigirVariablesWhatsApp,
+  textoPlano,
   type MensajeBuzon,
 } from './whatsappComun';
 
 // Flujo real de la feature 024 contra el sistema levantado: el cliente elige un platillo por el webhook firmado de
-// WhatsApp, lo agrega a su carrito con variante y cantidad, ve el carrito y termina el pedido. El bot responde en el
-// buzón simulado (WHATSAPP_MODO_PRUEBAS=true). Los ids de filas y botones se leen del buzón, nunca se construyen.
-
-const TEXTO_CIERRE = 'El cierre de pedidos por WhatsApp estará disponible muy pronto.';
-
-// Sin ambas variables el webhook responde 404: fallar con un mensaje claro y no saltar en silencio.
-test.beforeAll(exigirVariablesWhatsApp);
-
-type Entrada = { texto: string } | { seleccion: string } | { boton: string };
-type Predicado = (texto: string, mensaje: MensajeBuzon) => boolean;
-
-function botonesDe(mensaje: MensajeBuzon): { id: string; title: string }[] {
-  const interactivo = mensaje.contenido.interactive as { action: { buttons: { reply: { id: string; title: string } }[] } };
-  return interactivo.action.buttons.map((b) => b.reply);
-}
-
-function botonDe(mensaje: MensajeBuzon, titulo: string): { id: string; title: string } {
-  const boton = botonesDe(mensaje).find((b) => b.title === titulo);
-  expect(boton, `Botón «${titulo}» en ${JSON.stringify(mensaje.contenido)}`).toBeDefined();
-  return boton!;
-}
-
-function textoPlano(mensaje: MensajeBuzon): string {
-  return (mensaje.contenido.text as { body: string }).body;
-}
-
-function cuerpoDe(mensaje: MensajeBuzon): string {
-  return (mensaje.contenido.interactive as { body: { text: string } }).body.text;
-}
-
-/**
- * Envía una entrada firmada y espera (sondeo acotado de 15 s) un mensaje NUEVO del bot —posterior a lo que ya había en
- * el buzón— que cumpla `cumple`. Devuelve ese mensaje y todos los nuevos (el bot manda texto y botones por separado).
- */
-function conversacion(request: APIRequestContext, phoneNumberId: string, waId: string, prefijoMensaje: string) {
-  let secuencia = 0;
-  return async function paso(
-    entrada: Entrada,
-    descripcion: string,
-    cumple: Predicado,
-  ): Promise<{ mensaje: MensajeBuzon; nuevos: MensajeBuzon[] }> {
-    const previos = (await leerBuzon(request, waId)).length;
-    secuencia += 1;
-    await enviarFirmado(request, notificacion(phoneNumberId, waId, `${prefijoMensaje}-${secuencia}`, entrada));
-    let resultado: { mensaje: MensajeBuzon; nuevos: MensajeBuzon[] } | undefined;
-    await expect
-      .poll(
-        async () => {
-          const nuevos = (await leerBuzon(request, waId)).slice(previos);
-          const mensaje = nuevos.find((m) => cumple(JSON.stringify(m.contenido), m));
-          resultado = mensaje ? { mensaje, nuevos } : undefined;
-          return resultado !== undefined;
-        },
-        { message: `Esperando en el buzón: ${descripcion}`, timeout: 15_000, intervals: [500, 1_000, 1_000] },
-      )
-      .toBe(true);
-    return resultado!;
-  };
-}
+// WhatsApp, lo agrega a su carrito con variante y cantidad, ve el carrito y termina el pedido (desde la 025, al terminar
+// el bot pide el nombre; el cierre completo se prueba en whatsappCierre.spec.ts). El bot responde en el buzón simulado
+// (WHATSAPP_MODO_PRUEBAS=true). Los ids de filas y botones se leen del buzón, nunca se construyen.
 
 test('024/RF-13: el cliente agrega platillos por WhatsApp y ve su carrito', async ({ page, request }) => {
   test.setTimeout(150_000);
@@ -217,17 +163,12 @@ test('024/RF-13: el cliente agrega platillos por WhatsApp y ve su carrito', asyn
   expect(textoResumen).toContain('Total: $390.00');
   expect(botonesDe(carritoBotones).map((b) => b.title)).toEqual(['Agregar más', 'Terminar pedido']);
 
-  // --- Terminar pedido: el mismo resumen y el aviso de cierre próximo (RF-15).
-  const { mensaje: botonesCierre, nuevos: cierre } = await paso(
+  // --- Terminar pedido: la 025 reemplazó el aviso de cierre próximo por la petición del nombre. Un teléfono nuevo no
+  // tiene nombre recordado: llega como texto sin botones.
+  const { mensaje: peticionNombre } = await paso(
     { boton: botonDe(carritoBotones, 'Terminar pedido').id },
-    'botones tras terminar el pedido',
-    (texto, m) => m.tipo === 'button' && texto.includes('¿Qué quieres hacer?'),
+    'petición del nombre al terminar el pedido',
+    (texto, m) => m.tipo === 'text' && texto.includes('Para identificar tu pedido al recogerlo, por favor escribe tu nombre.'),
   );
-  expect(botonesDe(botonesCierre).map((b) => b.title)).toEqual(['Agregar más', 'Ver carrito']);
-  const mensajeCierre = cierre.find((m) => m.tipo === 'text');
-  expect(mensajeCierre, 'Mensaje de texto con el resumen al terminar').toBeDefined();
-  const textoCierre = textoPlano(mensajeCierre!);
-  expect(textoCierre).toContain('3x Pozole (Grande) · $360.00');
-  expect(textoCierre).toContain('Total: $390.00');
-  expect(textoCierre).toContain(TEXTO_CIERRE);
+  expect(textoPlano(peticionNombre)).toBe('Para identificar tu pedido al recogerlo, por favor escribe tu nombre.');
 });

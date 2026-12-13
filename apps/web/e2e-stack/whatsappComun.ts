@@ -134,6 +134,58 @@ export async function agregarVariante(page: Page, nombre: string, precio: string
   await expect(fila(page, nombre)).toBeVisible();
 }
 
+export type Entrada = { texto: string } | { seleccion: string } | { boton: string };
+export type Predicado = (texto: string, mensaje: MensajeBuzon) => boolean;
+
+export function botonesDe(mensaje: MensajeBuzon): { id: string; title: string }[] {
+  const interactivo = mensaje.contenido.interactive as { action: { buttons: { reply: { id: string; title: string } }[] } };
+  return interactivo.action.buttons.map((b) => b.reply);
+}
+
+export function botonDe(mensaje: MensajeBuzon, titulo: string): { id: string; title: string } {
+  const boton = botonesDe(mensaje).find((b) => b.title === titulo);
+  expect(boton, `Botón «${titulo}» en ${JSON.stringify(mensaje.contenido)}`).toBeDefined();
+  return boton!;
+}
+
+export function textoPlano(mensaje: MensajeBuzon): string {
+  return (mensaje.contenido.text as { body: string }).body;
+}
+
+export function cuerpoDe(mensaje: MensajeBuzon): string {
+  return (mensaje.contenido.interactive as { body: { text: string } }).body.text;
+}
+
+/**
+ * Envía una entrada firmada y espera (sondeo acotado de 15 s) un mensaje NUEVO del bot —posterior a lo que ya había en
+ * el buzón— que cumpla `cumple`. Devuelve ese mensaje y todos los nuevos (el bot manda texto y botones por separado).
+ */
+export function conversacion(request: APIRequestContext, phoneNumberId: string, waId: string, prefijoMensaje: string) {
+  let secuencia = 0;
+  return async function paso(
+    entrada: Entrada,
+    descripcion: string,
+    cumple: Predicado,
+  ): Promise<{ mensaje: MensajeBuzon; nuevos: MensajeBuzon[] }> {
+    const previos = (await leerBuzon(request, waId)).length;
+    secuencia += 1;
+    await enviarFirmado(request, notificacion(phoneNumberId, waId, `${prefijoMensaje}-${secuencia}`, entrada));
+    let resultado: { mensaje: MensajeBuzon; nuevos: MensajeBuzon[] } | undefined;
+    await expect
+      .poll(
+        async () => {
+          const nuevos = (await leerBuzon(request, waId)).slice(previos);
+          const mensaje = nuevos.find((m) => cumple(JSON.stringify(m.contenido), m));
+          resultado = mensaje ? { mensaje, nuevos } : undefined;
+          return resultado !== undefined;
+        },
+        { message: `Esperando en el buzón: ${descripcion}`, timeout: 15_000, intervals: [500, 1_000, 1_000] },
+      )
+      .toBe(true);
+    return resultado!;
+  };
+}
+
 // Identificadores únicos por ejecución: el phone_number_id es único por sucursal y el wa_id (52 + 10 dígitos) por cliente.
 export function identificadores() {
   const marca = Date.now();
