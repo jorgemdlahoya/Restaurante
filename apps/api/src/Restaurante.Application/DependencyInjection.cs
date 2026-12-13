@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<ComprobadorUnicidadOpcion>();
         services.AddScoped<ConstructorMenuOfrecido>();
         services.AddScoped<Features.WhatsApp.Bot.MenuWhatsApp>();
+        services.AddScoped<Features.WhatsApp.Bot.AtencionWhatsApp>();
         services.AddScoped<Features.WhatsApp.Bot.BotMenuWhatsApp>();
         services.AddScoped<Features.WhatsApp.Bot.ResumenCarritoWhatsApp>();
         services.AddScoped<Features.WhatsApp.Bot.ResumenFinalWhatsApp>();
