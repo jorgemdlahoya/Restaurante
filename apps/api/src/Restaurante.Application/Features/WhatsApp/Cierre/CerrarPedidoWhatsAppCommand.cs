@@ -43,10 +43,10 @@ public abstract record ResultadoCierreWhatsApp
     public sealed record Limite : ResultadoCierreWhatsApp;
 
     /// <summary>
-    /// El menú cambió desde el resumen (RF-13): las líneas quitadas ya salieron del carrito (sin guardar), en el orden
-    /// del carrito.
+    /// El menú cambió desde el resumen (RF-13): <paramref name="Lista"/> sigue el orden del carrito y las líneas quitadas
+    /// ya salieron de <paramref name="Carrito"/> (sin guardar). Quien responde usa este carrito y no lo relee.
     /// </summary>
-    public sealed record Cambios(IReadOnlyList<CambioCierre> Lista) : ResultadoCierreWhatsApp;
+    public sealed record Cambios(IReadOnlyList<CambioCierre> Lista, CarritoWhatsApp Carrito) : ResultadoCierreWhatsApp;
 }
 
 /// <summary>Cambio de una línea del carrito: quitada (no disponible) o con otro precio unitario.</summary>
@@ -151,11 +151,13 @@ public sealed class CerrarPedidoWhatsAppHandler(
         var zona = TimeZoneInfo.FindSystemTimeZoneById(sucursal.ZonaHoraria);
         var fechaLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(ahora, zona).DateTime);
         (Pedido Pedido, bool HayTrabajos) registrado;
+        var intento = 0;
         try
         {
             // La transacción puede reejecutarse ante un fallo transitorio: todo se crea (y se quita) en cada intento.
             registrado = await pedidos.EnTransaccionAsync(async ct =>
             {
+                var aBorrar = intento++ == 0 ? carrito : await CarritoParaReintentoAsync(carrito, ct);
                 var numero = await pedidos.SiguienteNumeroAsync(sucursal.Id, fechaLocal, ct);
                 var pedido = Pedido.Crear(
                     sucursal.RestauranteId, sucursal.Id, numero, fechaLocal, CanalPedido.WhatsAppBot,
@@ -168,7 +170,11 @@ public sealed class CerrarPedidoWhatsAppHandler(
                 var trabajos = await trabajosImpresion.AgregarAsync(pedido, ct);
                 // 023/RF-23: el consentimiento reactiva los avisos de esa sucursal (misma transacción).
                 await bajas.QuitarAsync(sucursal.Id, carrito.Telefono, ct);
-                carritos.Quitar(carrito);
+                if (aBorrar is not null)
+                {
+                    carritos.Quitar(aBorrar);
+                }
+
                 await pedidos.GuardarCambiosAsync(ct);
                 return (pedido, trabajos.Count > 0);
             }, cancellationToken);
@@ -186,6 +192,24 @@ public sealed class CerrarPedidoWhatsAppHandler(
         // 8. Avisos tras guardar: un fallo no cambia la respuesta (RF-09).
         await avisosConfirmado.AvisarAsync(registrado.Pedido, registrado.HayTrabajos);
         return new ResultadoCierreWhatsApp.Registrado(registrado.Pedido);
+    }
+
+    /// <summary>
+    /// Carrito a borrar en un reintento de la transacción. El intento anterior lo dejó desenganchado del contexto (sin su
+    /// token de concurrencia) y borrarlo así chocaría siempre: se relee. Si ya no está (lo borró un intento confirmado o la
+    /// purga) no hay nada que borrar; si cambió desde el resumen, el choque de concurrencia que habría dado el token.
+    /// </summary>
+    private async Task<CarritoWhatsApp?> CarritoParaReintentoAsync(CarritoWhatsApp leido, CancellationToken ct)
+    {
+        var actual = await carritos.ObtenerAsync(leido.Telefono, ct);
+        if (actual is not null && (actual.Id != leido.Id || actual.PasoCierre != PasoCierreWhatsApp.ResumenMostrado
+            || actual.VersionResumen != leido.VersionResumen))
+        {
+            throw new ConflictoConcurrenciaException(
+                new InvalidOperationException("El carrito cambió entre intentos de la transacción del cierre."));
+        }
+
+        return actual;
     }
 
     /// <summary>Quita del carrito las líneas no disponibles (sin guardar) y lista todos los cambios (RF-13).</summary>
@@ -212,6 +236,6 @@ public sealed class CerrarPedidoWhatsAppHandler(
             carrito.ReiniciarCierre();
         }
 
-        return new ResultadoCierreWhatsApp.Cambios(lista);
+        return new ResultadoCierreWhatsApp.Cambios(lista, carrito);
     }
 }

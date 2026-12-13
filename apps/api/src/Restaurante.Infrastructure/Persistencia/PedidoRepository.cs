@@ -104,7 +104,9 @@ public sealed class PedidoRepository(RestauranteDbContext contexto) : IPedidoRep
         // Con EnableRetryOnFailure las transacciones del usuario deben ir dentro de la estrategia de ejecución.
         contexto.Database.CreateExecutionStrategy().ExecuteAsync(async token =>
         {
-            // Un reintento reejecuta el trabajo: se sueltan las entidades pendientes del intento anterior.
+            // Un reintento reejecuta el trabajo: se sueltan las entidades pendientes del intento anterior. Soltar (o
+            // guardar un borrado) pierde los valores de sombra, como xmin: una entidad ya existente que el trabajo vuelva
+            // a usar en un reintento debe releerse (p. ej. el carrito en CerrarPedidoWhatsAppHandler).
             DesengancharPendientes();
             await using var transaccion = await contexto.Database.BeginTransactionAsync(token);
             var resultado = await trabajo(token);

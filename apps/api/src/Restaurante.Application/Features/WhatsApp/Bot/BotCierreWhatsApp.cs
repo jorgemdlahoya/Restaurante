@@ -136,17 +136,17 @@ public sealed class BotCierreWhatsApp(
                 await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.Limite), ct);
                 break;
             case ResultadoCierreWhatsApp.Cambios cambios:
-                await ResponderCambiosAsync(mensaje, restaurante, sucursal, menu, cambios.Lista, ct);
+                await ResponderCambiosAsync(mensaje, restaurante, sucursal, menu, cambios, ct);
                 break;
         }
     }
 
     private async Task ResponderCambiosAsync(
         MensajeEntranteWhatsApp mensaje, RestauranteEntidad restaurante, SucursalEntidad sucursal, VistaMenuWhatsApp menu,
-        IReadOnlyList<CambioCierre> cambios, CancellationToken ct)
+        ResultadoCierreWhatsApp.Cambios cambios, CancellationToken ct)
     {
         var lineas = new List<string>();
-        foreach (var cambio in cambios)
+        foreach (var cambio in cambios.Lista)
         {
             if (await resumen.NombreLineaAsync(cambio.VarianteId, ct) is not { } nombre)
             {
@@ -163,8 +163,9 @@ public sealed class BotCierreWhatsApp(
             }
         }
 
-        var carrito = await carritos.ObtenerAsync(mensaje.Telefono, ct);
-        var vacio = carrito is null || carrito.Lineas.Count == 0;
+        // El carrito del resultado, ya sin las líneas quitadas (sin guardar): no se relee.
+        var carrito = cambios.Carrito;
+        var vacio = carrito.Lineas.Count == 0;
         await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.TuPedidoCambio(lineas, vacio)), ct);
         if (vacio)
         {
@@ -172,7 +173,7 @@ public sealed class BotCierreWhatsApp(
             return;
         }
 
-        await MostrarResumenAsync(mensaje, carrito!, restaurante, sucursal, menu, carrito!.NombreCliente!, ct);
+        await MostrarResumenAsync(mensaje, carrito, restaurante, sucursal, menu, carrito.NombreCliente!, ct);
     }
 
     private async Task MostrarResumenAsync(

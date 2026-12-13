@@ -385,7 +385,7 @@ public class BotCierreWhatsAppTests
         Assert.Equal(1, carrito.VersionResumen);
 
         await Confirmar(
-            new ResultadoCierreWhatsApp.Cambios([new CambioCierre(_tacos.Id, false, 120m, 130m)]), carrito.Id);
+            new ResultadoCierreWhatsApp.Cambios([new CambioCierre(_tacos.Id, false, 120m, 130m)], carrito), carrito.Id);
 
         Assert.Equal(
             "Tu pedido cambió:\nTacos: ahora $130.00 (antes $120.00).",
@@ -405,12 +405,30 @@ public class BotCierreWhatsAppTests
         carrito.ReiniciarCierre();
 
         await Confirmar(
-            new ResultadoCierreWhatsApp.Cambios([new CambioCierre(_tacos.Id, true, null, null)]), carrito.Id);
+            new ResultadoCierreWhatsApp.Cambios([new CambioCierre(_tacos.Id, true, null, null)], carrito), carrito.Id);
 
         Assert.Equal(
             "Tu pedido cambió:\nTacos: ya no está disponible, lo quitamos.\n\nTu carrito quedó vacío.",
             Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[0]).Cuerpo);
         Assert.Equal(2, _mensajero.Mensajes.Count);
+    }
+
+    [Fact(DisplayName = "025/RF-13: Cambios usa el carrito del resultado, sin releerlo: si quedó vacío responde «Tu carrito quedó vacío.» aunque una relectura lo mostrara con líneas")]
+    public async Task CambiosUsanElCarritoDelResultado()
+    {
+        // Lo que devolvería una relectura: la línea quitada (aún sin guardar) seguiría ahí.
+        var releido = Carrito((_tacos, 1));
+        releido.MostrarResumen("Ana López", new Dictionary<Guid, decimal> { [_tacos.Id] = 130m });
+        var delResultado = CarritoWhatsApp.Crear(_restaurante.Id, _sucursal.Id, Telefono, Ahora);
+
+        await Confirmar(
+            new ResultadoCierreWhatsApp.Cambios([new CambioCierre(_tacos.Id, true, null, null)], delResultado), releido.Id);
+
+        Assert.Equal(
+            "Tu pedido cambió:\nTacos: ya no está disponible, lo quitamos.\n\nTu carrito quedó vacío.",
+            Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[0]).Cuerpo);
+        Assert.Equal(2, _mensajero.Mensajes.Count);
+        Assert.DoesNotContain(_mensajero.Mensajes, m => m is MensajeSalienteWhatsApp.Texto t && t.Cuerpo.StartsWith("Quitamos"));
     }
 
     [Fact(DisplayName = "025/RF-14: Cerrado responde el mensaje de cerrado")]
