@@ -5,7 +5,7 @@ using Restaurante.Domain.WhatsApp;
 namespace Restaurante.Application.Features.WhatsApp.Bot;
 
 /// <summary>
-/// Edición del carrito desde el chat (027): lista de líneas, detalle de una línea y, más adelante, quitar y cambiar
+/// Edición del carrito desde el chat (027): lista de líneas, detalle de una línea, quitar y cambiar la
 /// cantidad. Los métodos no guardan (lo hace quien llama) y nunca registran teléfonos, textos ni contenido.
 /// </summary>
 public sealed class BotEdicionCarritoWhatsApp(
@@ -58,6 +58,88 @@ public sealed class BotEdicionCarritoWhatsApp(
                     new BotonRespuesta(PaginadorListasWhatsApp.IdVerCarrito, TextosBotWhatsApp.BotonVolverAlCarrito),
                 ]),
             ct);
+    }
+
+    /// <summary>
+    /// «Quitar» (027/RF-06, RF-12, RF-14, RF-16): quita la línea y responde el aviso y el resumen; un segundo toque
+    /// (la línea ya no está) responde «Esa línea ya no está en tu carrito.» sin error.
+    /// </summary>
+    public async Task QuitarAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, Guid lineaId, CancellationToken ct)
+    {
+        var encontrada = await BuscarLineaAsync(mensaje, menu, lineaId, ct);
+        if (encontrada is null)
+        {
+            return;
+        }
+
+        var quitada = encontrada.Carrito.QuitarLinea(lineaId, mensaje.IdWhatsApp, reloj.Ahora);
+        await bot.EnviarResumenAsync(
+            mensaje, menu, quitada ? TextosBotWhatsApp.LineaQuitada(encontrada.Linea.Descripcion) : TextosBotWhatsApp.LineaYaNoEsta, ct);
+    }
+
+    /// <summary>«Sí, quitar» (027/RF-09): igual que <see cref="QuitarAsync"/>.</summary>
+    public Task ConfirmarQuitarAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, Guid lineaId, CancellationToken ct) =>
+        QuitarAsync(mensaje, menu, lineaId, ct);
+
+    /// <summary>«Cambiar cantidad» (027/RF-07): pregunta la cantidad y queda esperando esa línea.</summary>
+    public async Task PedirCantidadAsync(
+        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, VistaMenuWhatsApp menu, Guid lineaId, CancellationToken ct)
+    {
+        var encontrada = await BuscarLineaAsync(mensaje, menu, lineaId, ct);
+        if (encontrada is null)
+        {
+            return;
+        }
+
+        conversacion.EsperarCantidadDeLinea(lineaId);
+        await EnviarAsync(
+            mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.PreguntaCantidadLinea(encontrada.Linea.Cantidad)), ct);
+    }
+
+    /// <summary>
+    /// Mensaje recibido mientras se espera la cantidad de una línea (027/RF-08 a RF-10, RF-12, RF-13): 1–99 cambia la
+    /// cantidad, 0 pide confirmar y cualquier otra cosa repite la pregunta y sigue esperando.
+    /// </summary>
+    public async Task RecibirCantidadAsync(
+        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, VistaMenuWhatsApp menu, Guid lineaId,
+        IntencionCliente intencion, CancellationToken ct)
+    {
+        var encontrada = await BuscarLineaAsync(mensaje, menu, lineaId, ct);
+        if (encontrada is null)
+        {
+            return;
+        }
+
+        var descripcion = encontrada.Linea.Descripcion;
+        switch (intencion)
+        {
+            case IntencionCliente.Cantidad { Valor: 0 }:
+                conversacion.DejarDeEsperar();
+                await EnviarAsync(
+                    mensaje,
+                    new MensajeSalienteWhatsApp.Botones(
+                        TextosBotWhatsApp.ConfirmarQuitar(descripcion),
+                        [
+                            new BotonRespuesta(PaginadorListasWhatsApp.IdConfirmarQuitarLinea(lineaId), TextosBotWhatsApp.BotonSiQuitar),
+                            new BotonRespuesta(PaginadorListasWhatsApp.IdVerCarrito, TextosBotWhatsApp.BotonNoQuitar),
+                        ]),
+                    ct);
+                break;
+            case IntencionCliente.Cantidad { Valor: >= 1 and <= CarritoWhatsApp.MaximoPorLinea } c:
+                var resultado = encontrada.Carrito.CambiarCantidad(lineaId, c.Valor, mensaje.IdWhatsApp, reloj.Ahora);
+                await bot.EnviarResumenAsync(
+                    mensaje,
+                    menu,
+                    resultado == ResultadoCambiarCantidad.LineaNoEncontrada
+                        ? TextosBotWhatsApp.LineaYaNoEsta
+                        : TextosBotWhatsApp.CantidadCambiada(c.Valor, descripcion),
+                    ct);
+                break;
+            default:
+                conversacion.EsperarCantidadDeLinea(lineaId);
+                await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(TextosBotWhatsApp.CantidadLineaInvalida), ct);
+                break;
+        }
     }
 
     /// <summary>Carrito vigente con su vista y la línea pedida.</summary>

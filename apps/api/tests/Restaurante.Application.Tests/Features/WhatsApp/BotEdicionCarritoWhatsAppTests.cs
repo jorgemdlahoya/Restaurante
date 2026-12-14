@@ -276,4 +276,270 @@ public class BotEdicionCarritoWhatsAppTests
             }
         }
     }
+
+    // ---- T-06: quitar y cambiar la cantidad ----
+
+    private ConversacionWhatsApp NuevaConversacion() =>
+        ConversacionWhatsApp.Iniciar(RestauranteId, SucursalId, Telefono, Ahora);
+
+    private static string Cuerpo(MensajeSalienteWhatsApp m) => Assert.IsType<MensajeSalienteWhatsApp.Texto>(m).Cuerpo;
+
+    [Fact(DisplayName = "027/RF-06: Quitar responde \"Quitamos Taco (Grande) de tu carrito.\" y el resumen sin esa línea, con el total recalculado")]
+    public async Task QuitarResponde()
+    {
+        var taco = Crear("Taco", ("Regular", 40m), ("Grande", 45m));
+        var agua = Crear("Agua", ("Unica", 30m));
+        var carrito = NuevoCarrito();
+        Agregar(carrito, taco.Variantes[1], 2);
+        Agregar(carrito, agua.Variantes[0], 1);
+        var quitada = carrito.Lineas[0].Id;
+        var mensaje = Mensaje();
+
+        await _bot.QuitarAsync(mensaje, Menu(taco, agua), quitada, CancellationToken.None);
+
+        Assert.Equal(3, _mensajero.Mensajes.Count);
+        Assert.Equal("Quitamos Taco (Grande) de tu carrito.", Cuerpo(_mensajero.Mensajes[0]));
+        Assert.Equal("🛒 Tu carrito:\n1x Agua · $30.00\nTotal: $30.00", Cuerpo(_mensajero.Mensajes[1]));
+        var botones = Assert.IsType<MensajeSalienteWhatsApp.Botones>(_mensajero.Mensajes[2]);
+        Assert.Equal(["volver:cats", "editar", "terminar"], botones.Opciones.Select(o => o.Id));
+        Assert.Single(carrito.Lineas);
+        Assert.Equal(mensaje.IdWhatsApp, carrito.UltimoMensajeAplicado);
+    }
+
+    [Fact(DisplayName = "027/RF-06: quitar la última línea responde el aviso, \"Tu carrito está vacío.\" y categorías")]
+    public async Task QuitarLaUltima()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var carrito = NuevoCarrito();
+        Agregar(carrito, taco.Variantes[0], 2);
+
+        await _bot.QuitarAsync(Mensaje(), Menu(taco), carrito.Lineas[0].Id, CancellationToken.None);
+
+        Assert.Equal(3, _mensajero.Mensajes.Count);
+        Assert.Equal("Quitamos Taco de tu carrito.", Cuerpo(_mensajero.Mensajes[0]));
+        Assert.Equal("Tu carrito está vacío.", Cuerpo(_mensajero.Mensajes[1]));
+        Assert.IsType<MensajeSalienteWhatsApp.Lista>(_mensajero.Mensajes[2]);
+        Assert.Empty(carrito.Lineas);
+    }
+
+    [Fact(DisplayName = "027/RF-07: Cambiar cantidad responde \"Llevas 2. ¿Cuántos quieres? Escribe un número del 0 al 99; con 0 lo quitas.\" y deja la conversación esperando esa línea")]
+    public async Task PedirCantidad()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var carrito = NuevoCarrito();
+        Agregar(carrito, taco.Variantes[0], 2);
+        var conversacion = NuevaConversacion();
+        var linea = carrito.Lineas[0].Id;
+
+        await _bot.PedirCantidadAsync(Mensaje(), conversacion, Menu(taco), linea, CancellationToken.None);
+
+        Assert.Equal("Llevas 2. ¿Cuántos quieres? Escribe un número del 0 al 99; con 0 lo quitas.", Cuerpo(Assert.Single(_mensajero.Mensajes)));
+        Assert.Equal(linea, conversacion.LineaEnEspera);
+    }
+
+    [Fact(DisplayName = "027/RF-08: escribir 5 deja la línea en 5 (no 7) y responde \"Listo: 5x Taco.\" y el resumen con el total nuevo")]
+    public async Task EscribirCinco()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var carrito = NuevoCarrito();
+        Agregar(carrito, taco.Variantes[0], 2);
+        var conversacion = NuevaConversacion();
+
+        await _bot.RecibirCantidadAsync(
+            Mensaje(), conversacion, Menu(taco), carrito.Lineas[0].Id, new IntencionCliente.Cantidad(5), CancellationToken.None);
+
+        Assert.Equal(5, carrito.Lineas[0].Cantidad);
+        Assert.Equal(3, _mensajero.Mensajes.Count);
+        Assert.Equal("Listo: 5x Taco.", Cuerpo(_mensajero.Mensajes[0]));
+        Assert.Equal("🛒 Tu carrito:\n5x Taco · $225.00\nTotal: $225.00", Cuerpo(_mensajero.Mensajes[1]));
+        Assert.IsType<MensajeSalienteWhatsApp.Botones>(_mensajero.Mensajes[2]);
+        Assert.Null(conversacion.LineaEnEspera);
+    }
+
+    [Fact(DisplayName = "027/RF-08: escribir la misma cantidad responde igual y no reinicia el cierre")]
+    public async Task MismaCantidad()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var carrito = NuevoCarrito();
+        Agregar(carrito, taco.Variantes[0], 2);
+        carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [carrito.Lineas[0].Id] = 45m });
+        var cambio = carrito.UltimoCambio;
+
+        await _bot.RecibirCantidadAsync(
+            Mensaje(), NuevaConversacion(), Menu(taco), carrito.Lineas[0].Id, new IntencionCliente.Cantidad(2), CancellationToken.None);
+
+        Assert.Equal("Listo: 2x Taco.", Cuerpo(_mensajero.Mensajes[0]));
+        Assert.Equal(3, _mensajero.Mensajes.Count);
+        Assert.Equal(PasoCierreWhatsApp.ResumenMostrado, carrito.PasoCierre);
+        Assert.Equal(cambio, carrito.UltimoCambio);
+    }
+
+    [Fact(DisplayName = "027/RF-09: escribir 0 pregunta \"¿Quitar Taco de tu carrito?\" con \"Sí, quitar\" (sqt:) y \"No\" (carrito); \"Sí, quitar\" la quita")]
+    public async Task EscribirCero()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var agua = Crear("Agua", ("Unica", 30m));
+        var carrito = NuevoCarrito();
+        Agregar(carrito, taco.Variantes[0], 2);
+        Agregar(carrito, agua.Variantes[0], 1);
+        var linea = carrito.Lineas[0].Id;
+        var conversacion = NuevaConversacion();
+        conversacion.EsperarCantidadDeLinea(linea);
+        var menu = Menu(taco, agua);
+
+        await _bot.RecibirCantidadAsync(Mensaje(), conversacion, menu, linea, new IntencionCliente.Cantidad(0), CancellationToken.None);
+
+        var botones = Assert.IsType<MensajeSalienteWhatsApp.Botones>(Assert.Single(_mensajero.Mensajes));
+        Assert.Equal("¿Quitar Taco de tu carrito?", botones.Cuerpo);
+        Assert.Equal([PaginadorListasWhatsApp.IdConfirmarQuitarLinea(linea), "carrito"], botones.Opciones.Select(o => o.Id));
+        Assert.Equal(["Sí, quitar", "No"], botones.Opciones.Select(o => o.Titulo));
+        Assert.Null(conversacion.LineaEnEspera);
+        Assert.Equal(2, carrito.Lineas.Count);
+
+        _mensajero.Enviados.Clear();
+        await _bot.ConfirmarQuitarAsync(Mensaje(), menu, linea, CancellationToken.None);
+
+        Assert.Single(carrito.Lineas);
+        Assert.Equal("Quitamos Taco de tu carrito.", Cuerpo(_mensajero.Mensajes[0]));
+    }
+
+    [Fact(DisplayName = "027/RF-10: 100, \"-1\", \"2.5\", \"hola qué tal\" y una imagen responden \"Escribe un número del 0 al 99.\" y siguen esperando la línea")]
+    public async Task CantidadInvalida()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var carrito = NuevoCarrito();
+        Agregar(carrito, taco.Variantes[0], 2);
+        var linea = carrito.Lineas[0].Id;
+        var conversacion = NuevaConversacion();
+        var menu = Menu(taco);
+
+        var intenciones = new[]
+        {
+            InterpreteMensajeCliente.Interpretar(TipoMensajeEntrante.Texto, "100", null),
+            InterpreteMensajeCliente.Interpretar(TipoMensajeEntrante.Texto, "-1", null),
+            InterpreteMensajeCliente.Interpretar(TipoMensajeEntrante.Texto, "2.5", null),
+            InterpreteMensajeCliente.Interpretar(TipoMensajeEntrante.Texto, "hola qué tal", null),
+            InterpreteMensajeCliente.Interpretar(TipoMensajeEntrante.Otro, null, null),
+        };
+        foreach (var intencion in intenciones)
+        {
+            _mensajero.Enviados.Clear();
+            conversacion.DejarDeEsperar();
+
+            await _bot.RecibirCantidadAsync(Mensaje(), conversacion, menu, linea, intencion, CancellationToken.None);
+
+            Assert.Equal("Escribe un número del 0 al 99.", Cuerpo(Assert.Single(_mensajero.Mensajes)));
+            Assert.Equal(linea, conversacion.LineaEnEspera);
+            Assert.Equal(2, carrito.Lineas[0].Cantidad);
+        }
+    }
+
+    [Fact(DisplayName = "027/RF-12: un segundo \"Quitar\" o \"Sí, quitar\" de la misma línea responde \"Esa línea ya no está en tu carrito.\" y el resumen")]
+    public async Task DobleToque()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var agua = Crear("Agua", ("Unica", 30m));
+        var carrito = NuevoCarrito();
+        Agregar(carrito, taco.Variantes[0], 2);
+        Agregar(carrito, agua.Variantes[0], 1);
+        var linea = carrito.Lineas[0].Id;
+        var menu = Menu(taco, agua);
+        await _bot.QuitarAsync(Mensaje(), menu, linea, CancellationToken.None);
+
+        foreach (var repetir in new Func<Task>[]
+        {
+            () => _bot.QuitarAsync(Mensaje(), menu, linea, CancellationToken.None),
+            () => _bot.ConfirmarQuitarAsync(Mensaje(), menu, linea, CancellationToken.None),
+        })
+        {
+            _mensajero.Enviados.Clear();
+            await repetir();
+
+            Assert.Equal(3, _mensajero.Mensajes.Count);
+            Assert.Equal("Esa línea ya no está en tu carrito.", Cuerpo(_mensajero.Mensajes[0]));
+            Assert.Contains("1x Agua · $30.00", Cuerpo(_mensajero.Mensajes[1]));
+            Assert.IsType<MensajeSalienteWhatsApp.Botones>(_mensajero.Mensajes[2]);
+        }
+
+        Assert.Single(carrito.Lineas);
+    }
+
+    [Fact(DisplayName = "027/RF-12: un número para una línea que ya no está responde \"Esa línea ya no está en tu carrito.\"")]
+    public async Task NumeroParaLineaQueNoEsta()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var carrito = NuevoCarrito();
+        Agregar(carrito, taco.Variantes[0], 2);
+
+        await _bot.RecibirCantidadAsync(
+            Mensaje(), NuevaConversacion(), Menu(taco), Guid.NewGuid(), new IntencionCliente.Cantidad(4), CancellationToken.None);
+
+        Assert.Equal(3, _mensajero.Mensajes.Count);
+        Assert.Equal("Esa línea ya no está en tu carrito.", Cuerpo(_mensajero.Mensajes[0]));
+        Assert.Equal(2, carrito.Lineas[0].Cantidad);
+    }
+
+    [Fact(DisplayName = "027/RF-13: un número con el carrito caducado responde \"Tu carrito está vacío.\" y categorías, sin crear carrito")]
+    public async Task NumeroConCarritoCaducado()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var carrito = NuevoCarrito(Ahora.AddHours(-3));
+        Agregar(carrito, taco.Variantes[0], 2);
+
+        await _bot.RecibirCantidadAsync(
+            Mensaje(), NuevaConversacion(), Menu(taco), carrito.Lineas[0].Id, new IntencionCliente.Cantidad(4), CancellationToken.None);
+
+        AssertVacio(_mensajero.Mensajes);
+        Assert.Single(_carritos.Carritos);
+        Assert.Equal(2, carrito.Lineas[0].Cantidad);
+
+        _mensajero.Enviados.Clear();
+        _carritos.Carritos.Clear();
+        await _bot.RecibirCantidadAsync(
+            Mensaje(), NuevaConversacion(), Menu(taco), Guid.NewGuid(), new IntencionCliente.Cantidad(4), CancellationToken.None);
+        AssertVacio(_mensajero.Mensajes);
+        Assert.Empty(_carritos.Carritos);
+    }
+
+    [Fact(DisplayName = "027/RF-14: quitar o cambiar con el resumen final mostrado deja PasoCierre en Ninguno")]
+    public async Task ReiniciaElCierre()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var agua = Crear("Agua", ("Unica", 30m));
+        var carrito = NuevoCarrito();
+        Agregar(carrito, taco.Variantes[0], 2);
+        Agregar(carrito, agua.Variantes[0], 1);
+        var menu = Menu(taco, agua);
+        void MostrarResumenFinal() => carrito.MostrarResumen("Ana", carrito.Lineas.ToDictionary(l => l.Id, _ => 10m));
+
+        MostrarResumenFinal();
+        await _bot.RecibirCantidadAsync(
+            Mensaje(), NuevaConversacion(), menu, carrito.Lineas[0].Id, new IntencionCliente.Cantidad(3), CancellationToken.None);
+        Assert.Equal(PasoCierreWhatsApp.Ninguno, carrito.PasoCierre);
+
+        MostrarResumenFinal();
+        await _bot.QuitarAsync(Mensaje(), menu, carrito.Lineas[1].Id, CancellationToken.None);
+        Assert.Equal(PasoCierreWhatsApp.Ninguno, carrito.PasoCierre);
+    }
+
+    [Fact(DisplayName = "027/RF-16: una línea que ya no está a la venta se quita y cambia de cantidad")]
+    public async Task LineaNoDisponibleSeEdita()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var agua = Crear("Agua", ("Unica", 30m));
+        var carrito = NuevoCarrito();
+        Agregar(carrito, taco.Variantes[0], 2);
+        Agregar(carrito, agua.Variantes[0], 1);
+        var menu = Menu(agua);
+        var linea = carrito.Lineas[0].Id;
+
+        await _bot.RecibirCantidadAsync(Mensaje(), NuevaConversacion(), menu, linea, new IntencionCliente.Cantidad(4), CancellationToken.None);
+        Assert.Equal(4, carrito.Lineas[0].Cantidad);
+        Assert.Equal("Listo: 4x Taco.", Cuerpo(_mensajero.Mensajes[0]));
+
+        _mensajero.Enviados.Clear();
+        await _bot.QuitarAsync(Mensaje(), menu, linea, CancellationToken.None);
+        Assert.Single(carrito.Lineas);
+        Assert.Equal("Quitamos Taco de tu carrito.", Cuerpo(_mensajero.Mensajes[0]));
+    }
 }
