@@ -43,8 +43,11 @@ nuevos.
   migrations add WhatsAppOpciones --project src/Restaurante.Infrastructure --startup-project
   src/Restaurante.Infrastructure --output-dir Persistencia/Migraciones`. Un hook bloquea combinar `cd` con escrituras y
   escribir archivos con python inline: Write/Edit con rutas absolutas y `git -C`.
-- **Ids nuevos de fila:** `opc:{opcionId:N}` (opción), `opc-listo` («✅ Listo» y «Ninguno»), `opc-rehacer` («↩️ Volver a
-  elegir»), `opcs:{pagina}` («Ver más ▸» y «⬅ Volver al inicio», página entera ≥ 1). Los de la 023–025 no cambian;
+- **Ids nuevos de fila:** `opc:{opcionId:N}` (opción), `opc-listo:{grupoId:N}` («✅ Listo» y «Ninguno»),
+  `opc-rehacer:{grupoId:N}` («↩️ Volver a elegir»), `opcs:{grupoId:N}:{pagina}` («Ver más ▸» y «⬅ Volver al inicio»,
+  página entera ≥ 1). `grupoId` es el grupo de la lista que lleva la fila. T-04 creó las filas de control sin grupo
+  (`opc-listo`, `opc-rehacer`, `opcs:{pagina}`); T-13 les añade el grupo y esas formas sin grupo dejan de leerse (la
+  feature no se ha desplegado, no hay listas viejas que respetar). Los de la 023–025 no cambian;
   `cant:{varianteId:N}:{n}` sigue siendo el botón de cantidad.
 - **Lista de un grupo** (`MensajeSalienteWhatsApp.Lista`):
   - Cuerpo: `{grupo}: {regla}`; si hay elegidas en el grupo, `\nLlevas {k}: {nombres en orden de elección, unidos con
@@ -83,6 +86,8 @@ nuevos.
    conversación haya caducado (RNF-03, prueba en T-07).
 5. **Dos líneas de la misma variante con opciones distintas** en el cierre: quitar o cambiar el precio de una no toca
    la otra (prueba en T-09).
+6. **Fila de control de una lista anterior** (doble toque en «Ninguno», «✅ Listo», «↩️ Volver a elegir» o una página):
+   no actúa sobre el grupo en curso; se reenvía ese grupo (RF-10, prueba en T-13).
 
 ---
 
@@ -378,3 +383,40 @@ nuevos.
   limpio; si el stack se puede levantar, ejecutarla.
 - [ ] **Paso 3:** documentación de Art. 5.
 - [ ] **Paso 4: Commit** `test(026): opciones por WhatsApp con el sistema real y documentación`.
+
+### T-13 [RF-06, RF-08, RF-09, RF-10]: Filas de control con el grupo de su lista
+
+Enmienda tras la revisión final: sin el grupo en el id, un «Ninguno»/«✅ Listo», «↩️ Volver a elegir» o página de una
+lista anterior (doble toque o reentrega) se aplicaba al grupo en curso; un doble toque en «Ninguno» cerraba en silencio
+el siguiente grupo opcional.
+
+**Archivos:**
+- Modificar: `apps/api/src/Restaurante.Application/Features/WhatsApp/Mensajes/PaginadorListasWhatsApp.cs`,
+  `apps/api/src/Restaurante.Application/Features/WhatsApp/Bot/BotOpcionesWhatsApp.cs`, `BotMenuWhatsApp.cs`,
+  `docs/context/http/whatsapp.http`, `docs/context/glossary.md`, `docs/GLOSSARY.md` (donde citen los ids)
+- Prueba: `PaginadorListasWhatsAppTests.cs`, `BotOpcionesWhatsAppTests.cs`, `BotMenuWhatsAppTests.cs`,
+  `apps/api/tests/Restaurante.WebApi.Tests/WhatsApp/OpcionesWhatsAppTests.cs`; revisar
+  `apps/web/e2e-stack/whatsappOpciones.spec.ts` (ids leídos del buzón: no debe construir ids de control)
+
+**Interfaces:**
+- Produce: `SeleccionLista.Listo(Guid GrupoId)`, `SeleccionLista.VolverAElegir(Guid GrupoId)`,
+  `SeleccionLista.PaginaOpciones(Guid GrupoId, int Pagina)`; `PaginadorListasWhatsApp.IdListo(Guid grupoId)`,
+  `IdRehacer(Guid grupoId)`, `IdPaginaOpciones(Guid grupoId, int pagina)`; `Opciones(...)` recibe el `grupoId` de la
+  lista. `BotOpcionesWhatsApp.ListoAsync`, `VolverAElegirAsync` y `PaginaAsync` reciben el grupo del toque: si no es el
+  grupo en curso de la elección, reenvían la página 1 del grupo en curso sin cambiar la elección (RF-10); con la elección
+  esperando la cantidad vuelven a pedirla conservando las opciones (como hoy, Ruling 2).
+
+- [ ] **Paso 1: pruebas rojas:**
+  - `026/RF-09: TryLeerId lee opc-listo:{N}, opc-rehacer:{N} y opcs:{N}:{n}; rechaza opc-listo, opc-rehacer y opcs:{n}
+    sin grupo, opcs:{N}:0 y guid inválido`.
+  - `026/RF-09: las filas de control de la lista de un grupo llevan su grupoId en todas las páginas`.
+  - `026/RF-10: un «Ninguno» de una lista anterior (doble toque en un grupo opcional) reenvía el grupo opcional en curso
+    sin cerrarlo y sin pedir la cantidad`.
+  - `026/RF-10: un «↩️ Volver a elegir» de una lista anterior no borra lo elegido en el grupo en curso y lo reenvía`.
+  - `026/RF-10: una página de una lista anterior reenvía la página 1 del grupo en curso`.
+  - `026/RF-06: «✅ Listo» y «Ninguno» del grupo en curso siguen avanzando` (las pruebas existentes de T-06/T-10/T-11
+    siguen en verde con los ids nuevos).
+- [ ] **Paso 2:** filtro → FAIL.
+- [ ] **Paso 3:** implementar; actualizar los ids en `whatsapp.http` y los glosarios.
+- [ ] **Paso 4:** Domain, Application y WebApi en verde; `tsc` limpio en `apps/web` si se tocó la spec e2e.
+- [ ] **Paso 5: Commit** `fix(026): filas de control de la lista de opciones con su grupo`.

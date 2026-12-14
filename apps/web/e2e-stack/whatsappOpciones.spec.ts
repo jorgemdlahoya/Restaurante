@@ -145,7 +145,7 @@ test('026/RF-07: el cliente pide por WhatsApp un platillo con modificadores', as
   );
   const filasSalsa = filasDeLista(salsa);
   expect(filasSalsa.map((f) => f.title)).toEqual(['Verde', 'Roja', 'Ninguno']);
-  expect(filasSalsa.find((f) => f.title === 'Ninguno')?.id).toBe('opc-listo');
+  expect(filasSalsa.find((f) => f.title === 'Ninguno')?.id).toMatch(/^opc-listo:[0-9a-f]{32}$/);
 
   // «Ninguno» salta el grupo opcional: sigue la cantidad.
   const { mensaje: cantidad } = await paso(

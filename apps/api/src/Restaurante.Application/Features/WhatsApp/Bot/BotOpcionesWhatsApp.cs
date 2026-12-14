@@ -73,7 +73,7 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
 
     public Task<ResultadoOpciones> ElegirOpcionAsync(
         MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, EleccionWhatsApp eleccion, Guid opcionId, CancellationToken ct) =>
-        PasoAsync(mensaje, conversacion, eleccion, ct, async (variante, grupos, indice) =>
+        PasoAsync(mensaje, conversacion, eleccion, null, ct, async (variante, grupos, indice) =>
         {
             var grupo = grupos[indice];
             var elegidas = eleccion.Opciones;
@@ -89,10 +89,13 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
                 : await MostrarAsync(mensaje, conversacion, variante.Id, grupo, nuevas, 1, ct);
         });
 
-    /// <summary>«✅ Listo» o «Ninguno»: cierra el grupo en curso si ya cumple su mínimo.</summary>
+    /// <summary>
+    /// «✅ Listo» o «Ninguno» de la lista del grupo <paramref name="grupoId"/>: cierra el grupo en curso si ya cumple su
+    /// mínimo. Si la fila es de otra lista (doble toque o reentrega) sólo reenvía el grupo en curso (RF-10).
+    /// </summary>
     public Task<ResultadoOpciones> ListoAsync(
-        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, EleccionWhatsApp eleccion, CancellationToken ct) =>
-        PasoAsync(mensaje, conversacion, eleccion, ct, async (variante, grupos, indice) =>
+        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, EleccionWhatsApp eleccion, Guid grupoId, CancellationToken ct) =>
+        PasoAsync(mensaje, conversacion, eleccion, grupoId, ct, async (variante, grupos, indice) =>
         {
             var grupo = grupos[indice];
             return NumeroElegidas(grupo, eleccion.Opciones) >= grupo.Minimo
@@ -100,10 +103,13 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
                 : await MostrarAsync(mensaje, conversacion, variante.Id, grupo, eleccion.Opciones, 1, ct);
         });
 
-    /// <summary>«↩️ Volver a elegir» (RF-08): borra las opciones del grupo en curso y conserva las anteriores.</summary>
+    /// <summary>
+    /// «↩️ Volver a elegir» (RF-08) de la lista del grupo <paramref name="grupoId"/>: borra las opciones del grupo en
+    /// curso y conserva las anteriores. Una fila de otra lista sólo reenvía el grupo en curso (RF-10).
+    /// </summary>
     public Task<ResultadoOpciones> VolverAElegirAsync(
-        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, EleccionWhatsApp eleccion, CancellationToken ct) =>
-        PasoAsync(mensaje, conversacion, eleccion, ct, (variante, grupos, indice) =>
+        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, EleccionWhatsApp eleccion, Guid grupoId, CancellationToken ct) =>
+        PasoAsync(mensaje, conversacion, eleccion, grupoId, ct, (variante, grupos, indice) =>
         {
             var grupo = grupos[indice];
             var propias = grupo.Opciones.Select(o => o.Id).ToHashSet();
@@ -111,24 +117,31 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
             return MostrarAsync(mensaje, conversacion, variante.Id, grupo, restantes, 1, ct);
         });
 
-    /// <summary>«Ver más ▸» y «⬅ Volver al inicio» (RF-09): otra página del grupo en curso, sin cambiar lo elegido.</summary>
+    /// <summary>
+    /// «Ver más ▸» y «⬅ Volver al inicio» (RF-09) de la lista del grupo <paramref name="grupoId"/>: otra página del grupo
+    /// en curso, sin cambiar lo elegido. Una fila de otra lista reenvía la página 1 del grupo en curso (RF-10).
+    /// </summary>
     public Task<ResultadoOpciones> PaginaAsync(
-        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, EleccionWhatsApp eleccion, int pagina, CancellationToken ct) =>
-        PasoAsync(mensaje, conversacion, eleccion, ct, (variante, grupos, indice) =>
+        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, EleccionWhatsApp eleccion, Guid grupoId, int pagina,
+        CancellationToken ct) =>
+        PasoAsync(mensaje, conversacion, eleccion, grupoId, ct, (variante, grupos, indice) =>
             MostrarAsync(mensaje, conversacion, variante.Id, grupos[indice], eleccion.Opciones, pagina, ct));
 
     /// <summary>Reenvía el grupo en curso, página 1, sin cambios (RF-10).</summary>
     public Task<ResultadoOpciones> ReenviarAsync(
         MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, EleccionWhatsApp eleccion, CancellationToken ct) =>
-        PaginaAsync(mensaje, conversacion, eleccion, 1, ct);
+        PasoAsync(mensaje, conversacion, eleccion, null, ct, (variante, grupos, indice) =>
+            MostrarAsync(mensaje, conversacion, variante.Id, grupos[indice], eleccion.Opciones, 1, ct));
 
     /// <summary>
     /// Valida la elección contra el menú de hoy y ejecuta el paso. Variante fuera del menú: <c>NoDisponible</c>. Opción
-    /// elegida o grupo en curso que ya no se ofrecen: se reinicia con «Eso ya no está disponible.» (RF-13).
+    /// elegida o grupo en curso que ya no se ofrecen: se reinicia con «Eso ya no está disponible.» (RF-13). Con un
+    /// <paramref name="grupoDelToque"/> distinto del grupo en curso (fila de una lista anterior) no ejecuta el paso: reenvía
+    /// la página 1 del grupo en curso sin cambiar la elección (RF-10).
     /// </summary>
     private async Task<ResultadoOpciones> PasoAsync(
-        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, EleccionWhatsApp eleccion, CancellationToken ct,
-        Func<VarianteOfrecida, IReadOnlyList<GrupoOfrecido>, int, Task<ResultadoOpciones>> paso)
+        MensajeEntranteWhatsApp mensaje, ConversacionWhatsApp conversacion, EleccionWhatsApp eleccion, Guid? grupoDelToque,
+        CancellationToken ct, Func<VarianteOfrecida, IReadOnlyList<GrupoOfrecido>, int, Task<ResultadoOpciones>> paso)
     {
         var menu = await constructor.ConstruirAsync(ct);
         if (!menu.Variantes.TryGetValue(eleccion.VarianteId, out var variante))
@@ -157,6 +170,11 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
         {
             Fijar(conversacion, variante.Id, null, eleccion.Opciones);
             return new ResultadoOpciones.PedirCantidad(variante.Id);
+        }
+
+        if (grupoDelToque is { } grupoId && grupoId != grupos[indice].Id)
+        {
+            return await MostrarAsync(mensaje, conversacion, variante.Id, grupos[indice], eleccion.Opciones, 1, ct);
         }
 
         return await paso(variante, grupos, indice);
@@ -196,7 +214,7 @@ public sealed class BotOpcionesWhatsApp(ConstructorMenuOfrecido constructor, IMe
             .ToList();
         var listo = k > 0 && k >= grupo.Minimo && k < grupo.Maximo;
         var ninguno = k == 0 && grupo.Minimo == 0;
-        var filas = PaginadorListasWhatsApp.Opciones(libres, listo, ninguno, k > 0, pagina);
+        var filas = PaginadorListasWhatsApp.Opciones(grupo.Id, libres, listo, ninguno, k > 0, pagina);
 
         await EnviarAsync(
             mensaje,

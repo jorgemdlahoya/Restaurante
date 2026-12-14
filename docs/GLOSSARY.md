@@ -997,8 +997,8 @@ modificadores ya se pueden pedir por WhatsApp (desde la 026 desaparece «Este pl
 en el orden de 013/RF-02 (los del platillo por nombre normalizado, luego los de la variante; un grupo se pregunta una sola vez) y manda, por cada uno, una lista
 (`BotOpcionesWhatsApp`). Cuerpo: `{grupo}: {regla}` (`ReglaGrupoWhatsApp`: `Elige {N}` si mínimo = máximo, `Hasta {N}` si el mínimo es 0, si no `Elige {min} a {max}`) y, si ya hay
 elegidas, `\nLlevas {k}: …` en el orden de elección; botón `Ver opciones`. Un toque elige una opción (fila `opc:{opcionId:N}`, con `+{extra}` en la descripción); al llegar al máximo el
-bot pasa solo al grupo siguiente. Filas de control: `✅ Listo` (id `opc-listo`, cuando ya se llegó al mínimo y aún cabe más), `Ninguno` (mismo id, en un grupo opcional sin elegidas),
-`↩️ Volver a elegir` (id `opc-rehacer`, vacía las elegidas del grupo), `Ver más ▸` y `⬅ Volver al inicio` (ids `opcs:{pagina}`, páginas de máximo 10 filas; las de control van en todas las
+bot pasa solo al grupo siguiente. Filas de control: `✅ Listo` (id `opc-listo:{grupoId:N}`, cuando ya se llegó al mínimo y aún cabe más), `Ninguno` (mismo id, en un grupo opcional sin elegidas),
+`↩️ Volver a elegir` (id `opc-rehacer:{grupoId:N}`, vacía las elegidas del grupo), `Ver más ▸` y `⬅ Volver al inicio` (ids `opcs:{grupoId:N}:{pagina}`, páginas de máximo 10 filas; las de control van en todas las
 páginas). Un grupo con menos opciones activas que su máximo sigue avanzando con `✅ Listo`. Un toque repetido de la misma opción no la elige dos veces. Si la elección ya terminó o caducó, el bot responde
 «Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.» y muestra las categorías.
 

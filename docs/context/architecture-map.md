@@ -881,7 +881,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 
 - Domain (`WhatsApp/`): `ConversacionWhatsApp` gana la elección en curso (`GrupoEnCurso`, `OpcionesElegidas`); `CarritoWhatsApp.Agregar` combina por variante + conjunto de opciones (`LineaCarritoWhatsApp.OpcionIds`); el cierre
   de la 025 pasa de «por variante» a «por línea».
-- Application (`Features/WhatsApp/`): `ConstructorMenuOfrecido` (orden de grupos de 013/RF-02), `ReglaGrupoWhatsApp`, `PaginadorListasWhatsApp.Opciones` + ids nuevos (`opc:`, `opc-listo`, `opc-rehacer`, `opcs:`),
+- Application (`Features/WhatsApp/`): `ConstructorMenuOfrecido` (orden de grupos de 013/RF-02), `ReglaGrupoWhatsApp`, `PaginadorListasWhatsApp.Opciones` + ids nuevos (`opc:{opcionId}`, `opc-listo:{grupoId}`, `opc-rehacer:{grupoId}`, `opcs:{grupoId}:{pagina}`),
   `EleccionWhatsApp`, `BotOpcionesWhatsApp` (lista por grupo, toques, «Volver a elegir», páginas) y ajustes en `MenuWhatsApp`, `BotCarritoWhatsApp`, `ResumenCarritoWhatsApp`, `ResumenFinalWhatsApp`,
   `CerrarPedidoWhatsAppCommand`, `TextosBotWhatsApp` (se elimina `NoSePuedePedir`) y el orden de decisión de `BotMenuWhatsApp`.
 - Infrastructure: dos columnas en `conversaciones_whatsapp`, migración `WhatsAppOpciones`.

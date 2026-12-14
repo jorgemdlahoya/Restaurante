@@ -286,9 +286,9 @@ public sealed class BotMenuWhatsApp(
                 var paso = seleccion switch
                 {
                     SeleccionLista.Opcion opcion => opcionesBot.ElegirOpcionAsync(mensaje, conversacion, eleccion, opcion.OpcionId, ct),
-                    SeleccionLista.Listo => opcionesBot.ListoAsync(mensaje, conversacion, eleccion, ct),
-                    SeleccionLista.VolverAElegir => opcionesBot.VolverAElegirAsync(mensaje, conversacion, eleccion, ct),
-                    SeleccionLista.PaginaOpciones pagina => opcionesBot.PaginaAsync(mensaje, conversacion, eleccion, pagina.Pagina, ct),
+                    SeleccionLista.Listo listo => opcionesBot.ListoAsync(mensaje, conversacion, eleccion, listo.GrupoId, ct),
+                    SeleccionLista.VolverAElegir rehacer => opcionesBot.VolverAElegirAsync(mensaje, conversacion, eleccion, rehacer.GrupoId, ct),
+                    SeleccionLista.PaginaOpciones pagina => opcionesBot.PaginaAsync(mensaje, conversacion, eleccion, pagina.GrupoId, pagina.Pagina, ct),
                     _ => throw new InvalidOperationException(),
                 };
                 await ResponderResultadoAsync(mensaje, conversacion, await paso, vista, ct);

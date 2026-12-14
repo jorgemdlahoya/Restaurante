@@ -103,12 +103,13 @@ X-Hub-Signature-256: {{signature}}
 {"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO7","timestamp":"1893456360","type":"interactive","interactive":{"type":"list_reply","list_reply":{"id":"opc:0123456789abcdef0123456789abcdef","title":"Pollo"}}}]}}]}]}
 
 ### Terminar un grupo o rehacer la elección (026/RF-06, RF-08, RF-09, RF-12). Firmada como la anterior.
-# `opc-listo` es la fila «✅ Listo» (ya llegaste al mínimo) o «Ninguno» (grupo opcional sin elegidas) y pasa al grupo siguiente; `opc-rehacer` es «↩️ Volver a elegir» y vacía lo elegido en el grupo.
-# `opcs:{pagina}` («Ver más ▸» y «⬅ Volver al inicio», página entera ≥ 1) cambia de página de opciones. Si la elección ya terminó, el bot responde
+# `opc-listo:{grupoId:N}` es la fila «✅ Listo» (ya llegaste al mínimo) o «Ninguno» (grupo opcional sin elegidas) y pasa al grupo siguiente; `opc-rehacer:{grupoId:N}` es «↩️ Volver a elegir» y vacía lo elegido en el grupo.
+# `opcs:{grupoId:N}:{pagina}` («Ver más ▸» y «⬅ Volver al inicio», página entera ≥ 1) cambia de página de opciones. Cada fila de control lleva el grupo de su lista: si el toque es de una lista anterior
+# (doble toque o reentrega) el bot no actúa y reenvía el grupo en curso. Léelos del buzón, no los construyas. Si la elección ya terminó, el bot responde
 # «Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.» y muestra las categorías.
 # @name terminarGrupo
 POST {{baseUrl}}/api/whatsapp/webhook
 Content-Type: application/json
 X-Hub-Signature-256: {{signature}}
 
-{"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO8","timestamp":"1893456420","type":"interactive","interactive":{"type":"list_reply","list_reply":{"id":"opc-listo","title":"Ninguno"}}}]}}]}]}
+{"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO8","timestamp":"1893456420","type":"interactive","interactive":{"type":"list_reply","list_reply":{"id":"opc-listo:0123456789abcdef0123456789abcdef","title":"Ninguno"}}}]}}]}]}
