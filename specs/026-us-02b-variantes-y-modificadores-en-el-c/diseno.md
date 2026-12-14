@@ -39,8 +39,10 @@ Flujo de un mensaje (orden de decisión de `BotMenuWhatsApp`, ampliado):
    o «esperando cantidad») y se borra, como hoy la espera de la cantidad.
 2. Los pasos 1–8 actuales (BAJA, inactiva, CANCELAR, reintento ya aplicado, nombre esperado, fuera de horario, CARRITO/
    TERMINAR, saludo, bienvenida) no cambian: cualquiera de ellos deja la elección borrada (RF-11, RF-14).
-3. Paso 9, selección de lista: las nuevas selecciones de opción (`opc:`, `opc-listo`, `opc-rehacer`, `opcs:`) y la
-   cantidad (`cant:`) se atienden con la elección capturada; si no hay elección que las respalde → RF-12.
+3. Paso 9, selección de lista: las nuevas selecciones de opción (`opc:`, `opc-listo:`, `opc-rehacer:`, `opcs:`) y la
+   cantidad (`cant:`) se atienden con la elección capturada; si no hay elección que las respalde → RF-12. Las filas de
+   control llevan el grupo de su lista: si no es el grupo en curso, el toque es de una lista anterior y se reenvía el
+   grupo en curso (RF-10).
 4. Paso 10, texto mientras hay elección capturada: si se espera la cantidad, como 024/RF-05/06; si se eligen opciones,
    un texto que no es comando reenvía el grupo en curso (RF-10).
 
@@ -71,8 +73,10 @@ Flujo de un mensaje (orden de decisión de `BotMenuWhatsApp`, ampliado):
     elección ya borrada al inicio del mensaje. Cubre: RF-14
 - **`ReglaGrupoWhatsApp` (Application, nuevo, función pura):** «Elige N» / «Hasta N» / «Elige N a M» (mismo texto que
   `apps/web/src/menu/reglaSeleccion.ts`, 009/RF-19). Cubre: RF-04
-- **`PaginadorListasWhatsApp` (ampliado):** ids `opc:{opcionId:N}`, `opc-listo`, `opc-rehacer`, `opcs:{pagina}`; nuevas
-  `SeleccionLista.Opcion(Guid)`, `Listo`, `VolverAElegir`, `PaginaOpciones(int)`; función `Opciones(...)` que reparte
+- **`PaginadorListasWhatsApp` (ampliado):** ids `opc:{opcionId:N}`, `opc-listo:{grupoId:N}`, `opc-rehacer:{grupoId:N}`,
+  `opcs:{grupoId:N}:{pagina}` (las filas de control llevan el grupo de su lista para reconocer un toque de una lista
+  anterior); nuevas `SeleccionLista.Opcion(Guid)`, `Listo(Guid grupoId)`, `VolverAElegir(Guid grupoId)`,
+  `PaginaOpciones(Guid grupoId, int pagina)`; función `Opciones(...)` que reparte
   en páginas de 10 filas con las filas de control en cada página, «Ver más ▸» y «⬅ Volver al inicio». Títulos: «✅ Listo»,
   «Ninguno», «↩️ Volver a elegir». Cubre: RF-06, RF-08, RF-09, RNF-05
 - **`MenuWhatsApp` / `PlatilloWhatsApp` / `VarianteWhatsApp` (simplificados):** desaparecen `ExigeGrupoObligatorio` y
