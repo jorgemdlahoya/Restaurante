@@ -165,8 +165,9 @@ public sealed class BotEdicionCarritoWhatsApp(
     }
 
     /// <summary>
-    /// Busca la línea; si no hay carrito vigente con líneas responde «Tu carrito está vacío.» + categorías, y si la línea
-    /// ya no está responde «Esa línea ya no está en tu carrito.» + resumen. En ambos casos devuelve <c>null</c>.
+    /// Busca la línea (027/RF-12); si ya no está, responde «Esa línea ya no está en tu carrito.» + resumen o, si no hay
+    /// carrito vigente con líneas, ese aviso + «Tu carrito está vacío.» + categorías. En ambos casos devuelve <c>null</c>.
+    /// Sólo «Editar carrito» (RF-13) responde «Tu carrito está vacío.» sin el aviso.
     /// </summary>
     private async Task<LineaEncontrada?> BuscarLineaAsync(
         MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, Guid lineaId, CancellationToken ct)
@@ -174,7 +175,8 @@ public sealed class BotEdicionCarritoWhatsApp(
         var contexto = await BuscarAsync(mensaje, menu, ct);
         if (contexto is null)
         {
-            await bot.EnviarResumenAsync(mensaje, menu, null, ct);
+            // RF-12: el aviso va primero; sin nada que mostrar, EnviarResumenAsync sigue con «Tu carrito está vacío.».
+            await bot.EnviarResumenAsync(mensaje, menu, TextosBotWhatsApp.LineaYaNoEsta, ct);
             return null;
         }
 

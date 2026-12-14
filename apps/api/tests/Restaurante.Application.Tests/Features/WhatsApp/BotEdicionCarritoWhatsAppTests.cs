@@ -209,10 +209,65 @@ public class BotEdicionCarritoWhatsAppTests
         Agregar(carrito, taco.Variantes[0], 1);
         await _bot.MostrarLineasAsync(Mensaje(), menu, 1, CancellationToken.None);
         AssertVacio(_mensajero.Mensajes);
+    }
+
+    [Fact(DisplayName = "027/RF-12: edl:, qtl:, cql: y sqt: con el carrito vacío, caducado o sin esa línea responden \"Esa línea ya no está en tu carrito.\", \"Tu carrito está vacío.\" y categorías")]
+    public async Task AccionDeLineaConCarritoVacioOCaducado()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var menu = Menu(taco);
+        var carrito = NuevoCarrito(Ahora.AddHours(-3));
+        Agregar(carrito, taco.Variantes[0], 1);
+        var linea = carrito.Lineas[0].Id;
+        var conversacion = NuevaConversacion();
+
+        foreach (var accion in new Func<Task>[]
+        {
+            () => _bot.MostrarLineaAsync(Mensaje(), menu, linea, CancellationToken.None),
+            () => _bot.QuitarAsync(Mensaje(), menu, linea, CancellationToken.None),
+            () => _bot.ConfirmarQuitarAsync(Mensaje(), menu, linea, CancellationToken.None),
+            () => _bot.PedirCantidadAsync(Mensaje(), conversacion, menu, linea, CancellationToken.None),
+        })
+        {
+            _mensajero.Enviados.Clear();
+            await accion();
+            AssertAvisoYVacio(_mensajero.Mensajes);
+        }
+
+        Assert.Null(conversacion.LineaEnEspera);
+        Assert.Equal(1, carrito.Lineas[0].Cantidad);
+
+        // Sin carrito.
+        _carritos.Carritos.Clear();
+        _mensajero.Enviados.Clear();
+        await _bot.ConfirmarQuitarAsync(Mensaje(), menu, linea, CancellationToken.None);
+        AssertAvisoYVacio(_mensajero.Mensajes);
+        Assert.Empty(_carritos.Carritos);
+    }
+
+    [Fact(DisplayName = "027/RF-12: un segundo \"Sí, quitar\" con el carrito ya vacío responde el aviso, \"Tu carrito está vacío.\" y categorías")]
+    public async Task SegundoSiQuitarConCarritoVacio()
+    {
+        var taco = Crear("Taco", ("Unico", 45m));
+        var carrito = NuevoCarrito();
+        Agregar(carrito, taco.Variantes[0], 1);
+        var linea = carrito.Lineas[0].Id;
+        var menu = Menu(taco);
+        await _bot.ConfirmarQuitarAsync(Mensaje(), menu, linea, CancellationToken.None);
+        Assert.Empty(carrito.Lineas);
 
         _mensajero.Enviados.Clear();
-        await _bot.MostrarLineaAsync(Mensaje(), menu, carrito.Lineas[0].Id, CancellationToken.None);
-        AssertVacio(_mensajero.Mensajes);
+        await _bot.ConfirmarQuitarAsync(Mensaje(), menu, linea, CancellationToken.None);
+
+        AssertAvisoYVacio(_mensajero.Mensajes);
+    }
+
+    private static void AssertAvisoYVacio(IReadOnlyList<MensajeSalienteWhatsApp> mensajes)
+    {
+        Assert.Equal(3, mensajes.Count);
+        Assert.Equal("Esa línea ya no está en tu carrito.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(mensajes[0]).Cuerpo);
+        Assert.Equal("Tu carrito está vacío.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(mensajes[1]).Cuerpo);
+        Assert.IsType<MensajeSalienteWhatsApp.Lista>(mensajes[2]);
     }
 
     private static void AssertVacio(IReadOnlyList<MensajeSalienteWhatsApp> mensajes)
@@ -344,6 +399,10 @@ public class BotEdicionCarritoWhatsAppTests
         var carrito = NuevoCarrito();
         Agregar(carrito, taco.Variantes[0], 2);
         var conversacion = NuevaConversacion();
+        conversacion.EsperarCantidadDeLinea(carrito.Lineas[0].Id);
+        Assert.Equal(carrito.Lineas[0].Id, conversacion.LineaEnEspera);
+        // Como el paso 1 de BotMenuWhatsApp: borra la espera antes de delegar; el manejador no debe volver a fijarla.
+        conversacion.DejarDeEsperar();
 
         await _bot.RecibirCantidadAsync(
             Mensaje(), conversacion, Menu(taco), carrito.Lineas[0].Id, new IntencionCliente.Cantidad(5), CancellationToken.None);
@@ -364,6 +423,7 @@ public class BotEdicionCarritoWhatsAppTests
         Agregar(carrito, taco.Variantes[0], 2);
         carrito.MostrarResumen("Ana", new Dictionary<Guid, decimal> { [carrito.Lineas[0].Id] = 45m });
         var cambio = carrito.UltimoCambio;
+        var ultimoAplicado = carrito.UltimoMensajeAplicado;
 
         await _bot.RecibirCantidadAsync(
             Mensaje(), NuevaConversacion(), Menu(taco), carrito.Lineas[0].Id, new IntencionCliente.Cantidad(2), CancellationToken.None);
@@ -372,6 +432,8 @@ public class BotEdicionCarritoWhatsAppTests
         Assert.Equal(3, _mensajero.Mensajes.Count);
         Assert.Equal(PasoCierreWhatsApp.ResumenMostrado, carrito.PasoCierre);
         Assert.Equal(cambio, carrito.UltimoCambio);
+        Assert.Equal(ultimoAplicado, carrito.UltimoMensajeAplicado);
+        Assert.Equal(2, carrito.Lineas[0].Cantidad);
     }
 
     [Fact(DisplayName = "027/RF-09: escribir 0 pregunta \"¿Quitar Taco de tu carrito?\" con \"Sí, quitar\" (sqt:) y \"No\" (carrito); \"Sí, quitar\" la quita")]
@@ -479,7 +541,7 @@ public class BotEdicionCarritoWhatsAppTests
         Assert.Equal(2, carrito.Lineas[0].Cantidad);
     }
 
-    [Fact(DisplayName = "027/RF-13: un número con el carrito caducado responde \"Tu carrito está vacío.\" y categorías, sin crear carrito")]
+    [Fact(DisplayName = "027/RF-12: un número con el carrito caducado o inexistente responde \"Esa línea ya no está en tu carrito.\", \"Tu carrito está vacío.\" y categorías, sin crear carrito")]
     public async Task NumeroConCarritoCaducado()
     {
         var taco = Crear("Taco", ("Unico", 45m));
@@ -489,7 +551,7 @@ public class BotEdicionCarritoWhatsAppTests
         await _bot.RecibirCantidadAsync(
             Mensaje(), NuevaConversacion(), Menu(taco), carrito.Lineas[0].Id, new IntencionCliente.Cantidad(4), CancellationToken.None);
 
-        AssertVacio(_mensajero.Mensajes);
+        AssertAvisoYVacio(_mensajero.Mensajes);
         Assert.Single(_carritos.Carritos);
         Assert.Equal(2, carrito.Lineas[0].Cantidad);
 
@@ -497,7 +559,7 @@ public class BotEdicionCarritoWhatsAppTests
         _carritos.Carritos.Clear();
         await _bot.RecibirCantidadAsync(
             Mensaje(), NuevaConversacion(), Menu(taco), Guid.NewGuid(), new IntencionCliente.Cantidad(4), CancellationToken.None);
-        AssertVacio(_mensajero.Mensajes);
+        AssertAvisoYVacio(_mensajero.Mensajes);
         Assert.Empty(_carritos.Carritos);
     }
 

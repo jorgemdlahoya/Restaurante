@@ -585,7 +585,7 @@ public class BotMenuWhatsAppTests
         Assert.Empty(_carritos.Carritos);
     }
 
-    [Fact(DisplayName = "024/RF-13: «Ver carrito» y «CARRITO» responden el resumen y los botones Agregar más y Terminar pedido")]
+    [Fact(DisplayName = "024/RF-13: «Ver carrito» y «CARRITO» responden el resumen y los tres botones («Agregar más», «Editar carrito» y «Terminar pedido»)")]
     public async Task Ver_carrito_responde_resumen()
     {
         var pastor = Platillo(Categoria("Tacos", 1), "Pastor", 1);
