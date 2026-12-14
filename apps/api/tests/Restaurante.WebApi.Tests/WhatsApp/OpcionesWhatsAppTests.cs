@@ -117,7 +117,7 @@ public sealed class OpcionesWhatsAppTests : IDisposable
             await FilaAsync(PaginadorListasWhatsApp.IdOpcion(proteina.Id));
         }
 
-        await FilaAsync(salsa is null ? PaginadorListasWhatsApp.IdListo : PaginadorListasWhatsApp.IdOpcion(salsa.Id));
+        await FilaAsync(salsa is null ? PaginadorListasWhatsApp.IdListo(_roja.GrupoId) :PaginadorListasWhatsApp.IdOpcion(salsa.Id));
         await BotonAsync(PaginadorListasWhatsApp.IdCantidad(_grande.Id, cantidad));
     }
 
@@ -150,7 +150,7 @@ public sealed class OpcionesWhatsAppTests : IDisposable
         var parcial = UltimaLista();
         Assert.Equal("Proteína: Elige 2\nLlevas 1: Res", parcial.Cuerpo);
         Assert.Equal(
-            [PaginadorListasWhatsApp.IdOpcion(_pollo.Id), PaginadorListasWhatsApp.IdOpcion(_cerdo.Id), PaginadorListasWhatsApp.IdRehacer],
+            [PaginadorListasWhatsApp.IdOpcion(_pollo.Id), PaginadorListasWhatsApp.IdOpcion(_cerdo.Id), PaginadorListasWhatsApp.IdRehacer(_pollo.GrupoId)],
             parcial.Filas.Select(f => f.Id).ToArray());
 
         // Al llegar al máximo el grupo avanza solo al siguiente: «Salsa», opcional.
@@ -158,11 +158,11 @@ public sealed class OpcionesWhatsAppTests : IDisposable
         var salsa = UltimaLista();
         Assert.Equal("Salsa: Hasta 1", salsa.Cuerpo);
         Assert.Equal(
-            [PaginadorListasWhatsApp.IdOpcion(_verde.Id), PaginadorListasWhatsApp.IdOpcion(_roja.Id), PaginadorListasWhatsApp.IdListo],
+            [PaginadorListasWhatsApp.IdOpcion(_verde.Id), PaginadorListasWhatsApp.IdOpcion(_roja.Id), PaginadorListasWhatsApp.IdListo(_roja.GrupoId)],
             salsa.Filas.Select(f => f.Id).ToArray());
         Assert.Equal("Ninguno", salsa.Filas[^1].Titulo);
 
-        await FilaAsync(PaginadorListasWhatsApp.IdListo);
+        await FilaAsync(PaginadorListasWhatsApp.IdListo(_roja.GrupoId));
         var botones = UltimoBotones();
         Assert.Contains(PaginadorListasWhatsApp.IdCantidad(_grande.Id, 2), botones);
 
@@ -263,7 +263,7 @@ public sealed class OpcionesWhatsAppTests : IDisposable
         // La opción ajena no quedó en la elección: dos opciones propias cierran «Proteína» y nada de B llega a la línea.
         await FilaAsync(PaginadorListasWhatsApp.IdOpcion(_pollo.Id));
         await FilaAsync(PaginadorListasWhatsApp.IdOpcion(_res.Id));
-        await FilaAsync(PaginadorListasWhatsApp.IdListo);
+        await FilaAsync(PaginadorListasWhatsApp.IdListo(_roja.GrupoId));
         await BotonAsync(PaginadorListasWhatsApp.IdCantidad(_grande.Id, 1));
         var linea = Assert.Single(Assert.Single(_fabrica.WhatsAppAlmacen.Carritos).Lineas);
         Assert.Equal([_pollo.Id, _res.Id], linea.OpcionIds.ToArray());

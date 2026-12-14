@@ -1162,7 +1162,8 @@ public class BotMenuWhatsAppTests
         foreach (var id in new[]
                  {
                      PaginadorListasWhatsApp.IdOpcion(m.Verde.Id), PaginadorListasWhatsApp.IdOpcion(m.Habanero.Id),
-                     PaginadorListasWhatsApp.IdListo, PaginadorListasWhatsApp.IdRehacer, "opcs:2",
+                     PaginadorListasWhatsApp.IdListo(m.Grupo.Id), PaginadorListasWhatsApp.IdRehacer(m.Grupo.Id),
+                     PaginadorListasWhatsApp.IdPaginaOpciones(m.Grupo.Id, 2),
                  })
         {
             _mensajero.Enviados.Clear();
@@ -1216,8 +1217,8 @@ public class BotMenuWhatsAppTests
         var m = ConSalsas();
         foreach (var id in new[]
                  {
-                     PaginadorListasWhatsApp.IdOpcion(m.Verde.Id), PaginadorListasWhatsApp.IdListo,
-                     PaginadorListasWhatsApp.IdRehacer, "opcs:2",
+                     PaginadorListasWhatsApp.IdOpcion(m.Verde.Id), PaginadorListasWhatsApp.IdListo(m.Grupo.Id),
+                     PaginadorListasWhatsApp.IdRehacer(m.Grupo.Id), PaginadorListasWhatsApp.IdPaginaOpciones(m.Grupo.Id, 2),
                  })
         {
             await EleccionConRojaAsync(m);
@@ -1243,7 +1244,13 @@ public class BotMenuWhatsAppTests
         await EleccionConRojaAsync(m);
         SemanaCerrada();
 
-        await Lista(id == "opc" ? PaginadorListasWhatsApp.IdOpcion(m.Verde.Id) : id);
+        await Lista(id switch
+        {
+            "opc" => PaginadorListasWhatsApp.IdOpcion(m.Verde.Id),
+            "opc-listo" => PaginadorListasWhatsApp.IdListo(m.Grupo.Id),
+            "opc-rehacer" => PaginadorListasWhatsApp.IdRehacer(m.Grupo.Id),
+            _ => PaginadorListasWhatsApp.IdPaginaOpciones(m.Grupo.Id, 2),
+        });
 
         Assert.Equal("Estamos cerrados por el momento.", UnicoTexto().Cuerpo);
         Assert.Null(Assert.Single(_conversaciones.Conversaciones).VarianteEnEspera);
@@ -1256,15 +1263,15 @@ public class BotMenuWhatsAppTests
         var m = ConSalsas();
         await EleccionConRojaAsync(m);
 
-        await Lista(PaginadorListasWhatsApp.IdRehacer);
-        Assert.Equal("Salsa: Elige 1 a 2", Cuerpo(Assert.Single(_mensajero.Mensajes)));
+        await Lista(PaginadorListasWhatsApp.IdRehacer(m.Grupo.Id));
+        Assert.Equal("Salsa: Elige 1 a 2",Cuerpo(Assert.Single(_mensajero.Mensajes)));
         _mensajero.Enviados.Clear();
 
         await Lista(PaginadorListasWhatsApp.IdOpcion(m.Verde.Id));
         Assert.Equal("Salsa: Elige 1 a 2\nLlevas 1: Verde", Cuerpo(Assert.Single(_mensajero.Mensajes)));
         _mensajero.Enviados.Clear();
 
-        await Lista(PaginadorListasWhatsApp.IdListo);
+        await Lista(PaginadorListasWhatsApp.IdListo(m.Grupo.Id));
         Assert.Equal("¿Cuántos quieres? Toca un botón o escribe un número del 1 al 99.", Cuerpo(Assert.Single(_mensajero.Mensajes)));
         _mensajero.Enviados.Clear();
 

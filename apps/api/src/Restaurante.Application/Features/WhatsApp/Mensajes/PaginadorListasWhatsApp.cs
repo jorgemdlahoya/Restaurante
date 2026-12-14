@@ -31,11 +31,12 @@ public abstract record SeleccionLista
 
     public sealed record Opcion(Guid OpcionId) : SeleccionLista;
 
-    public sealed record Listo : SeleccionLista;
+    /// <summary>«✅ Listo» o «Ninguno» de la lista del grupo <paramref name="GrupoId"/>.</summary>
+    public sealed record Listo(Guid GrupoId) : SeleccionLista;
 
-    public sealed record VolverAElegir : SeleccionLista;
+    public sealed record VolverAElegir(Guid GrupoId) : SeleccionLista;
 
-    public sealed record PaginaOpciones(int Pagina) : SeleccionLista;
+    public sealed record PaginaOpciones(Guid GrupoId, int Pagina) : SeleccionLista;
 }
 
 /// <summary>Reparte categorías y platillos en listas de a lo más 10 filas, con filas de navegación.</summary>
@@ -48,9 +49,6 @@ public static class PaginadorListasWhatsApp
     public const string IdVerCarrito = "carrito";
     public const string IdTerminar = "terminar";
     public const string IdUsarNombre = "usar-nombre";
-    public const string IdListo = "opc-listo";
-    public const string IdRehacer = "opc-rehacer";
-
     public const string TituloListo = "✅ Listo";
     public const string TituloNinguno = "Ninguno";
     public const string TituloRehacer = "↩️ Volver a elegir";
@@ -103,24 +101,27 @@ public static class PaginadorListasWhatsApp
 
     /// <summary>
     /// Filas de la lista de un grupo de opciones: las opciones, «✅ Listo» o «Ninguno», «↩️ Volver a elegir», y la
-    /// navegación. Las filas de control van en todas las páginas; las opciones ocupan el resto de las 10 filas.
+    /// navegación. Las filas de control van en todas las páginas y llevan el <paramref name="grupoId"/> de la lista
+    /// (026/RF-10: un toque de una lista anterior no actúa sobre el grupo en curso); las opciones ocupan el resto de las
+    /// 10 filas.
     /// </summary>
     public static IReadOnlyList<FilaLista> Opciones(
-        IReadOnlyList<(Guid Id, string Titulo, string? Descripcion)> opciones, bool listo, bool ninguno, bool rehacer, int pagina)
+        Guid grupoId, IReadOnlyList<(Guid Id, string Titulo, string? Descripcion)> opciones, bool listo, bool ninguno,
+        bool rehacer, int pagina)
     {
         var controles = new List<FilaLista>(2);
         if (listo)
         {
-            controles.Add(new FilaLista(IdListo, TituloListo, null));
+            controles.Add(new FilaLista(IdListo(grupoId), TituloListo, null));
         }
         else if (ninguno)
         {
-            controles.Add(new FilaLista(IdListo, TituloNinguno, null));
+            controles.Add(new FilaLista(IdListo(grupoId), TituloNinguno, null));
         }
 
         if (rehacer)
         {
-            controles.Add(new FilaLista(IdRehacer, TituloRehacer, null));
+            controles.Add(new FilaLista(IdRehacer(grupoId), TituloRehacer, null));
         }
 
         var cupo = MaximoFilas - controles.Count;
@@ -155,16 +156,23 @@ public static class PaginadorListasWhatsApp
         filas.AddRange(controles);
         if (verMas)
         {
-            filas.Add(new FilaLista($"opcs:{numero + 1}", TituloVerMas, null));
+            filas.Add(new FilaLista(IdPaginaOpciones(grupoId, numero + 1), TituloVerMas, null));
         }
 
         if (volverInicio)
         {
-            filas.Add(new FilaLista("opcs:1", TituloVolverInicio, null));
+            filas.Add(new FilaLista(IdPaginaOpciones(grupoId, 1), TituloVolverInicio, null));
         }
 
         return filas;
     }
+
+    public static string IdListo(Guid grupoId) => $"opc-listo:{grupoId:N}";
+
+    public static string IdRehacer(Guid grupoId) => $"opc-rehacer:{grupoId:N}";
+
+    public static string IdPaginaOpciones(Guid grupoId, int pagina) =>
+        $"opcs:{grupoId:N}:{pagina.ToString(CultureInfo.InvariantCulture)}";
 
     public static string IdAgregar(Guid platilloId) => $"agr:{platilloId:N}";
 
@@ -210,25 +218,19 @@ public static class PaginadorListasWhatsApp
             return true;
         }
 
-        if (id == IdListo)
-        {
-            seleccion = new SeleccionLista.Listo();
-            return true;
-        }
-
-        if (id == IdRehacer)
-        {
-            seleccion = new SeleccionLista.VolverAElegir();
-            return true;
-        }
-
         switch (id.Split(':'))
         {
             case ["opc", var guid] when TryGuid(guid, out var opcion):
                 seleccion = new SeleccionLista.Opcion(opcion);
                 return true;
-            case ["opcs", var n] when TryPagina(n, out var paginaOpciones):
-                seleccion = new SeleccionLista.PaginaOpciones(paginaOpciones);
+            case ["opc-listo", var guid] when TryGuid(guid, out var grupoListo):
+                seleccion = new SeleccionLista.Listo(grupoListo);
+                return true;
+            case ["opc-rehacer", var guid] when TryGuid(guid, out var grupoRehacer):
+                seleccion = new SeleccionLista.VolverAElegir(grupoRehacer);
+                return true;
+            case ["opcs", var guid, var n] when TryGuid(guid, out var grupoPagina) && TryPagina(n, out var paginaOpciones):
+                seleccion = new SeleccionLista.PaginaOpciones(grupoPagina, paginaOpciones);
                 return true;
             case ["cat", var guid] when TryGuid(guid, out var cat):
                 seleccion = new SeleccionLista.Categoria(cat);

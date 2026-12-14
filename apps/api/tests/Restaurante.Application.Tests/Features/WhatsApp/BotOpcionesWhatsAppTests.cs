@@ -77,6 +77,15 @@ public class BotOpcionesWhatsAppTests
     private Task<ResultadoOpciones> Elegir(Guid opcionId) =>
         _bot.ElegirOpcionAsync(Mensaje(), _conversacion, Eleccion(), opcionId, CancellationToken.None);
 
+    private Task<ResultadoOpciones> Listo(Guid? grupoId = null) =>
+        _bot.ListoAsync(Mensaje(), _conversacion, Eleccion(), grupoId ?? Eleccion().GrupoEnCurso!.Value, CancellationToken.None);
+
+    private Task<ResultadoOpciones> Rehacer(Guid? grupoId = null) =>
+        _bot.VolverAElegirAsync(Mensaje(), _conversacion, Eleccion(), grupoId ?? Eleccion().GrupoEnCurso!.Value, CancellationToken.None);
+
+    private Task<ResultadoOpciones> Pagina(int pagina, Guid? grupoId = null) =>
+        _bot.PaginaAsync(Mensaje(), _conversacion, Eleccion(), grupoId ?? Eleccion().GrupoEnCurso!.Value, pagina, CancellationToken.None);
+
     private Task<bool> Empezar() =>
         _bot.EmpezarAsync(Mensaje(), _conversacion, _variante.Id, CancellationToken.None);
 
@@ -149,7 +158,7 @@ public class BotOpcionesWhatsAppTests
     public async Task Listo_y_ninguno()
     {
         var extras = Grupo("Extras", 1, 3, ("Queso", 0m), ("Crema", 0m), ("Aguacate", 0m));
-        Grupo("Salsa", 0, 2, ("Verde", 0m), ("Roja", 0m));
+        var salsa = Grupo("Salsa", 0, 2, ("Verde", 0m), ("Roja", 0m));
         // Orden de grupos: por nombre → Extras, Salsa.
         await Empezar();
         Assert.DoesNotContain("✅ Listo", Titulos(UltimaLista));
@@ -160,13 +169,14 @@ public class BotOpcionesWhatsAppTests
         Assert.Contains("↩️ Volver a elegir", Titulos(UltimaLista));
         Assert.DoesNotContain("Ninguno", Titulos(UltimaLista));
 
-        await _bot.ListoAsync(Mensaje(), _conversacion, Eleccion(), CancellationToken.None);
+        await Listo();
         Assert.Equal("Salsa: Hasta 2", UltimaLista.Cuerpo);
         Assert.Contains("Ninguno", Titulos(UltimaLista));
         Assert.DoesNotContain("✅ Listo", Titulos(UltimaLista));
-        Assert.Equal("opc-listo", UltimaLista.Filas.Single(f => f.Titulo == "Ninguno").Id);
+        Assert.Equal(
+            PaginadorListasWhatsApp.IdListo(salsa.Id), UltimaLista.Filas.Single(f => f.Titulo == "Ninguno").Id);
 
-        var r = await _bot.ListoAsync(Mensaje(), _conversacion, Eleccion(), CancellationToken.None);
+        var r = await Listo();
         Assert.Equal(new ResultadoOpciones.PedirCantidad(_variante.Id), r);
         Assert.Equal([IdOpcion(extras, "Queso")], _conversacion.OpcionesElegidas);
         Assert.Equal(_variante.Id, _conversacion.VarianteEnEspera);
@@ -185,7 +195,7 @@ public class BotOpcionesWhatsAppTests
         Assert.Equal(["✅ Listo", "↩️ Volver a elegir"], Titulos(UltimaLista));
         Assert.Equal("Extras: Hasta 3\nLlevas 2: Queso, Crema", UltimaLista.Cuerpo);
 
-        var fin = await _bot.ListoAsync(Mensaje(), _conversacion, Eleccion(), CancellationToken.None);
+        var fin = await Listo();
         Assert.IsType<ResultadoOpciones.PedirCantidad>(fin);
     }
 
@@ -199,7 +209,7 @@ public class BotOpcionesWhatsAppTests
         await Elegir(IdOpcion(guisos, "Tinga"));
         Assert.Equal("Guisos: Elige 2\nLlevas 1: Tinga", UltimaLista.Cuerpo);
 
-        var r = await _bot.VolverAElegirAsync(Mensaje(), _conversacion, Eleccion(), CancellationToken.None);
+        var r = await Rehacer();
 
         Assert.IsType<ResultadoOpciones.Continua>(r);
         Assert.Equal("Guisos: Elige 2", UltimaLista.Cuerpo);
@@ -216,7 +226,7 @@ public class BotOpcionesWhatsAppTests
         await Elegir(IdOpcion(g, "Opcion 01"));
         var antes = Eleccion().Opciones.ToList();
 
-        var r = await _bot.PaginaAsync(Mensaje(), _conversacion, Eleccion(), 2, CancellationToken.None);
+        var r = await Pagina(2, g.Id);
 
         Assert.IsType<ResultadoOpciones.Continua>(r);
         var lista = UltimaLista;
@@ -250,6 +260,103 @@ public class BotOpcionesWhatsAppTests
         Assert.Equal(extras.Id, Eleccion().GrupoEnCurso);
     }
 
+    [Fact(DisplayName = "026/RF-06: «✅ Listo» y «Ninguno» del grupo en curso siguen avanzando")]
+    public async Task Listo_y_ninguno_del_grupo_en_curso_avanzan()
+    {
+        var extras = Grupo("Extras", 0, 2, ("Queso", 0m), ("Crema", 0m));
+        var salsa = Grupo("Salsa", 1, 2, ("Verde", 0m), ("Roja", 0m));
+        await Empezar();
+
+        await Listo(extras.Id);
+        Assert.Equal(salsa.Id, Eleccion().GrupoEnCurso);
+
+        await Elegir(IdOpcion(salsa, "Verde"));
+        var r = await Listo(salsa.Id);
+        Assert.Equal(new ResultadoOpciones.PedirCantidad(_variante.Id), r);
+        Assert.Equal([IdOpcion(salsa, "Verde")], _conversacion.OpcionesElegidas);
+    }
+
+    [Fact(DisplayName = "026/RF-10: un «Ninguno» de una lista anterior (doble toque en un grupo opcional) reenvía el grupo opcional en curso sin cerrarlo y sin pedir la cantidad")]
+    public async Task Ninguno_de_lista_anterior_reenvia_el_grupo_en_curso()
+    {
+        var extras = Grupo("Extras", 0, 2, ("Queso", 0m), ("Crema", 0m));
+        var salsa = Grupo("Salsa", 0, 2, ("Verde", 0m), ("Roja", 0m));
+        await Empezar();
+        await Listo(extras.Id);
+        Assert.Equal(salsa.Id, Eleccion().GrupoEnCurso);
+        var enviados = _mensajero.Mensajes.Count;
+
+        var r = await Listo(extras.Id);
+
+        Assert.IsType<ResultadoOpciones.Continua>(r);
+        Assert.Equal(enviados + 1, _mensajero.Mensajes.Count);
+        Assert.Equal("Salsa: Hasta 2", UltimaLista.Cuerpo);
+        Assert.Equal(PaginadorListasWhatsApp.IdListo(salsa.Id), UltimaLista.Filas.Single(f => f.Titulo == "Ninguno").Id);
+        Assert.Equal(salsa.Id, Eleccion().GrupoEnCurso);
+        Assert.False(Eleccion().EsperandoCantidad);
+        Assert.Empty(_conversacion.OpcionesElegidas);
+    }
+
+    [Fact(DisplayName = "026/RF-10: un «↩️ Volver a elegir» de una lista anterior no borra lo elegido en el grupo en curso y lo reenvía")]
+    public async Task Rehacer_de_lista_anterior_conserva_lo_elegido()
+    {
+        var extras = Grupo("Extras", 1, 1, ("Queso", 0m), ("Crema", 0m));
+        var guisos = Grupo("Guisos", 2, 2, ("Tinga", 0m), ("Mole", 0m), ("Pibil", 0m));
+        await Empezar();
+        await Elegir(IdOpcion(extras, "Queso"));
+        await Elegir(IdOpcion(guisos, "Tinga"));
+        var enviados = _mensajero.Mensajes.Count;
+
+        // «Volver a elegir» de la lista de Extras, que ya fue reemplazada por la de Guisos.
+        var r = await Rehacer(extras.Id);
+
+        Assert.IsType<ResultadoOpciones.Continua>(r);
+        Assert.Equal(enviados + 1, _mensajero.Mensajes.Count);
+        Assert.Equal("Guisos: Elige 2\nLlevas 1: Tinga", UltimaLista.Cuerpo);
+        Assert.Equal([IdOpcion(extras, "Queso"), IdOpcion(guisos, "Tinga")], Eleccion().Opciones);
+        Assert.Equal(guisos.Id, Eleccion().GrupoEnCurso);
+    }
+
+    [Fact(DisplayName = "026/RF-10: una página de una lista anterior reenvía la página 1 del grupo en curso")]
+    public async Task Pagina_de_lista_anterior_reenvia_pagina_uno()
+    {
+        var extras = Grupo("Extras", 1, 1, ("Queso", 0m), ("Crema", 0m));
+        var guisos = Grupo("Guisos", 1, 3, Enumerable.Range(1, 14).Select(i => ($"Guiso {i:00}", 0m)).ToArray());
+        await Empezar();
+        await Elegir(IdOpcion(extras, "Queso"));
+        var enviados = _mensajero.Mensajes.Count;
+
+        var r = await Pagina(2, extras.Id);
+
+        Assert.IsType<ResultadoOpciones.Continua>(r);
+        Assert.Equal(enviados + 1, _mensajero.Mensajes.Count);
+        Assert.StartsWith("Guisos:", UltimaLista.Cuerpo);
+        Assert.Contains("Guiso 01", Titulos(UltimaLista));
+        Assert.DoesNotContain("⬅ Volver al inicio", Titulos(UltimaLista));
+        Assert.Equal([IdOpcion(extras, "Queso")], Eleccion().Opciones);
+        Assert.Equal(guisos.Id, Eleccion().GrupoEnCurso);
+    }
+
+    [Fact(DisplayName = "026/RF-10: con la elección esperando la cantidad, un Listo, Volver a elegir o página de cualquier grupo la vuelve a pedir y conserva las opciones")]
+    public async Task Eleccion_esperando_cantidad_con_grupo_viejo_repregunta()
+    {
+        var g = Grupo("Salsa", 1, 1, ("Verde", 0m), ("Roja", 0m));
+        await Empezar();
+        await Elegir(IdOpcion(g, "Roja"));
+
+        foreach (var paso in new Func<Task<ResultadoOpciones>>[]
+                 {
+                     () => _bot.ListoAsync(Mensaje(), _conversacion, Eleccion(), g.Id, CancellationToken.None),
+                     () => _bot.VolverAElegirAsync(Mensaje(), _conversacion, Eleccion(), g.Id, CancellationToken.None),
+                     () => _bot.PaginaAsync(Mensaje(), _conversacion, Eleccion(), g.Id, 2, CancellationToken.None),
+                 })
+        {
+            Assert.Equal(new ResultadoOpciones.PedirCantidad(_variante.Id), await paso());
+            Assert.Equal([IdOpcion(g, "Roja")], _conversacion.OpcionesElegidas);
+            Assert.True(Eleccion().EsperandoCantidad);
+        }
+    }
+
     [Fact(DisplayName = "026/RF-13: opción elegida que dejó de ofrecerse → \"Eso ya no está disponible.\" y primer grupo con elección vacía; variante fuera del menú → NoDisponible")]
     public async Task Menu_cambiado()
     {
@@ -275,7 +382,7 @@ public class BotOpcionesWhatsAppTests
         // La variante sale del menú.
         var enviados = _mensajero.Mensajes.Count;
         _variantes.Variantes.Remove(_variante);
-        var fuera = await _bot.ListoAsync(Mensaje(), _conversacion, Eleccion(), CancellationToken.None);
+        var fuera = await Listo(extras.Id);
         Assert.IsType<ResultadoOpciones.NoDisponible>(fuera);
         Assert.Equal(enviados, _mensajero.Mensajes.Count);
     }
