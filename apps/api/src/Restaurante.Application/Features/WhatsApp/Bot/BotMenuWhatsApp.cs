@@ -5,13 +5,14 @@ using Restaurante.Application.Features.WhatsApp.Mensajes;
 namespace Restaurante.Application.Features.WhatsApp.Bot;
 
 /// <summary>
-/// Decide la respuesta a un mensaje de un cliente (023/RF-09 a RF-20, 024, 025), en este orden: BAJA (+ vaciar
-/// carrito), sucursal inactiva, CANCELAR, reintento de un agregado ya aplicado, fuera de horario (las acciones de cierre
-/// con el margen de 30 min), CARRITO/TERMINAR, saludo esperando el nombre, bienvenida (+ recordatorio del carrito),
-/// selección (también los toques de opción, Listo y páginas de la 026, que sin elección en un grupo responden «Esa
-/// elección ya terminó…»), texto con la elección en un grupo (reenvía el grupo), espera de la cantidad, nombre esperado,
-/// ayuda. La elección de opciones se captura al inicio (sólo si la conversación está vigente) y se borra: sólo los pasos
-/// que la continúan la vuelven a fijar. Toda acción salvo la espera borra la espera de la cantidad;
+/// Decide la respuesta a un mensaje de un cliente (023/RF-09 a RF-20, 024 a 027), en este orden: BAJA (+ vaciar
+/// carrito), sucursal inactiva, CANCELAR, reintento de un agregado o una edición ya aplicados, fuera de horario (las
+/// acciones de cierre con el margen de 30 min), CARRITO/TERMINAR, saludo esperando el nombre, bienvenida (+ recordatorio
+/// del carrito), selección (también los toques de opción, Listo y páginas de la 026, que sin elección en un grupo
+/// responden «Esa elección ya terminó…», y la edición del carrito de la 027), texto con la elección en un grupo (reenvía
+/// el grupo), espera de la cantidad, espera de la cantidad de una línea (027), nombre esperado, ayuda. La elección de
+/// opciones y la línea en espera se capturan al inicio (sólo si la conversación está vigente) y se borran: sólo los
+/// pasos que las continúan las vuelven a fijar. Toda acción salvo la espera borra la espera de la cantidad;
 /// toda acción salvo el saludo, el nombre y las de cierre deja de esperar el nombre. Nunca registra teléfonos, nombres,
 /// textos ni el contenido del carrito.
 /// </summary>
@@ -28,7 +29,8 @@ public sealed class BotMenuWhatsApp(
     IMensajeroWhatsApp mensajero,
     IReloj reloj,
     OpcionesWhatsApp opciones,
-    BotOpcionesWhatsApp opcionesBot)
+    BotOpcionesWhatsApp opcionesBot,
+    BotEdicionCarritoWhatsApp edicion)
 {
     /// <summary>Responde al mensaje y actualiza la conversación; no guarda (lo hace quien llama).</summary>
     public async Task AtenderAsync(MensajeEntranteWhatsApp mensaje, CancellationToken ct)
@@ -62,6 +64,8 @@ public sealed class BotMenuWhatsApp(
         // aquí y el paso de la espera (o preguntar la cantidad) la vuelve a fijar.
         var espera = vigente ? conversacion!.VarianteEnEspera : null;
         var eleccion = vigente ? EleccionWhatsApp.Desde(conversacion!) : null;
+        // La cantidad de una línea en espera (027/RF-07, RF-11) sigue la misma regla.
+        var lineaEnEspera = vigente ? conversacion!.LineaEnEspera : null;
         if (conversacion is null)
         {
             conversacion = ConversacionWhatsApp.Iniciar(mensaje.RestauranteId, mensaje.SucursalId, mensaje.Telefono, ahora);
@@ -69,7 +73,8 @@ public sealed class BotMenuWhatsApp(
         }
 
         conversacion.DejarDeEsperar();
-        var categoriaId = await DecidirAsync(mensaje, intencion, conversacion, vigente, espera, eleccion, restaurante, sucursal, ahora, ct);
+        var categoriaId = await DecidirAsync(
+            mensaje, intencion, conversacion, vigente, espera, eleccion, lineaEnEspera, restaurante, sucursal, ahora, ct);
         conversacion.Registrar(ahora, categoriaId);
     }
 
@@ -81,6 +86,7 @@ public sealed class BotMenuWhatsApp(
         bool vigente,
         Guid? espera,
         EleccionWhatsApp? eleccion,
+        Guid? lineaEnEspera,
         Domain.Restaurantes.Restaurante restaurante,
         Domain.Sucursales.Sucursal sucursal,
         DateTimeOffset ahora,
@@ -93,7 +99,7 @@ public sealed class BotMenuWhatsApp(
             return null;
         }
 
-        // 4. Reintento de un agregado ya aplicado (RNF-03): no se suma otra vez.
+        // 4. Reintento de un agregado o una edición ya aplicados (024/RNF-03, 027/RF-17): no se aplica otra vez.
         var actual = await carritos.ObtenerAsync(mensaje.Telefono, ct);
         if (actual?.UltimoMensajeAplicado is { } aplicado && aplicado == mensaje.IdWhatsApp)
         {
@@ -106,7 +112,9 @@ public sealed class BotMenuWhatsApp(
                         mensaje, conversacion, elegida.VarianteId, elegida.Cantidad, await menu.CargarAsync(ct), eleccion, ct);
                     return null;
                 case IntencionCliente.Cantidad:
-                    // La espera ya se borró en el primer intento: no se puede saber la variante; se muestra el carrito.
+                case IntencionCliente.Seleccion { Valor: SeleccionLista.QuitarLinea or SeleccionLista.ConfirmarQuitarLinea }:
+                    // La espera ya se borró en el primer intento: no se puede saber la variante (ni la línea); se
+                    // muestra el carrito. Un «Quitar»/«Sí, quitar» repetido tampoco se aplica otra vez (027/RF-17).
                     actual.DejarDeEsperarNombre();
                     await carrito.VerCarritoAsync(mensaje, await menu.CargarAsync(ct), ct);
                     return null;
@@ -123,7 +131,9 @@ public sealed class BotMenuWhatsApp(
         // botón con id malformado) que no es comando ni saludo se toma como nombre.
         var esperandoNombre = vigente && actual is { PasoCierre: PasoCierreWhatsApp.EsperandoNombre }
             && actual.EstaVigente(ahora);
-        var esNombre = esperandoNombre && espera is null && mensaje.Tipo == TipoMensajeEntrante.Texto
+        // Con una variante o una línea esperando su cantidad (027/RF-10) el texto es para esa espera, no un nombre.
+        var esNombre = esperandoNombre && espera is null && lineaEnEspera is null
+            && mensaje.Tipo == TipoMensajeEntrante.Texto
             && intencion is IntencionCliente.NoReconocido or IntencionCliente.Cantidad;
         var esSaludoEsperandoNombre = esperandoNombre && intencion is IntencionCliente.Saludo;
         var esAccionDeCierre = esTerminar || esNombre
@@ -206,6 +216,14 @@ public sealed class BotMenuWhatsApp(
                 await carrito.RepreguntarCantidadAsync(mensaje, conversacion, varianteId, ct, eleccion);
             }
 
+            return null;
+        }
+
+        // Cantidad de una línea (027/RF-08 a RF-10): 1–99 la cambia, 0 pide confirmar y cualquier otra cosa repite la
+        // pregunta y sigue esperando.
+        if (lineaEnEspera is { } lineaId)
+        {
+            await edicion.RecibirCantidadAsync(mensaje, conversacion, await menu.CargarAsync(ct), lineaId, intencion, ct);
             return null;
         }
 
@@ -292,6 +310,24 @@ public sealed class BotMenuWhatsApp(
                     _ => throw new InvalidOperationException(),
                 };
                 await ResponderResultadoAsync(mensaje, conversacion, await paso, vista, ct);
+                return null;
+            case SeleccionLista.EditarCarrito:
+                await edicion.MostrarLineasAsync(mensaje, vista, 1, ct);
+                return null;
+            case SeleccionLista.PaginaLineas paginaLineas:
+                await edicion.MostrarLineasAsync(mensaje, vista, paginaLineas.Pagina, ct);
+                return null;
+            case SeleccionLista.Linea linea:
+                await edicion.MostrarLineaAsync(mensaje, vista, linea.LineaId, ct);
+                return null;
+            case SeleccionLista.QuitarLinea quitar:
+                await edicion.QuitarAsync(mensaje, vista, quitar.LineaId, ct);
+                return null;
+            case SeleccionLista.CambiarCantidadLinea cambiar:
+                await edicion.PedirCantidadAsync(mensaje, conversacion, vista, cambiar.LineaId, ct);
+                return null;
+            case SeleccionLista.ConfirmarQuitarLinea confirmarQuitar:
+                await edicion.ConfirmarQuitarAsync(mensaje, vista, confirmarQuitar.LineaId, ct);
                 return null;
             case SeleccionLista.PaginaCategorias pagina:
                 await EnviarCategoriasAsync(mensaje, vista, pagina.Pagina, ct);
