@@ -243,6 +243,44 @@ public sealed class RepositoriosWhatsAppTests(PostgresFixture postgres)
         Assert.Equal(Ahora.AddMinutes(1), guardada.UltimaActividad);
     }
 
+    [Fact(DisplayName = "026/RNF-02: la conversación guarda y relee GrupoEnCurso y OpcionesElegidas en orden")]
+    public async Task Conversacion_guarda_y_relee_la_eleccion_en_orden()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (r, s) = await SemillaVerificacion.SembrarAsync(cadena, "wa-026-rnf02");
+        var variante = Guid.NewGuid();
+        var grupo = Guid.NewGuid();
+        var opciones = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var ordenadas = opciones.OrderByDescending(o => o).ToArray();
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r, s))
+        {
+            var repo = new ConversacionWhatsAppRepository(ctx);
+            var conversacion = ConversacionWhatsApp.Iniciar(r, s, Cliente, Ahora);
+            conversacion.EmpezarEleccion(variante, grupo);
+            foreach (var o in ordenadas) conversacion.ElegirOpcion(o);
+            repo.Agregar(conversacion);
+            await repo.GuardarCambiosAsync(Ct);
+        }
+
+        await using (var lectura = PostgresFixture.CrearContexto(cadena, r, s))
+        {
+            var guardada = await new ConversacionWhatsAppRepository(lectura).ObtenerAsync(Cliente, Ct);
+            Assert.NotNull(guardada);
+            Assert.Equal(variante, guardada.VarianteEnEspera);
+            Assert.Equal(grupo, guardada.GrupoEnCurso);
+            Assert.Equal(ordenadas, guardada.OpcionesElegidas);
+            guardada.EsperarCantidad(variante);
+            await lectura.SaveChangesAsync(Ct);
+        }
+
+        await using var final = PostgresFixture.CrearContexto(cadena, r, s);
+        var releida = await new ConversacionWhatsAppRepository(final).ObtenerAsync(Cliente, Ct);
+        Assert.NotNull(releida);
+        Assert.Null(releida.GrupoEnCurso);
+        Assert.Equal(ordenadas, releida.OpcionesElegidas);
+    }
+
     [Fact(DisplayName = "023/RF-26: PurgarAnterioresAsync borra sólo los mensajes del buzón anteriores al límite")]
     public async Task Purga_solo_los_anteriores_al_limite()
     {

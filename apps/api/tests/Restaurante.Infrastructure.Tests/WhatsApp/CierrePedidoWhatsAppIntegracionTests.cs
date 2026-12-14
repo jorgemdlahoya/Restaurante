@@ -75,7 +75,11 @@ public sealed class CierrePedidoWhatsAppIntegracionTests(PostgresFixture postgre
             var carrito = CarritoWhatsApp.Crear(r, s, Cliente, Ahora);
             carrito.Agregar(tacos.Id, 2, "m1", Ahora);
             carrito.Agregar(agua.Id, 1, "m2", Ahora);
-            carrito.MostrarResumen(Nombre, new Dictionary<Guid, decimal> { [tacos.Id] = 130m, [agua.Id] = 30m });
+            carrito.MostrarResumen(Nombre, new Dictionary<Guid, decimal>
+            {
+                [carrito.Lineas.Single(l => l.VarianteId == tacos.Id).Id] = 130m,
+                [carrito.Lineas.Single(l => l.VarianteId == agua.Id).Id] = 30m,
+            });
             ctx.CarritosWhatsApp.Add(carrito);
             await ctx.SaveChangesAsync(Ct);
 

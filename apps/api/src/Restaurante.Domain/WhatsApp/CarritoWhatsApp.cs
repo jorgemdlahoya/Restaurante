@@ -52,15 +52,24 @@ public sealed class CarritoWhatsApp : IEntidadDeSucursal
     public bool EstaVigente(DateTimeOffset ahora) => ahora - UltimoCambio < Vigencia;
 
     /// <summary>Suma <paramref name="cantidad"/> de la variante; sólo un resultado aplicado cambia el carrito.</summary>
-    public ResultadoAgregarCarrito Agregar(Guid varianteId, int cantidad, string idMensaje, DateTimeOffset ahora)
+    public ResultadoAgregarCarrito Agregar(Guid varianteId, int cantidad, string idMensaje, DateTimeOffset ahora) =>
+        Agregar(varianteId, [], cantidad, idMensaje, ahora);
+
+    /// <summary>
+    /// Suma <paramref name="cantidad"/> de la variante con ese conjunto de opciones (026/RF-15). Las opciones se
+    /// guardan tal cual llegan (ya en orden canónico) y se comparan como conjunto.
+    /// </summary>
+    public ResultadoAgregarCarrito Agregar(
+        Guid varianteId, IReadOnlyList<Guid> opcionIds, int cantidad, string idMensaje, DateTimeOffset ahora)
     {
+        ArgumentNullException.ThrowIfNull(opcionIds);
         ArgumentOutOfRangeException.ThrowIfLessThan(cantidad, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(cantidad, MaximoPorLinea);
 
         if (idMensaje == UltimoMensajeAplicado)
             return new ResultadoAgregarCarrito.YaAplicado();
 
-        var existente = _lineas.FirstOrDefault(l => l.VarianteId == varianteId);
+        var existente = _lineas.FirstOrDefault(l => l.VarianteId == varianteId && l.TieneLasOpciones(opcionIds));
         ResultadoAgregarCarrito resultado;
         if (existente is not null)
         {
@@ -75,7 +84,7 @@ public sealed class CarritoWhatsApp : IEntidadDeSucursal
             if (_lineas.Count >= MaximoLineas)
                 return new ResultadoAgregarCarrito.ExcedeMaximoLineas();
 
-            _lineas.Add(new LineaCarritoWhatsApp(Id, varianteId, cantidad, _lineas.Count));
+            _lineas.Add(new LineaCarritoWhatsApp(Id, varianteId, opcionIds.ToArray(), cantidad, _lineas.Count));
             resultado = new ResultadoAgregarCarrito.Agregada();
         }
 
@@ -100,15 +109,18 @@ public sealed class CarritoWhatsApp : IEntidadDeSucursal
             PasoCierre = PasoCierreWhatsApp.Ninguno;
     }
 
-    /// <summary>Guarda el nombre y los precios vistos en el resumen final; incrementa la versión.</summary>
-    public void MostrarResumen(string nombre, IReadOnlyDictionary<Guid, decimal> precios)
+    /// <summary>
+    /// Guarda el nombre y el precio unitario visto de cada línea en el resumen final (clave = id de la línea, 026/RF-19);
+    /// incrementa la versión.
+    /// </summary>
+    public void MostrarResumen(string nombre, IReadOnlyDictionary<Guid, decimal> preciosPorLinea)
     {
         ArgumentNullException.ThrowIfNull(nombre);
-        ArgumentNullException.ThrowIfNull(precios);
+        ArgumentNullException.ThrowIfNull(preciosPorLinea);
 
         NombreCliente = nombre;
         foreach (var linea in _lineas)
-            linea.FijarPrecioMostrado(precios.TryGetValue(linea.VarianteId, out var precio) ? precio : null);
+            linea.FijarPrecioMostrado(preciosPorLinea.TryGetValue(linea.Id, out var precio) ? precio : null);
         VersionResumen++;
         PasoCierre = PasoCierreWhatsApp.ResumenMostrado;
     }
@@ -121,10 +133,10 @@ public sealed class CarritoWhatsApp : IEntidadDeSucursal
             linea.FijarPrecioMostrado(null);
     }
 
-    /// <summary>Quita la línea de la variante y reordena; no cambia <see cref="UltimoCambio"/>.</summary>
-    public void Quitar(Guid varianteId)
+    /// <summary>Quita la línea con ese id y reordena; no cambia <see cref="UltimoCambio"/> (026/RF-18).</summary>
+    public void Quitar(Guid lineaId)
     {
-        if (_lineas.RemoveAll(l => l.VarianteId == varianteId) == 0)
+        if (_lineas.RemoveAll(l => l.Id == lineaId) == 0)
             return;
 
         for (var i = 0; i < _lineas.Count; i++)

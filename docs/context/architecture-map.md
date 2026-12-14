@@ -876,3 +876,16 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - E2E con el sistema real: `apps/web/e2e-stack/whatsappCierre.spec.ts` (025/RF-07); `whatsappCarrito.spec.ts` ahora termina en la petición del nombre. Los helpers de
   conversación (`conversacion`, `botonDe`, `botonesDe`, `textoPlano`, `cuerpoDe`) viven en `whatsappComun.ts`.
 - Ejemplos HTTP: `docs/context/http/whatsapp.http` (terminar, nombre y confirmar).
+
+## Elección de opciones por WhatsApp (feature 026)
+
+- Domain (`WhatsApp/`): `ConversacionWhatsApp` gana la elección en curso (`GrupoEnCurso`, `OpcionesElegidas`); `CarritoWhatsApp.Agregar` combina por variante + conjunto de opciones (`LineaCarritoWhatsApp.OpcionIds`); el cierre
+  de la 025 pasa de «por variante» a «por línea».
+- Application (`Features/WhatsApp/`): `ConstructorMenuOfrecido` (orden de grupos de 013/RF-02), `ReglaGrupoWhatsApp`, `PaginadorListasWhatsApp.Opciones` + ids nuevos (`opc:`, `opc-listo`, `opc-rehacer`, `opcs:`),
+  `EleccionWhatsApp`, `BotOpcionesWhatsApp` (lista por grupo, toques, «Volver a elegir», páginas) y ajustes en `MenuWhatsApp`, `BotCarritoWhatsApp`, `ResumenCarritoWhatsApp`, `ResumenFinalWhatsApp`,
+  `CerrarPedidoWhatsAppCommand`, `TextosBotWhatsApp` (se elimina `NoSePuedePedir`) y el orden de decisión de `BotMenuWhatsApp`.
+- Infrastructure: dos columnas en `conversaciones_whatsapp`, migración `WhatsAppOpciones`.
+- Sin cambios en la web, el backoffice, el tablero ni la impresión: el pedido lleva las opciones como el de la web.
+- Registros (Art. 1.5): sólo ids; nunca el teléfono, el texto del cliente ni las opciones.
+- E2E con el sistema real: `apps/web/e2e-stack/whatsappOpciones.spec.ts` (026/RF-07); helpers en `whatsappComun.ts`.
+- Ejemplos HTTP: `docs/context/http/whatsapp.http` (elegir una opción con `opc:`, «Ninguno», «Volver a elegir» y más páginas).

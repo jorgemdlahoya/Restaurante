@@ -65,6 +65,86 @@ public class ConversacionWhatsAppTests
         Assert.Null(conversacion.VarianteEnEspera);
     }
 
+    [Fact(DisplayName = "026/RF-05: EmpezarEleccion fija variante y grupo sin opciones; ElegirOpcion las añade en orden y no repite")]
+    public void EmpezarEleccion_Y_ElegirOpcion()
+    {
+        var conversacion = Nueva();
+        var variante = Guid.NewGuid();
+        var grupo = Guid.NewGuid();
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+
+        conversacion.EmpezarEleccion(variante, grupo);
+        Assert.Equal(variante, conversacion.VarianteEnEspera);
+        Assert.Equal(grupo, conversacion.GrupoEnCurso);
+        Assert.Empty(conversacion.OpcionesElegidas);
+
+        conversacion.ElegirOpcion(b);
+        conversacion.ElegirOpcion(a);
+        conversacion.ElegirOpcion(b);
+        Assert.Equal(new[] { b, a }, conversacion.OpcionesElegidas);
+
+        conversacion.EmpezarEleccion(variante, grupo);
+        Assert.Empty(conversacion.OpcionesElegidas);
+    }
+
+    [Fact(DisplayName = "026/RF-06: AvanzarAGrupo cambia el grupo y conserva las opciones; EsperarCantidad deja GrupoEnCurso null y conserva las opciones")]
+    public void AvanzarAGrupo_Y_EsperarCantidad()
+    {
+        var conversacion = Nueva();
+        var variante = Guid.NewGuid();
+        var grupo2 = Guid.NewGuid();
+        var opcion = Guid.NewGuid();
+        conversacion.EmpezarEleccion(variante, Guid.NewGuid());
+        conversacion.ElegirOpcion(opcion);
+
+        conversacion.AvanzarAGrupo(grupo2);
+        Assert.Equal(grupo2, conversacion.GrupoEnCurso);
+        Assert.Equal(new[] { opcion }, conversacion.OpcionesElegidas);
+
+        conversacion.EsperarCantidad(variante);
+        Assert.Equal(variante, conversacion.VarianteEnEspera);
+        Assert.Null(conversacion.GrupoEnCurso);
+        Assert.Equal(new[] { opcion }, conversacion.OpcionesElegidas);
+    }
+
+    [Fact(DisplayName = "026/RF-08: QuitarOpciones quita sólo las indicadas")]
+    public void QuitarOpciones_SoloLasIndicadas()
+    {
+        var conversacion = Nueva();
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var c = Guid.NewGuid();
+        conversacion.EmpezarEleccion(Guid.NewGuid(), Guid.NewGuid());
+        conversacion.ElegirOpcion(a);
+        conversacion.ElegirOpcion(b);
+        conversacion.ElegirOpcion(c);
+
+        conversacion.QuitarOpciones(new[] { b, Guid.NewGuid() });
+
+        Assert.Equal(new[] { a, c }, conversacion.OpcionesElegidas);
+    }
+
+    [Fact(DisplayName = "026/RF-11: DejarDeEsperar y Terminar borran variante, grupo y opciones")]
+    public void DejarDeEsperar_Y_Terminar_BorranLaEleccion()
+    {
+        var conversacion = Nueva();
+        conversacion.EmpezarEleccion(Guid.NewGuid(), Guid.NewGuid());
+        conversacion.ElegirOpcion(Guid.NewGuid());
+
+        conversacion.DejarDeEsperar();
+        Assert.Null(conversacion.VarianteEnEspera);
+        Assert.Null(conversacion.GrupoEnCurso);
+        Assert.Empty(conversacion.OpcionesElegidas);
+
+        conversacion.EmpezarEleccion(Guid.NewGuid(), Guid.NewGuid());
+        conversacion.ElegirOpcion(Guid.NewGuid());
+        conversacion.Terminar();
+        Assert.Null(conversacion.VarianteEnEspera);
+        Assert.Null(conversacion.GrupoEnCurso);
+        Assert.Empty(conversacion.OpcionesElegidas);
+    }
+
     [Fact(DisplayName = "023/RF-14: iniciar una conversación con un teléfono no E.164 lanza ArgumentException")]
     public void Iniciar_TelefonoInvalido()
     {

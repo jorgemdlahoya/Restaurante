@@ -16,36 +16,23 @@ public sealed record PlatilloWhatsApp(
     string? NombreCorto,
     string? Descripcion,
     IReadOnlyList<string> Ingredientes,
-    IReadOnlyList<VarianteWhatsApp> Variantes,
-    bool ExigeGrupoObligatorio = false)
-{
-    /// <summary>Las variantes que se pueden pedir por WhatsApp (sin grupo obligatorio visible propio).</summary>
-    public IReadOnlyList<VarianteWhatsApp> VariantesPedibles => ExigeGrupoObligatorio ? [] : Variantes.Where(v => v.Pedible).ToList();
+    IReadOnlyList<VarianteWhatsApp> Variantes);
 
-    /// <summary>Sin grupo obligatorio visible del platillo y con alguna variante pedible.</summary>
-    public bool SePuedePedir => !ExigeGrupoObligatorio && Variantes.Any(v => v.Pedible);
-}
-
-/// <summary>Variante a la venta; <c>Pedible</c> = sin grupo obligatorio visible propio.</summary>
-public sealed record VarianteWhatsApp(Guid Id, string Nombre, decimal Precio, bool Pedible);
+/// <summary>Variante a la venta, con su precio.</summary>
+public sealed record VarianteWhatsApp(Guid Id, string Nombre, decimal Precio);
 
 /// <summary>
 /// Menú a la venta de la sucursal del contexto, con las mismas reglas de disponibilidad y orden que
-/// <c>ObtenerMenuPublicoHandler</c>. Los modificadores no se muestran; sólo se usa si exigen un grupo obligatorio
-/// visible (mismo criterio que el menú web: grupo activo y completo con <c>Minimo &gt; 0</c>).
+/// <c>ObtenerMenuPublicoHandler</c>. Todo platillo a la venta se puede pedir (026/RF-01, RF-02): los grupos de
+/// modificadores se recorren después, al elegir la variante.
 /// </summary>
-public sealed class MenuWhatsApp(IDisponibilidadRepository disponibilidad, IGrupoModificadoresRepository grupos)
+public sealed class MenuWhatsApp(IDisponibilidadRepository disponibilidad)
 {
     public async Task<VistaMenuWhatsApp> CargarAsync(CancellationToken ct)
     {
         var menu = await disponibilidad.CargarMenuALaVentaAsync(ct);
         var platillosAgotados = await disponibilidad.ListarPlatillosAgotadosAsync(ct);
         var variantesAgotadas = await disponibilidad.ListarVariantesAgotadasAsync(ct);
-
-        var obligatorios = GruposVisibles.Filtrar(await grupos.ListarVinculosDeGruposActivosAsync(ct))
-            .Where(v => v.Grupo.EsObligatorio).ToList();
-        var platillosObligatorios = obligatorios.Where(v => v.PlatilloId is not null).Select(v => v.PlatilloId!.Value).ToHashSet();
-        var variantesObligatorias = obligatorios.Where(v => v.VarianteId is not null).Select(v => v.VarianteId!.Value).ToHashSet();
 
         var variantesPorPlatillo = menu.Variantes.ToLookup(v => v.PlatilloId);
         var platillosPorCategoria = menu.Platillos.ToLookup(p => p.CategoriaId);
@@ -69,8 +56,7 @@ public sealed class MenuWhatsApp(IDisponibilidadRepository disponibilidad, IGrup
                 platillos.Add(new PlatilloWhatsApp(
                     platillo.Id, categoria.Id, platillo.Nombre, platillo.NombreCorto, platillo.Descripcion,
                     platillo.Ingredientes,
-                    ofrecidas.Select(v => new VarianteWhatsApp(v.Id, v.Nombre, v.Precio, !variantesObligatorias.Contains(v.Id))).ToList(),
-                    platillosObligatorios.Contains(platillo.Id)));
+                    ofrecidas.Select(v => new VarianteWhatsApp(v.Id, v.Nombre, v.Precio)).ToList()));
             }
 
             if (platillos.Count > 0)

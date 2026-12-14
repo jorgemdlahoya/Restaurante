@@ -28,6 +28,14 @@ public abstract record SeleccionLista
     public sealed record UsarNombre : SeleccionLista;
 
     public sealed record Confirmar(Guid CarritoId, int Version) : SeleccionLista;
+
+    public sealed record Opcion(Guid OpcionId) : SeleccionLista;
+
+    public sealed record Listo : SeleccionLista;
+
+    public sealed record VolverAElegir : SeleccionLista;
+
+    public sealed record PaginaOpciones(int Pagina) : SeleccionLista;
 }
 
 /// <summary>Reparte categorías y platillos en listas de a lo más 10 filas, con filas de navegación.</summary>
@@ -40,6 +48,12 @@ public static class PaginadorListasWhatsApp
     public const string IdVerCarrito = "carrito";
     public const string IdTerminar = "terminar";
     public const string IdUsarNombre = "usar-nombre";
+    public const string IdListo = "opc-listo";
+    public const string IdRehacer = "opc-rehacer";
+
+    public const string TituloListo = "✅ Listo";
+    public const string TituloNinguno = "Ninguno";
+    public const string TituloRehacer = "↩️ Volver a elegir";
 
     private const int MaximoFilas = 10;
     private const int ConVerMas = 9;
@@ -87,7 +101,74 @@ public static class PaginadorListasWhatsApp
         return filas;
     }
 
+    /// <summary>
+    /// Filas de la lista de un grupo de opciones: las opciones, «✅ Listo» o «Ninguno», «↩️ Volver a elegir», y la
+    /// navegación. Las filas de control van en todas las páginas; las opciones ocupan el resto de las 10 filas.
+    /// </summary>
+    public static IReadOnlyList<FilaLista> Opciones(
+        IReadOnlyList<(Guid Id, string Titulo, string? Descripcion)> opciones, bool listo, bool ninguno, bool rehacer, int pagina)
+    {
+        var controles = new List<FilaLista>(2);
+        if (listo)
+        {
+            controles.Add(new FilaLista(IdListo, TituloListo, null));
+        }
+        else if (ninguno)
+        {
+            controles.Add(new FilaLista(IdListo, TituloNinguno, null));
+        }
+
+        if (rehacer)
+        {
+            controles.Add(new FilaLista(IdRehacer, TituloRehacer, null));
+        }
+
+        var cupo = MaximoFilas - controles.Count;
+        var paginas = new List<(int Inicio, int Cantidad, bool VerMas, bool Volver)>();
+        if (opciones.Count <= cupo)
+        {
+            paginas.Add((0, opciones.Count, false, false));
+        }
+        else
+        {
+            var inicio = 0;
+            while (true)
+            {
+                var volver = paginas.Count > 0;
+                var restantes = opciones.Count - inicio;
+                if (restantes <= cupo - 1)
+                {
+                    paginas.Add((inicio, restantes, false, volver));
+                    break;
+                }
+
+                var tope = cupo - 1 - (volver ? 1 : 0);
+                paginas.Add((inicio, tope, true, volver));
+                inicio += tope;
+            }
+        }
+
+        var numero = Math.Clamp(pagina, 1, paginas.Count);
+        var (desde, cantidad, verMas, volverInicio) = paginas[numero - 1];
+
+        var filas = Items(opciones, desde, cantidad, "opc");
+        filas.AddRange(controles);
+        if (verMas)
+        {
+            filas.Add(new FilaLista($"opcs:{numero + 1}", TituloVerMas, null));
+        }
+
+        if (volverInicio)
+        {
+            filas.Add(new FilaLista("opcs:1", TituloVolverInicio, null));
+        }
+
+        return filas;
+    }
+
     public static string IdAgregar(Guid platilloId) => $"agr:{platilloId:N}";
+
+    public static string IdOpcion(Guid opcionId) => $"opc:{opcionId:N}";
 
     public static string IdVariante(Guid varianteId) => $"var:{varianteId:N}";
 
@@ -129,8 +210,26 @@ public static class PaginadorListasWhatsApp
             return true;
         }
 
+        if (id == IdListo)
+        {
+            seleccion = new SeleccionLista.Listo();
+            return true;
+        }
+
+        if (id == IdRehacer)
+        {
+            seleccion = new SeleccionLista.VolverAElegir();
+            return true;
+        }
+
         switch (id.Split(':'))
         {
+            case ["opc", var guid] when TryGuid(guid, out var opcion):
+                seleccion = new SeleccionLista.Opcion(opcion);
+                return true;
+            case ["opcs", var n] when TryPagina(n, out var paginaOpciones):
+                seleccion = new SeleccionLista.PaginaOpciones(paginaOpciones);
+                return true;
             case ["cat", var guid] when TryGuid(guid, out var cat):
                 seleccion = new SeleccionLista.Categoria(cat);
                 return true;

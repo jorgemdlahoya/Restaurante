@@ -138,6 +138,68 @@ public class CarritoWhatsAppTests
         Assert.Null(carrito.UltimoMensajeAplicado);
     }
 
+    [Fact(DisplayName = "026/RF-15: misma variante y mismas opciones en otro orden suman en una línea")]
+    public void Agregar_MismasOpcionesOtroOrden_Suman()
+    {
+        var carrito = Nuevo();
+        var variante = Guid.NewGuid();
+        var o1 = Guid.NewGuid();
+        var o2 = Guid.NewGuid();
+
+        Assert.IsType<ResultadoAgregarCarrito.Agregada>(carrito.Agregar(variante, [o1, o2], 2, "m1", Inicio));
+        var resultado = carrito.Agregar(variante, [o2, o1], 3, "m2", Inicio.AddMinutes(1));
+
+        Assert.Equal(5, Assert.IsType<ResultadoAgregarCarrito.Sumada>(resultado).Total);
+        var linea = Assert.Single(carrito.Lineas);
+        Assert.Equal(5, linea.Cantidad);
+        Assert.Equal(new[] { o1, o2 }, linea.OpcionIds);
+    }
+
+    [Fact(DisplayName = "026/RF-15: misma variante con opciones distintas, o con y sin opciones, crea líneas separadas")]
+    public void Agregar_OpcionesDistintas_LineasSeparadas()
+    {
+        var carrito = Nuevo();
+        var variante = Guid.NewGuid();
+        var o1 = Guid.NewGuid();
+        var o2 = Guid.NewGuid();
+
+        carrito.Agregar(variante, [o1], 1, "m1", Inicio);
+        carrito.Agregar(variante, [o2], 1, "m2", Inicio);
+        carrito.Agregar(variante, [o1, o2], 1, "m3", Inicio);
+        carrito.Agregar(variante, 1, "m4", Inicio);
+        var sumada = carrito.Agregar(variante, [o1], 1, "m5", Inicio);
+
+        Assert.Equal(4, carrito.Lineas.Count);
+        Assert.IsType<ResultadoAgregarCarrito.Sumada>(sumada);
+        Assert.Equal(2, carrito.Lineas[0].Cantidad);
+        Assert.Empty(carrito.Lineas[3].OpcionIds);
+        Assert.Equal(new[] { 0, 1, 2, 3 }, carrito.Lineas.Select(l => l.Orden));
+    }
+
+    [Fact(DisplayName = "026/RF-15: los topes de 99 por línea y 20 líneas y la idempotencia por id de mensaje valen con opciones")]
+    public void Agregar_ConOpciones_Topes_E_Idempotencia()
+    {
+        var carrito = Nuevo();
+        var variante = Guid.NewGuid();
+        var o1 = Guid.NewGuid();
+
+        carrito.Agregar(variante, [o1], 98, "m1", Inicio);
+        var excede = carrito.Agregar(variante, [o1], 2, "m2", Inicio.AddMinutes(1));
+        Assert.Equal(98, Assert.IsType<ResultadoAgregarCarrito.ExcedeMaximoPorLinea>(excede).Actual);
+        Assert.Equal("m1", carrito.UltimoMensajeAplicado);
+
+        Assert.IsType<ResultadoAgregarCarrito.YaAplicado>(carrito.Agregar(variante, [o1], 1, "m1", Inicio));
+        Assert.Equal(98, carrito.Lineas[0].Cantidad);
+
+        for (var i = 0; i < CarritoWhatsApp.MaximoLineas - 1; i++)
+            carrito.Agregar(Guid.NewGuid(), [Guid.NewGuid()], 1, $"x{i}", Inicio);
+        Assert.Equal(CarritoWhatsApp.MaximoLineas, carrito.Lineas.Count);
+
+        Assert.IsType<ResultadoAgregarCarrito.ExcedeMaximoLineas>(
+            carrito.Agregar(variante, [Guid.NewGuid()], 1, "ultimo", Inicio));
+        Assert.IsType<ResultadoAgregarCarrito.Sumada>(carrito.Agregar(variante, [o1], 1, "suma", Inicio));
+    }
+
     [Fact(DisplayName = "024/RF-07: crear un carrito con un teléfono no E.164 lanza ArgumentException")]
     public void Crear_TelefonoInvalido()
     {

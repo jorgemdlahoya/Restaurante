@@ -1367,6 +1367,17 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("categoria_id");
 
+                    b.Property<Guid?>("GrupoEnCurso")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grupo_en_curso");
+
+                    b.Property<Guid[]>("OpcionesElegidas")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("opciones_elegidas")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<Guid>("RestauranteId")
                         .HasColumnType("uuid")
                         .HasColumnName("restaurante_id");

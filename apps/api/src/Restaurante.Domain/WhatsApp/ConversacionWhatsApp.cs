@@ -50,13 +50,52 @@ public sealed class ConversacionWhatsApp : IEntidadDeSucursal
     /// <summary>Variante cuya cantidad se espera como siguiente mensaje (024/RF-05).</summary>
     public Guid? VarianteEnEspera { get; private set; }
 
-    public void EsperarCantidad(Guid varianteId) => VarianteEnEspera = varianteId;
+    /// <summary>Grupo de opciones que se está preguntando (026/RF-05).</summary>
+    public Guid? GrupoEnCurso { get; private set; }
 
-    public void DejarDeEsperar() => VarianteEnEspera = null;
+    /// <summary>Opciones elegidas hasta ahora, en orden de elección (026/RF-05).</summary>
+    public IReadOnlyList<Guid> OpcionesElegidas { get; private set; } = new List<Guid>();
+
+    /// <summary>Empieza la elección de opciones de una variante: fija variante y primer grupo, sin opciones.</summary>
+    public void EmpezarEleccion(Guid varianteId, Guid primerGrupoId)
+    {
+        VarianteEnEspera = varianteId;
+        GrupoEnCurso = primerGrupoId;
+        OpcionesElegidas = new List<Guid>();
+    }
+
+    /// <summary>Añade la opción al final; la ignora si ya estaba elegida.</summary>
+    public void ElegirOpcion(Guid opcionId)
+    {
+        if (OpcionesElegidas.Contains(opcionId)) return;
+        OpcionesElegidas = OpcionesElegidas.Append(opcionId).ToList();
+    }
+
+    public void AvanzarAGrupo(Guid grupoId) => GrupoEnCurso = grupoId;
+
+    public void QuitarOpciones(IEnumerable<Guid> opcionIds)
+    {
+        var quitar = opcionIds.ToHashSet();
+        OpcionesElegidas = OpcionesElegidas.Where(o => !quitar.Contains(o)).ToList();
+    }
+
+    /// <summary>Pasa a esperar la cantidad: conserva las opciones y deja de preguntar grupos.</summary>
+    public void EsperarCantidad(Guid varianteId)
+    {
+        VarianteEnEspera = varianteId;
+        GrupoEnCurso = null;
+    }
+
+    public void DejarDeEsperar()
+    {
+        VarianteEnEspera = null;
+        GrupoEnCurso = null;
+        OpcionesElegidas = new List<Guid>();
+    }
 
     public void Terminar()
     {
         Terminada = true;
-        VarianteEnEspera = null;
+        DejarDeEsperar();
     }
 }

@@ -11,7 +11,6 @@ public static class TextosBotWhatsApp
     public const string BotonCategorias = "Ver categorías";
     public const string BotonPlatillos = "Ver platillos";
     public const string BotonAgregar = "Agregar";
-    public const string NoSePuedePedir = "Este platillo aún no se puede pedir por WhatsApp.";
     public const string CuerpoBotonesDetalle = "¿Qué quieres hacer?";
     /// <summary>Ayuda (024/RF-21: reemplaza la de la 023/RF-13).</summary>
     public const string Ayuda =
@@ -37,6 +36,16 @@ public static class TextosBotWhatsApp
     public const string CuerpoTamanos = "¿Qué tamaño quieres?";
     public const string BotonTamanos = "Ver tamaños";
     public const string PreguntaCantidad = "¿Cuántos quieres? Toca un botón o escribe un número del 1 al 99.";
+    public const string BotonOpciones = "Ver opciones";
+    public const string EleccionTerminada = "Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.";
+
+    /// <summary>Cuerpo de la lista de un grupo (026/RF-04, RF-05): «Guisos: Elige 2» y, si hay elegidas, «Llevas 1: Tinga».</summary>
+    public static string CuerpoGrupo(string grupo, int minimo, int maximo, IReadOnlyList<string> elegidas)
+    {
+        var cuerpo = $"{grupo}: {ReglaGrupoWhatsApp.Texto(minimo, maximo)}";
+        return elegidas.Count == 0 ? cuerpo : $"{cuerpo}\nLlevas {elegidas.Count}: {string.Join(", ", elegidas)}";
+    }
+
     public const string CantidadInvalida = "Escribe un número del 1 al 99.";
     public const string TopeLineas =
         "Tu carrito ya tiene 20 platillos distintos, que es el máximo. Escribe CANCELAR si quieres vaciarlo.";
@@ -68,7 +77,9 @@ public static class TextosBotWhatsApp
 
     public static string ResumenFinal(string sucursal, VistaCarrito vista, string nombre, string urlAviso)
     {
-        var lineas = vista.Lineas.Select(l => $"{l.Cantidad}x {l.Descripcion} · {FormatoMonto.Formatear(l.Subtotal ?? 0m)}");
+        var lineas = vista.Lineas.Select(l =>
+            $"{l.Cantidad}x {l.Descripcion} · {FormatoMonto.Formatear(l.Subtotal ?? 0m)}"
+            + string.Concat(l.Opciones.Select(o => $"\n   + {o}")));
         return $"🧾 Tu pedido en {sucursal}:\n{string.Join('\n', lineas)}\n" +
                $"Total: {FormatoMonto.Formatear(vista.Total)}\nIVA incluido: {FormatoMonto.Formatear(FormatoMonto.IvaIncluido(vista.Total))}\n" +
                $"Pago al recoger en caja.\nA nombre de: {nombre}\nAl confirmar aceptas nuestro Aviso de Privacidad: {urlAviso}";
@@ -80,7 +91,8 @@ public static class TextosBotWhatsApp
         var nombre = string.IsNullOrWhiteSpace(linea.NombreVariante) || linea.NombreVariante == Variante.NombreRegular
             ? linea.NombrePlatillo
             : $"{linea.NombrePlatillo} ({linea.NombreVariante})";
-        return $"{linea.Cantidad}x {nombre} · {FormatoMonto.Formatear(linea.Subtotal)}";
+        return $"{linea.Cantidad}x {nombre} · {FormatoMonto.Formatear(linea.Subtotal)}"
+               + string.Concat(linea.Opciones.OrderBy(o => o.Orden).Select(o => $"\n   + {o.NombreOpcion}"));
     }
 
     public static string Ticket(Pedido pedido)
@@ -111,7 +123,8 @@ public static class TextosBotWhatsApp
     public static string Resumen(VistaCarrito vista)
     {
         var lineas = vista.Lineas.Select(l =>
-            $"{l.Cantidad}x {l.Descripcion} · {(l.Subtotal is { } s ? FormatoMonto.Formatear(s) : "ya no disponible")}");
+            $"{l.Cantidad}x {l.Descripcion} · {(l.Subtotal is { } s ? FormatoMonto.Formatear(s) : "ya no disponible")}"
+            + string.Concat(l.Opciones.Select(o => $"\n   + {o}")));
         return $"🛒 Tu carrito:\n{string.Join('\n', lineas)}\nTotal: {FormatoMonto.Formatear(vista.Total)}";
     }
 

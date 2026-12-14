@@ -271,4 +271,109 @@ public class PaginadorListasWhatsAppTests
         Assert.True(PaginadorListasWhatsApp.TryLeerId(id, out var segunda));
         Assert.Equal(primera, segunda);
     }
+
+    private static List<(Guid Id, string Titulo, string? Descripcion)> Opciones(int n) =>
+        Enumerable.Range(1, n).Select(i => (Guid.NewGuid(), $"Opción {i}", (string?)null)).ToList();
+
+    [Fact(DisplayName = "026/RF-04: con 3 opciones y sin control, 3 filas opc:{id}")]
+    public void Opciones_sinControl()
+    {
+        var opciones = Opciones(3);
+
+        var filas = PaginadorListasWhatsApp.Opciones(opciones, listo: false, ninguno: false, rehacer: false, pagina: 1);
+
+        Assert.Equal(3, filas.Count);
+        Assert.Equal(opciones.Select(o => PaginadorListasWhatsApp.IdOpcion(o.Id)), filas.Select(f => f.Id));
+        Assert.All(filas, f => Assert.StartsWith("opc:", f.Id));
+        Assert.Equal($"opc:{opciones[0].Id:N}", filas[0].Id);
+    }
+
+    [Fact(DisplayName = "026/RF-06: listo añade \"✅ Listo\" y ninguno añade \"Ninguno\", ambos con id opc-listo, tras las opciones")]
+    public void Opciones_listoYNinguno()
+    {
+        var opciones = Opciones(2);
+
+        var conListo = PaginadorListasWhatsApp.Opciones(opciones, listo: true, ninguno: false, rehacer: false, pagina: 1);
+        var conNinguno = PaginadorListasWhatsApp.Opciones(opciones, listo: false, ninguno: true, rehacer: false, pagina: 1);
+
+        Assert.Equal(3, conListo.Count);
+        Assert.Equal(new FilaLista("opc-listo", "✅ Listo", null), conListo[2]);
+        Assert.Equal(3, conNinguno.Count);
+        Assert.Equal(new FilaLista("opc-listo", "Ninguno", null), conNinguno[2]);
+    }
+
+    [Fact(DisplayName = "026/RF-08: rehacer añade \"↩️ Volver a elegir\" (opc-rehacer) tras Listo")]
+    public void Opciones_rehacer()
+    {
+        var filas = PaginadorListasWhatsApp.Opciones(Opciones(2), listo: true, ninguno: false, rehacer: true, pagina: 1);
+
+        Assert.Equal(new[] { "opc-listo", "opc-rehacer" }, filas.Skip(2).Select(f => f.Id));
+        Assert.Equal("↩️ Volver a elegir", filas[3].Titulo);
+    }
+
+    [Fact(DisplayName = "026/RF-09: 12 opciones con Listo y Volver a elegir → página 1 con 7 opciones + controles + \"Ver más ▸\" (opcs:2); página 2 con las 5 restantes + controles + \"⬅ Volver al inicio\" (opcs:1); nunca más de 10 filas")]
+    public void Opciones_paginas()
+    {
+        var opciones = Opciones(12);
+
+        var primera = PaginadorListasWhatsApp.Opciones(opciones, true, false, true, 1);
+        var segunda = PaginadorListasWhatsApp.Opciones(opciones, true, false, true, 2);
+
+        Assert.Equal(10, primera.Count);
+        Assert.Equal(opciones.Take(7).Select(o => PaginadorListasWhatsApp.IdOpcion(o.Id)), primera.Take(7).Select(f => f.Id));
+        Assert.Equal(new[] { "opc-listo", "opc-rehacer", "opcs:2" }, primera.Skip(7).Select(f => f.Id));
+        Assert.Equal(Mas, primera[9].Titulo);
+
+        Assert.Equal(8, segunda.Count);
+        Assert.Equal(opciones.Skip(7).Select(o => PaginadorListasWhatsApp.IdOpcion(o.Id)), segunda.Take(5).Select(f => f.Id));
+        Assert.Equal(new[] { "opc-listo", "opc-rehacer", "opcs:1" }, segunda.Skip(5).Select(f => f.Id));
+        Assert.Equal(Inicio, segunda[7].Titulo);
+
+        // Fuera de rango se ajusta; nunca más de 10 filas con ninguna combinación.
+        Assert.Equal(segunda, PaginadorListasWhatsApp.Opciones(opciones, true, false, true, 99));
+        Assert.Equal(primera, PaginadorListasWhatsApp.Opciones(opciones, true, false, true, 0));
+        foreach (var total in new[] { 1, 8, 9, 10, 11, 17, 18, 19, 30 })
+        {
+            foreach (var (listo, rehacer) in new[] { (false, false), (true, false), (true, true) })
+            {
+                var lista = Opciones(total);
+                var paginas = 1;
+                while (PaginadorListasWhatsApp.Opciones(lista, listo, false, rehacer, paginas).Any(f => f.Titulo == Mas))
+                {
+                    paginas++;
+                }
+
+                var ids = new List<string>();
+                for (var p = 1; p <= paginas; p++)
+                {
+                    var filas = PaginadorListasWhatsApp.Opciones(lista, listo, false, rehacer, p);
+                    Assert.True(filas.Count <= 10);
+                    ids.AddRange(filas.Where(f => f.Id.StartsWith("opc:", StringComparison.Ordinal)).Select(f => f.Id));
+                }
+
+                Assert.Equal(lista.Select(o => PaginadorListasWhatsApp.IdOpcion(o.Id)), ids);
+            }
+        }
+    }
+
+    [Fact(DisplayName = "026/RF-09: TryLeerId lee opc:{N}, opc-listo, opc-rehacer y opcs:{n}; rechaza opcs:0 y guid inválido")]
+    public void TryLeerId_opciones()
+    {
+        var id = Guid.NewGuid();
+
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(PaginadorListasWhatsApp.IdOpcion(id), out var opcion));
+        Assert.Equal(new SeleccionLista.Opcion(id), opcion);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId("opc-listo", out var listo));
+        Assert.Equal(new SeleccionLista.Listo(), listo);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId("opc-rehacer", out var rehacer));
+        Assert.Equal(new SeleccionLista.VolverAElegir(), rehacer);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId("opcs:3", out var pagina));
+        Assert.Equal(new SeleccionLista.PaginaOpciones(3), pagina);
+
+        foreach (var malo in new[] { "opcs:0", "opcs:x", "opcs:-1", "opc:xyz", "opc:", $"opc:{id}", "opcs:", "opc-listo:1" })
+        {
+            Assert.False(PaginadorListasWhatsApp.TryLeerId(malo, out var sel), malo);
+            Assert.Null(sel);
+        }
+    }
 }

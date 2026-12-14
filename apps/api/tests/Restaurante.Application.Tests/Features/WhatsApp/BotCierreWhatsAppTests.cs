@@ -66,14 +66,16 @@ public class BotCierreWhatsAppTests
 
     private BotCierreWhatsApp Bot(ISender? sender = null)
     {
-        var resumen = new ResumenCarritoWhatsApp(_platillos, _variantes);
+        var resumen = new ResumenCarritoWhatsApp(_platillos, _variantes, new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones));
+        var constructorMenu = new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones);
         return new BotCierreWhatsApp(
             _carritos,
-            new ResumenFinalWhatsApp(new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones), resumen),
+            new ResumenFinalWhatsApp(constructorMenu, resumen),
             resumen,
             _pedidos,
             _aviso,
-            new BotCarritoWhatsApp(_carritos, resumen, _mensajero, _reloj),
+            new BotCarritoWhatsApp(
+                _carritos, resumen, _mensajero, _reloj, new BotOpcionesWhatsApp(constructorMenu, _mensajero), constructorMenu),
             _mensajero,
             _reloj,
             new OpcionesWhatsApp("https://x.test/"),
@@ -181,7 +183,7 @@ public class BotCierreWhatsAppTests
     public async Task NombreDelCarritoPrioridad()
     {
         var carrito = Carrito((_tacos, 1));
-        carrito.MostrarResumen("Beto Ruiz", new Dictionary<Guid, decimal> { [_tacos.Id] = 130m });
+        carrito.MostrarResumen("Beto Ruiz", new Dictionary<Guid, decimal> { [carrito.Lineas.Single().Id] = 130m });
         PedidoAnterior("Ana López");
 
         await Iniciar();
@@ -285,6 +287,43 @@ public class BotCierreWhatsAppTests
         Assert.Single(carrito.Lineas);
     }
 
+    [Fact(DisplayName = "026/RF-17: el resumen final del bot lista las opciones y guarda por línea el precio con extras; si una opción se retira, sólo se quita esa línea")]
+    public async Task ResumenFinalConOpciones()
+    {
+        var grupo = GrupoModificadores.Crear(_restaurante.Id, new DatosGrupoModificadores("Extras", 0, 2), Ahora);
+        _grupos.Agregar(grupo);
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(_restaurante.Id, grupo.Id, _platilloTacos.Id, Ahora));
+        var queso = OpcionModificador.Crear(_restaurante.Id, grupo.Id, new DatosOpcionModificador("Queso extra", 15m, 1), Ahora);
+        _opciones.Agregar(queso);
+        var carrito = CarritoWhatsApp.Crear(_restaurante.Id, _sucursal.Id, Telefono, Ahora);
+        carrito.Agregar(_tacos.Id, [], 1, "c-a", Ahora);
+        carrito.Agregar(_tacos.Id, [queso.Id], 1, "c-b", Ahora);
+        _carritos.Carritos.Add(carrito);
+        var sinOpciones = carrito.Lineas.Single(l => l.OpcionIds.Count == 0);
+        var conQueso = carrito.Lineas.Single(l => l.OpcionIds.Count == 1);
+        await Iniciar();
+        _mensajero.Enviados.Clear();
+
+        await Nombre("Ana López");
+
+        var resumen = Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[0]).Cuerpo;
+        Assert.Contains("1x Tacos · $130.00\n1x Tacos · $145.00\n   + Queso extra\nTotal: $275.00", resumen);
+        Assert.Equal(130m, sinOpciones.PrecioMostrado);
+        Assert.Equal(145m, conQueso.PrecioMostrado);
+
+        // La opción se retira y el cliente vuelve a pedir el resumen: sólo se quita la línea con queso.
+        queso.Desactivar();
+        carrito.ReiniciarCierre();
+        _mensajero.Enviados.Clear();
+        await Nombre("Ana López");
+
+        Assert.Equal(
+            "Quitamos de tu carrito lo que ya no está disponible: Tacos.",
+            Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[0]).Cuerpo);
+        Assert.Equal([sinOpciones.Id], carrito.Lineas.Select(l => l.Id).ToList());
+        Assert.Equal(130m, sinOpciones.PrecioMostrado);
+    }
+
     [Fact(DisplayName = "025/RF-05: si al mostrar el resumen no queda ninguna línea responde carrito vacío y categorías y reinicia el cierre")]
     public async Task NadaQueMostrar()
     {
@@ -381,7 +420,7 @@ public class BotCierreWhatsAppTests
     public async Task CambiosConPrecio()
     {
         var carrito = Carrito((_tacos, 1));
-        carrito.MostrarResumen("Ana López", new Dictionary<Guid, decimal> { [_tacos.Id] = 120m });
+        carrito.MostrarResumen("Ana López", new Dictionary<Guid, decimal> { [carrito.Lineas.Single().Id] = 120m });
         Assert.Equal(1, carrito.VersionResumen);
 
         await Confirmar(
@@ -400,8 +439,8 @@ public class BotCierreWhatsAppTests
     public async Task CambiosVacian()
     {
         var carrito = Carrito((_tacos, 1));
-        carrito.MostrarResumen("Ana López", new Dictionary<Guid, decimal> { [_tacos.Id] = 130m });
-        carrito.Quitar(_tacos.Id);
+        carrito.MostrarResumen("Ana López", new Dictionary<Guid, decimal> { [carrito.Lineas.Single().Id] = 130m });
+        carrito.Quitar(carrito.Lineas.Single().Id);
         carrito.ReiniciarCierre();
 
         await Confirmar(
@@ -418,7 +457,7 @@ public class BotCierreWhatsAppTests
     {
         // Lo que devolvería una relectura: la línea quitada (aún sin guardar) seguiría ahí.
         var releido = Carrito((_tacos, 1));
-        releido.MostrarResumen("Ana López", new Dictionary<Guid, decimal> { [_tacos.Id] = 130m });
+        releido.MostrarResumen("Ana López", new Dictionary<Guid, decimal> { [releido.Lineas.Single().Id] = 130m });
         var delResultado = CarritoWhatsApp.Crear(_restaurante.Id, _sucursal.Id, Telefono, Ahora);
 
         await Confirmar(

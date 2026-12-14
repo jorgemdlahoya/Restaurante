@@ -989,3 +989,22 @@ Resumen final: mensaje de texto `🧾 Tu pedido en {sucursal}:` con una línea `
 `Pago al recoger en caja.`, `A nombre de: {nombre}` y el enlace del Aviso de Privacidad; los botones van en un mensaje aparte («¿Qué quieres hacer?») porque un resumen
 largo no cabe en el cuerpo de un mensaje de botones (1024 caracteres). Los precios y la disponibilidad se calculan con `ConstructorMenuOfrecido` y `ValidadorPedido`, no con
 lo que el cliente vio antes. Los registros nunca llevan el teléfono, el nombre ni el contenido del pedido.
+
+## Elección de opciones por WhatsApp (feature 026)
+
+Elección de opciones por WhatsApp: tramo de la conversación que sigue al tamaño (o a `Agregar`, si el platillo tiene una sola variante) y precede a la cantidad. Los platillos con
+modificadores ya se pueden pedir por WhatsApp (desde la 026 desaparece «Este platillo aún no se puede pedir por WhatsApp.»). El bot recorre los grupos del platillo y de la variante
+en el orden de 013/RF-02 (los del platillo por nombre normalizado, luego los de la variante; un grupo se pregunta una sola vez) y manda, por cada uno, una lista
+(`BotOpcionesWhatsApp`). Cuerpo: `{grupo}: {regla}` (`ReglaGrupoWhatsApp`: `Elige {N}` si mínimo = máximo, `Hasta {N}` si el mínimo es 0, si no `Elige {min} a {max}`) y, si ya hay
+elegidas, `\nLlevas {k}: …` en el orden de elección; botón `Ver opciones`. Un toque elige una opción (fila `opc:{opcionId:N}`, con `+{extra}` en la descripción); al llegar al máximo el
+bot pasa solo al grupo siguiente. Filas de control: `✅ Listo` (id `opc-listo`, cuando ya se llegó al mínimo y aún cabe más), `Ninguno` (mismo id, en un grupo opcional sin elegidas),
+`↩️ Volver a elegir` (id `opc-rehacer`, vacía las elegidas del grupo), `Ver más ▸` y `⬅ Volver al inicio` (ids `opcs:{pagina}`, páginas de máximo 10 filas; las de control van en todas las
+páginas). Un grupo con menos opciones activas que su máximo sigue avanzando con `✅ Listo`. Un toque repetido de la misma opción no la elige dos veces. Si la elección ya terminó o caducó, el bot responde
+«Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.» y muestra las categorías.
+
+- **Elección en curso** (`GrupoEnCurso` y `OpcionesElegidas` en `ConversacionWhatsApp`, columnas de `conversaciones_whatsapp`): grupo que se está preguntando y opciones ya tocadas. Se captura al
+  inicio de cada mensaje y se borra (`DejarDeEsperar()`); sólo los pasos que la continúan la vuelven a fijar (mismo patrón que la espera de cantidad de la 024).
+- **Líneas con opciones**: el carrito combina por variante **y** conjunto de opciones (`LineaCarritoWhatsApp.OpcionIds`, en orden canónico: por `Orden`, nombre e id); la misma elección suma a su línea y otra
+  crea una línea nueva. Resumen del carrito, resumen final y ticket muestran una fila `   + {opción}` (tres espacios) bajo la línea `{cantidad}x {platillo} · {subtotal}`, y el subtotal incluye los extras.
+  El pedido registra las opciones en ese orden, así que Cocina las muestra y Caja cobra el total con extras. El cierre de la 025 pasa de «por variante» a «por línea».
+- Los registros nunca llevan el teléfono, el texto del cliente ni las opciones: sólo ids.

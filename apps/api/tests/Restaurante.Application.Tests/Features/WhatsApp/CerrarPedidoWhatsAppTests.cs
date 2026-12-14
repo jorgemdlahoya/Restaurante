@@ -113,7 +113,11 @@ public class CerrarPedidoWhatsAppTests
             carrito.Agregar(variante.Id, cantidad, $"m{_mensaje++}", _reloj.Ahora);
         }
 
-        carrito.MostrarResumen(Nombre, precios ?? new Dictionary<Guid, decimal> { [_tacos.Id] = 130m, [_agua.Id] = 30m });
+        // Los precios se indican por variante (más legible) y se guardan por línea.
+        var porVariante = precios ?? new Dictionary<Guid, decimal> { [_tacos.Id] = 130m, [_agua.Id] = 30m };
+        carrito.MostrarResumen(
+            Nombre,
+            carrito.Lineas.Where(l => porVariante.ContainsKey(l.VarianteId)).ToDictionary(l => l.Id, l => porVariante[l.VarianteId]));
         _carritos.Agregar(carrito);
         return carrito;
     }
@@ -266,7 +270,11 @@ public class CerrarPedidoWhatsAppTests
             default:
                 // «Agregar más» y un nuevo resumen: el «Confirmar» del primero ya no vale (Foco 3).
                 carrito.ReiniciarCierre();
-                carrito.MostrarResumen(Nombre, new Dictionary<Guid, decimal> { [_tacos.Id] = 130m, [_agua.Id] = 30m });
+                carrito.MostrarResumen(Nombre, new Dictionary<Guid, decimal>
+                {
+                    [carrito.Lineas.Single(l => l.VarianteId == _tacos.Id).Id] = 130m,
+                    [carrito.Lineas.Single(l => l.VarianteId == _agua.Id).Id] = 30m,
+                });
                 Assert.Equal(2, carrito.VersionResumen);
                 comando = comando with { Version = 1 };
                 break;
@@ -383,6 +391,113 @@ public class CerrarPedidoWhatsAppTests
         Assert.Empty(soloAgua.Lineas);
         Assert.Equal(PasoCierreWhatsApp.Ninguno, soloAgua.PasoCierre);
         Assert.Same(soloAgua, Assert.Single(_carritos.Carritos));
+        Assert.Empty(_almacen.Pedidos);
+    }
+
+    private GrupoModificadores GrupoDeTacos(string nombre, int min, int max, params (string Nombre, decimal Extra)[] opciones)
+    {
+        var grupo = GrupoModificadores.Crear(RestauranteId, new DatosGrupoModificadores(nombre, min, max), Ahora);
+        _grupos.Agregar(grupo);
+        _grupos.AgregarVinculo(GrupoPlatillo.Crear(RestauranteId, grupo.Id, _platilloTacos.Id, Ahora));
+        var orden = 1;
+        foreach (var (n, extra) in opciones)
+        {
+            _opciones.Agregar(OpcionModificador.Crear(RestauranteId, grupo.Id, new DatosOpcionModificador(n, extra, orden++), Ahora));
+        }
+
+        return grupo;
+    }
+
+    private OpcionModificador Opcion(GrupoModificadores g, string nombre) =>
+        _opciones.ListarActivasDeGruposAsync([g.Id], CancellationToken.None).Result.Single(o => o.Nombre == nombre);
+
+    /// <summary>Carrito con una línea de tacos sin opciones y otra con las opciones dadas, ya con resumen mostrado.</summary>
+    private CarritoWhatsApp CarritoConDosLineasDeTacos(decimal precioSinOpciones, decimal precioConOpciones, params Guid[] opcionIds)
+    {
+        var carrito = CarritoWhatsApp.Crear(RestauranteId, _sucursal.Id, Telefono, _reloj.Ahora);
+        carrito.Agregar(_tacos.Id, [], 1, $"m{_mensaje++}", _reloj.Ahora);
+        carrito.Agregar(_tacos.Id, opcionIds, 2, $"m{_mensaje++}", _reloj.Ahora);
+        carrito.MostrarResumen(Nombre, new Dictionary<Guid, decimal>
+        {
+            [carrito.Lineas.Single(l => l.OpcionIds.Count == 0).Id] = precioSinOpciones,
+            [carrito.Lineas.Single(l => l.OpcionIds.Count > 0).Id] = precioConOpciones,
+        });
+        _carritos.Agregar(carrito);
+        return carrito;
+    }
+
+    [Fact(DisplayName = "026/RF-19: un cambio del costo extra respecto al resumen final responde el cambio de precio de esa línea y no registra; si no cambió, el pedido se registra con las opciones en orden canónico")]
+    public async Task Cambio_del_extra_y_registro_con_opciones()
+    {
+        var relleno = GrupoDeTacos("Relleno", 1, 1, ("Tinga", 0m));
+        var extras = GrupoDeTacos("Extras", 0, 2, ("Queso extra", 15m));
+        var tinga = Opcion(relleno, "Tinga");
+        var queso = Opcion(extras, "Queso extra");
+        var carrito = CarritoWhatsApp.Crear(RestauranteId, _sucursal.Id, Telefono, _reloj.Ahora);
+        carrito.Agregar(_tacos.Id, [tinga.Id, queso.Id], 2, $"m{_mensaje++}", _reloj.Ahora);
+        var lineaConOpciones = carrito.Lineas.Single();
+        carrito.MostrarResumen(Nombre, new Dictionary<Guid, decimal> { [lineaConOpciones.Id] = 145m });
+        _carritos.Agregar(carrito);
+
+        // El extra sube de $15 a $20 entre el resumen final y la confirmación.
+        queso.Editar(new DatosOpcionModificador("Queso extra", 20m, 1));
+
+        var cambios = Assert.IsType<ResultadoCierreWhatsApp.Cambios>(await Cerrar(Comando(carrito)));
+
+        Assert.Equal([new CambioCierre(_tacos.Id, false, 145m, 150m)], cambios.Lista);
+        Assert.Empty(_almacen.Pedidos);
+        Assert.Same(lineaConOpciones, Assert.Single(carrito.Lineas));
+        Assert.Equal(145m, lineaConOpciones.PrecioMostrado);
+
+        // Sin cambio de costo: se registra con las opciones en orden canónico.
+        _carritos.Quitar(carrito);
+        queso.Editar(new DatosOpcionModificador("Queso extra", 15m, 1));
+        var igual = CarritoWhatsApp.Crear(RestauranteId, _sucursal.Id, Telefono, _reloj.Ahora);
+        igual.Agregar(_tacos.Id, [tinga.Id, queso.Id], 2, $"m{_mensaje++}", _reloj.Ahora);
+        igual.MostrarResumen(Nombre, new Dictionary<Guid, decimal> { [igual.Lineas.Single().Id] = 145m });
+        _carritos.Agregar(igual);
+
+        var pedido = Assert.IsType<ResultadoCierreWhatsApp.Registrado>(await Cerrar(Comando(igual))).Pedido;
+
+        var linea = Assert.Single(pedido.Lineas);
+        Assert.Equal(145m, linea.PrecioUnitario);
+        Assert.Equal(290m, linea.Subtotal);
+        Assert.Equal(["Tinga", "Queso extra"], linea.Opciones.OrderBy(o => o.Orden).Select(o => o.NombreOpcion).ToList());
+        Assert.Equal([tinga.Id, queso.Id], linea.Opciones.OrderBy(o => o.Orden).Select(o => o.OpcionId).ToList());
+    }
+
+    [Fact(DisplayName = "026/RF-19: el cambio de precio de una línea no toca la otra línea de la misma variante")]
+    public async Task Cambio_de_precio_de_una_linea_no_toca_la_otra()
+    {
+        var extras = GrupoDeTacos("Extras", 0, 2, ("Queso extra", 15m));
+        var queso = Opcion(extras, "Queso extra");
+        var carrito = CarritoConDosLineasDeTacos(130m, 145m, queso.Id);
+        var sinOpciones = carrito.Lineas.Single(l => l.OpcionIds.Count == 0);
+        var conQueso = carrito.Lineas.Single(l => l.OpcionIds.Count > 0);
+        queso.Editar(new DatosOpcionModificador("Queso extra", 20m, 1));
+
+        var cambios = Assert.IsType<ResultadoCierreWhatsApp.Cambios>(await Cerrar(Comando(carrito)));
+
+        Assert.Equal([new CambioCierre(_tacos.Id, false, 145m, 150m)], cambios.Lista);
+        Assert.Equal([sinOpciones.Id, conQueso.Id], carrito.Lineas.Select(l => l.Id).ToList());
+        Assert.Equal(130m, sinOpciones.PrecioMostrado);
+        Assert.Empty(_almacen.Pedidos);
+    }
+
+    [Fact(DisplayName = "026/RF-18: al confirmar, una línea cuya opción ya no se ofrece se quita (025/RF-13) y la otra línea de la misma variante con otras opciones se queda")]
+    public async Task Opcion_retirada_quita_solo_esa_linea()
+    {
+        var extras = GrupoDeTacos("Extras", 0, 2, ("Queso extra", 15m));
+        var queso = Opcion(extras, "Queso extra");
+        var carrito = CarritoConDosLineasDeTacos(130m, 145m, queso.Id);
+        var sinOpciones = carrito.Lineas.Single(l => l.OpcionIds.Count == 0);
+        queso.Desactivar();
+
+        var cambios = Assert.IsType<ResultadoCierreWhatsApp.Cambios>(await Cerrar(Comando(carrito)));
+
+        Assert.Equal([new CambioCierre(_tacos.Id, true, null, null)], cambios.Lista);
+        Assert.Equal([sinOpciones.Id], carrito.Lineas.Select(l => l.Id).ToList());
+        Assert.Equal(0, sinOpciones.Orden);
         Assert.Empty(_almacen.Pedidos);
     }
 
