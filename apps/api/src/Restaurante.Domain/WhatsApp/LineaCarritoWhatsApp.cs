@@ -37,6 +37,8 @@ public sealed class LineaCarritoWhatsApp
 
     internal void Sumar(int cantidad) => Cantidad += cantidad;
 
+    internal void FijarCantidad(int cantidad) => Cantidad = cantidad;
+
     internal void FijarPrecioMostrado(decimal? precio) => PrecioMostrado = precio;
 
     internal void FijarOrden(int orden) => Orden = orden;
