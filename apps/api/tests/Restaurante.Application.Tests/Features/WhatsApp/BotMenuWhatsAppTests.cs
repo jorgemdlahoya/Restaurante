@@ -1329,6 +1329,7 @@ public class BotMenuWhatsAppTests
     [InlineData("saludo")]
     [InlineData("cancelar")]
     [InlineData("categoria")]
+    [InlineData("agregar")]
     public async Task Comandos_mientras_se_espera_la_linea_se_atienden(string comando)
     {
         var c = CarritoConTresLineas();
@@ -1360,6 +1361,12 @@ public class BotMenuWhatsAppTests
             case "categoria":
                 await Lista($"cat:{c.Tacos.Id:N}");
                 Assert.Equal("Tacos: elige un platillo.", Cuerpo(Assert.Single(_mensajero.Mensajes)));
+                break;
+            case "agregar":
+                var pastor = _platillos.Platillos.Single(p => p.Nombre == "Pastor");
+                await Boton(PaginadorListasWhatsApp.IdAgregar(pastor.Id));
+                Assert.StartsWith("¿Cuántos quieres?", Cuerpo(Assert.Single(_mensajero.Mensajes)));
+                Assert.Equal(VarianteDe(pastor).Id, conversacion.VarianteEnEspera);
                 break;
         }
 
@@ -1429,7 +1436,8 @@ public class BotMenuWhatsAppTests
 
         Assert.Equal("Escribe un número del 0 al 99.", UnicoTexto().Cuerpo);
         Assert.Null(c.Carrito.NombreCliente);
-        Assert.NotEqual(PasoCierreWhatsApp.ResumenMostrado, c.Carrito.PasoCierre);
+        // No es una acción de cierre: deja de esperar el nombre (si se tomara como nombre, lo seguiría esperando).
+        Assert.Equal(PasoCierreWhatsApp.Ninguno, c.Carrito.PasoCierre);
         Assert.Equal(c.Suadero, conversacion.LineaEnEspera);
         _mensajero.Enviados.Clear();
 
