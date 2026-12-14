@@ -113,3 +113,33 @@ Content-Type: application/json
 X-Hub-Signature-256: {{signature}}
 
 {"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO8","timestamp":"1893456420","type":"interactive","interactive":{"type":"list_reply","list_reply":{"id":"opc-listo:0123456789abcdef0123456789abcdef","title":"Ninguno"}}}]}}]}]}
+
+### Editar el carrito (027/RF-01, RF-03). Firmada como la anterior.
+# `editar` es el botón «Editar carrito» del resumen del carrito y del resumen final. El bot responde con la lista de líneas («¿Qué platillo quieres cambiar?», botón «Elegir platillo»); cada fila trae el id
+# `edl:{lineaId:N}` (GUID en formato N) y, si hay más de 10 líneas, `edls:{pagina}` («Ver más ▸» y «⬅ Volver al inicio», página entera ≥ 1). Léelos del buzón simulado, no los construyas.
+# @name editarCarrito
+POST {{baseUrl}}/api/whatsapp/webhook
+Content-Type: application/json
+X-Hub-Signature-256: {{signature}}
+
+{"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO9","timestamp":"1893456480","type":"interactive","interactive":{"type":"button_reply","button_reply":{"id":"editar","title":"Editar carrito"}}}]}}]}]}
+
+### Elegir una línea, quitarla o cambiar su cantidad (027/RF-05 a RF-09). Firmada como la anterior.
+# `edl:{lineaId:N}` (fila de la lista de líneas) muestra el detalle con tres botones: `qtl:{lineaId:N}` «Quitar», `cql:{lineaId:N}` «Cambiar cantidad» y `carrito` «Volver al carrito».
+# «Cambiar cantidad» pregunta la cantidad: el siguiente mensaje de texto (un número del 0 al 99) cambia la línea; con 0 el bot pide confirmar con `sqt:{lineaId:N}` «Sí, quitar» y `carrito` «No».
+# Un doble toque en `qtl:` o `sqt:` responde «Esa línea ya no está en tu carrito.» con el resumen. Este ejemplo toca «Cambiar cantidad» de una línea.
+# @name cambiarCantidadLinea
+POST {{baseUrl}}/api/whatsapp/webhook
+Content-Type: application/json
+X-Hub-Signature-256: {{signature}}
+
+{"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO10","timestamp":"1893456540","type":"interactive","interactive":{"type":"button_reply","button_reply":{"id":"cql:0123456789abcdef0123456789abcdef","title":"Cambiar cantidad"}}}]}}]}]}
+
+### Escribir la nueva cantidad (027/RF-08). Firmada como la anterior.
+# Con la espera de la línea activa, el texto «3» cambia la cantidad y el bot responde «Listo: 3x …» y el resumen del carrito.
+# @name escribirCantidadLinea
+POST {{baseUrl}}/api/whatsapp/webhook
+Content-Type: application/json
+X-Hub-Signature-256: {{signature}}
+
+{"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"111222333"},"contacts":[{"profile":{"name":"Cliente"},"wa_id":"5215511112222"}],"messages":[{"from":"5215511112222","id":"wamid.EJEMPLO11","timestamp":"1893456600","type":"text","text":{"body":"3"}}]}}]}]}

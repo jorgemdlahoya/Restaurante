@@ -408,8 +408,13 @@ fallo de una vuelta se registra y no lo detiene).
   `Confirmar pedido` (id `confirmar:{carritoId:N}:{version}`), registra el pedido `Confirmada` con canal `WhatsAppBot` y envía el ticket «✅ Pedido #N confirmado». Llega a Caja
   con la etiqueta «WhatsApp». Máximo 3 pedidos por hora por teléfono; margen de 30 min antes del cierre de la sucursal.
 - **Resumen final** (WhatsApp, 025): texto `🧾 Tu pedido en {sucursal}:` con líneas, `Total`, `IVA incluido`, `Pago al recoger en caja.`, nombre y aviso de privacidad, más un mensaje
-  de botones `Confirmar pedido` · `Agregar más`. Lleva una versión (`VersionResumen`): el «Confirmar» de un resumen anterior ya no está vigente.
+  de botones `Confirmar pedido` · `Agregar más` · `Editar carrito` (desde la 027). Lleva una versión (`VersionResumen`): el «Confirmar» de un resumen anterior ya no está vigente.
 - **Elección de opciones por WhatsApp** (026): tras el tamaño, el bot pregunta los grupos de modificadores uno por uno (lista con el cuerpo `{grupo}: {regla}`, botón `Ver opciones`). Un toque elige una
   opción (`opc:{opcionId:N}`); `✅ Listo`/`Ninguno` (`opc-listo:{grupoId:N}`), `↩️ Volver a elegir` (`opc-rehacer:{grupoId:N}`) y `Ver más ▸`/`⬅ Volver al inicio` (`opcs:{grupoId:N}:{pagina}`) son filas de control que llevan el grupo de su lista: un toque de una lista anterior (doble toque o reentrega) sólo reenvía el grupo en curso. Al terminar pregunta la cantidad y
   agrega la línea con sus opciones. La elección en curso vive en `ConversacionWhatsApp` (`GrupoEnCurso`, `OpcionesElegidas`) y caduca como la espera de cantidad; si ya terminó, «Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.».
 - **Línea con opciones** (WhatsApp, 026): línea del carrito identificada por variante + conjunto de opciones (`OpcionIds` en orden canónico). Se muestra con una fila `   + {opción}` por opción en el carrito, el resumen final y el ticket.
+- **Edición del carrito por WhatsApp** (027): `Editar carrito` (id `editar`, en el resumen del carrito y en el resumen final) manda la lista de líneas (`edl:{lineaId:N}`, páginas `edls:{pagina}`); al tocar una, el detalle
+  ofrece `Quitar` (`qtl:{lineaId:N}`), `Cambiar cantidad` (`cql:{lineaId:N}`) y `Volver al carrito` (`carrito`). Cambiar cantidad espera un número escrito (`ConversacionWhatsApp.LineaEnEspera`, columna `linea_en_espera`):
+  1–99 cambia la cantidad, 0 pide confirmar con `Sí, quitar` (`sqt:{lineaId:N}`) / `No` (`carrito`) y otro texto repite «Escribe un número del 0 al 99.». Tras cada cambio el bot manda el aviso y el resumen del carrito
+  (o «Tu carrito está vacío.» + categorías) y reinicia el cierre de la 025: el `Confirmar pedido` de un resumen anterior ya no está vigente. El resumen del carrito lleva `Agregar más` · `Editar carrito` · `Terminar pedido` y el
+  final `Confirmar pedido` · `Agregar más` · `Editar carrito`.

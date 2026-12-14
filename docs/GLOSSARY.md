@@ -1008,3 +1008,16 @@ páginas). Un grupo con menos opciones activas que su máximo sigue avanzando co
   crea una línea nueva. Resumen del carrito, resumen final y ticket muestran una fila `   + {opción}` (tres espacios) bajo la línea `{cantidad}x {platillo} · {subtotal}`, y el subtotal incluye los extras.
   El pedido registra las opciones en ese orden, así que Cocina las muestra y Caja cobra el total con extras. El cierre de la 025 pasa de «por variante» a «por línea».
 - Los registros nunca llevan el teléfono, el texto del cliente ni las opciones: sólo ids.
+
+## Edición del carrito por WhatsApp (feature 027)
+
+Edición del carrito por WhatsApp: el cliente cambia su carrito sin salir del chat. El resumen del carrito (024) ahora lleva tres botones, `Agregar más` · `Editar carrito` · `Terminar pedido`, y el
+resumen final (025), `Confirmar pedido` · `Agregar más` · `Editar carrito`. `Editar carrito` (id `editar`) manda una lista de las líneas del carrito (cuerpo «¿Qué platillo quieres cambiar?», botón
+`Elegir platillo`): una fila por línea (id `edl:{lineaId:N}`, título `{cantidad}x {platillo}` recortado a 24 caracteres, descripción con el subtotal, o «ya no disponible», y las opciones), y `Ver más ▸` /
+`⬅ Volver al inicio` (ids `edls:{pagina}`) si hay más de 10. Al tocar una línea el bot muestra su detalle con tres botones: `Quitar` (`qtl:{lineaId:N}`), `Cambiar cantidad` (`cql:{lineaId:N}`) y
+`Volver al carrito` (`carrito`). `Quitar` quita la línea de inmediato («Quitamos {platillo} de tu carrito.»). `Cambiar cantidad` pregunta «Llevas {cantidad}. ¿Cuántos quieres? Escribe un número
+del 0 al 99; con 0 lo quitas.» y el bot queda esperando el número de esa línea (`ConversacionWhatsApp.LineaEnEspera`, columna `linea_en_espera`): del 1 al 99 responde «Listo: {cantidad}x {platillo}.»; con 0
+pide confirmar («¿Quitar {platillo} de tu carrito?» con `Sí, quitar` (`sqt:{lineaId:N}`) y `No`, que es `carrito`); cualquier otra cosa responde «Escribe un número del 0 al 99.» y sigue esperando. Tras
+cada cambio el bot manda el aviso y el resumen del carrito; si queda vacío, «Tu carrito está vacío.» y las categorías. Un doble toque en `Quitar` / `Sí, quitar` responde «Esa línea ya no está en tu carrito.».
+Cualquier cambio reinicia el cierre de la 025: si venía del resumen final, el cliente vuelve a tocar `Terminar pedido` y se le pide el nombre, y el `Confirmar pedido` del resumen anterior responde «Ese resumen
+ya no está vigente.». Los registros nunca llevan el teléfono, el texto del cliente ni el contenido del carrito: sólo ids.

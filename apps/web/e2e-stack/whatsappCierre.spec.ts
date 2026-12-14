@@ -92,7 +92,7 @@ test('025/RF-07: el cliente cierra su pedido por WhatsApp y llega a Caja', async
   expect(textoResumen).toContain('A nombre de: Ana López');
   expect(textoResumen).toMatch(/Al confirmar aceptas nuestro Aviso de Privacidad: https?:\/\/\S+/);
   expect(cuerpoDe(botonesResumen)).toBe('¿Qué quieres hacer?');
-  expect(botonesDe(botonesResumen).map((b) => b.title)).toEqual(['Confirmar pedido', 'Agregar más']);
+  expect(botonesDe(botonesResumen).map((b) => b.title)).toEqual(['Confirmar pedido', 'Agregar más', 'Editar carrito']);
   expect(botonDe(botonesResumen, 'Confirmar pedido').id).toMatch(/^confirmar:[0-9a-f]{32}:[1-9][0-9]*$/);
 
   // --- Confirmar pedido: ticket con el número (RF-08).
