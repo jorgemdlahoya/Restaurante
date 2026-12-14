@@ -527,4 +527,49 @@ public class BotCarritoWhatsAppTests
         Assert.Equal("Eso ya no está disponible.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[^2]).Cuerpo);
         Assert.Null(_conversacion.VarianteEnEspera);
     }
+
+    private (VistaMenuWhatsApp Menu, Variante Variante) ConCarrito()
+    {
+        var (agua, v) = Crear("Agua", ("Regular", 30m));
+        var carrito = CarritoWhatsApp.Crear(RestauranteId, SucursalId, Telefono, Ahora);
+        carrito.Agregar(v[0].Id, 2, "previo", Ahora);
+        _carritos.Agregar(carrito);
+        return (Menu(EnMenu(agua, v)), v[0]);
+    }
+
+    [Fact(DisplayName = "027/RF-01: CARRITO con artículos responde el resumen y los botones \"Agregar más\" (volver:cats), \"Editar carrito\" (editar) y \"Terminar pedido\" (terminar), en ese orden")]
+    public async Task VerCarritoTresBotones()
+    {
+        var (menu, _) = ConCarrito();
+
+        await _bot.VerCarritoAsync(Mensaje(), menu, CancellationToken.None);
+
+        Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[^2]);
+        var botones = Botones(Ultimo);
+        Assert.Equal(["Agregar más", "Editar carrito", "Terminar pedido"], botones.Opciones.Select(o => o.Titulo));
+        Assert.Equal(["volver:cats", "editar", "terminar"], botones.Opciones.Select(o => o.Id));
+    }
+
+    [Fact(DisplayName = "027/RF-01: EnviarResumenAsync con aviso envía primero el aviso y luego el resumen; con el carrito vacío, el aviso, \"Tu carrito está vacío.\" y categorías")]
+    public async Task EnviarResumenConAviso()
+    {
+        var (menu, _) = ConCarrito();
+
+        await _bot.EnviarResumenAsync(Mensaje(), menu, "Listo: 2x Agua.", CancellationToken.None);
+
+        Assert.Equal(3, _mensajero.Mensajes.Count);
+        Assert.Equal("Listo: 2x Agua.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[0]).Cuerpo);
+        Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[1]);
+        Assert.Equal(["volver:cats", "editar", "terminar"], Botones(Ultimo).Opciones.Select(o => o.Id));
+
+        _mensajero.Enviados.Clear();
+        _carritos.Carritos.Clear();
+
+        await _bot.EnviarResumenAsync(Mensaje(), menu, "Quitamos Agua de tu carrito.", CancellationToken.None);
+
+        Assert.Equal(3, _mensajero.Mensajes.Count);
+        Assert.Equal("Quitamos Agua de tu carrito.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[0]).Cuerpo);
+        Assert.Equal("Tu carrito está vacío.", Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[1]).Cuerpo);
+        Assert.IsType<MensajeSalienteWhatsApp.Lista>(Ultimo);
+    }
 }

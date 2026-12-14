@@ -602,7 +602,11 @@ public class BotMenuWhatsAppTests
             var botones = Botones(_mensajero.Mensajes[i + 1]);
             Assert.Equal("¿Qué quieres hacer?", botones.Cuerpo);
             Assert.Equal(
-                [new BotonRespuesta("volver:cats", "Agregar más"), new BotonRespuesta("terminar", "Terminar pedido")],
+                [
+                    new BotonRespuesta("volver:cats", "Agregar más"),
+                    new BotonRespuesta("editar", "Editar carrito"),
+                    new BotonRespuesta("terminar", "Terminar pedido"),
+                ],
                 botones.Opciones);
         }
 
@@ -683,7 +687,7 @@ public class BotMenuWhatsAppTests
             "A nombre de: Ana\nAl confirmar aceptas nuestro Aviso de Privacidad: https://web.test/r/la-esquina/aviso-de-privacidad",
             Assert.IsType<MensajeSalienteWhatsApp.Texto>(_mensajero.Mensajes[0]).Cuerpo);
         Assert.Equal(
-            [PaginadorListasWhatsApp.IdConfirmar(carrito.Id, 1), "volver:cats"],
+            [PaginadorListasWhatsApp.IdConfirmar(carrito.Id, 1), "volver:cats", "editar"],
             Botones(_mensajero.Mensajes[1]).Opciones.Select(o => o.Id));
         Assert.Equal(PasoCierreWhatsApp.ResumenMostrado, carrito.PasoCierre);
         Assert.Equal("Ana", carrito.NombreCliente);
@@ -1059,7 +1063,7 @@ public class BotMenuWhatsAppTests
         Assert.Equal(5, _mensajero.Mensajes.Count);
         Assert.Equal("3x Pastor agregado. Tu carrito: 5 artículos · $425.00", Cuerpo(_mensajero.Mensajes[2]));
         Assert.Equal("🛒 Tu carrito:\n5x Pastor · $425.00\nTotal: $425.00", Cuerpo(_mensajero.Mensajes[3]));
-        Assert.Equal(["Agregar más", "Terminar pedido"], Botones(_mensajero.Mensajes[4]).Opciones.Select(o => o.Titulo));
+        Assert.Equal(["Agregar más", "Editar carrito", "Terminar pedido"], Botones(_mensajero.Mensajes[4]).Opciones.Select(o => o.Titulo));
     }
 
     private const string TextoEleccionTerminada = "Esa elección ya terminó. Vuelve a tocar «Agregar» en el platillo.";

@@ -52,6 +52,7 @@ public static class TextosBotWhatsApp
     public const string BotonAgregarMas = "Agregar más";
     public const string BotonVerCarrito = "Ver carrito";
     public const string BotonTerminar = "Terminar pedido";
+    public const string BotonEditarCarrito = "Editar carrito";
     public const string CarritoVacio = "Tu carrito está vacío.";
     public const string Cancelado = "Listo, vacié tu carrito.";
 
