@@ -55,7 +55,7 @@ public sealed class ResumenFinalWhatsApp(ConstructorMenuOfrecido constructor, Re
             }
 
             var subtotal = valida.PrecioUnitario * linea.Cantidad;
-            vista.Add(new LineaVista(nombre, linea.Cantidad, subtotal, valida.Opciones.Select(o => o.Nombre).ToList()));
+            vista.Add(new LineaVista(linea.Id, nombre, linea.Cantidad, subtotal, valida.Opciones.Select(o => o.Nombre).ToList()));
             precios[linea.Id] = valida.PrecioUnitario;
             articulos += linea.Cantidad;
             total += subtotal;
