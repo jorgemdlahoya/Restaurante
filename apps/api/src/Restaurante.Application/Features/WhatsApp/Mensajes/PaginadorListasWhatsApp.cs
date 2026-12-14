@@ -37,6 +37,18 @@ public abstract record SeleccionLista
     public sealed record VolverAElegir(Guid GrupoId) : SeleccionLista;
 
     public sealed record PaginaOpciones(Guid GrupoId, int Pagina) : SeleccionLista;
+
+    public sealed record EditarCarrito : SeleccionLista;
+
+    public sealed record PaginaLineas(int Pagina) : SeleccionLista;
+
+    public sealed record Linea(Guid LineaId) : SeleccionLista;
+
+    public sealed record QuitarLinea(Guid LineaId) : SeleccionLista;
+
+    public sealed record CambiarCantidadLinea(Guid LineaId) : SeleccionLista;
+
+    public sealed record ConfirmarQuitarLinea(Guid LineaId) : SeleccionLista;
 }
 
 /// <summary>Reparte categorías y platillos en listas de a lo más 10 filas, con filas de navegación.</summary>
@@ -49,6 +61,7 @@ public static class PaginadorListasWhatsApp
     public const string IdVerCarrito = "carrito";
     public const string IdTerminar = "terminar";
     public const string IdUsarNombre = "usar-nombre";
+    public const string IdEditarCarrito = "editar";
     public const string TituloListo = "✅ Listo";
     public const string TituloNinguno = "Ninguno";
     public const string TituloRehacer = "↩️ Volver a elegir";
@@ -73,6 +86,28 @@ public static class PaginadorListasWhatsApp
         if (volver)
         {
             filas.Add(new FilaLista("cats:1", TituloVolverInicio, null));
+        }
+
+        return filas;
+    }
+
+    /// <summary>Filas de la lista de líneas del carrito (027): se reparte como las categorías.</summary>
+    public static IReadOnlyList<FilaLista> Lineas(
+        IReadOnlyList<(Guid Id, string Titulo, string? Descripcion)> lineas, int pagina)
+    {
+        var paginas = Repartir(lineas.Count, volverEnPrimera: false);
+        var numero = Math.Clamp(pagina, 1, paginas.Count);
+        var (inicio, cantidad, verMas, volver) = paginas[numero - 1];
+
+        var filas = Items(lineas, inicio, cantidad, "edl");
+        if (verMas)
+        {
+            filas.Add(new FilaLista(IdPaginaLineas(numero + 1), TituloVerMas, null));
+        }
+
+        if (volver)
+        {
+            filas.Add(new FilaLista(IdPaginaLineas(1), TituloVolverInicio, null));
         }
 
         return filas;
@@ -174,6 +209,16 @@ public static class PaginadorListasWhatsApp
     public static string IdPaginaOpciones(Guid grupoId, int pagina) =>
         $"opcs:{grupoId:N}:{pagina.ToString(CultureInfo.InvariantCulture)}";
 
+    public static string IdPaginaLineas(int pagina) => $"edls:{pagina.ToString(CultureInfo.InvariantCulture)}";
+
+    public static string IdLinea(Guid lineaId) => $"edl:{lineaId:N}";
+
+    public static string IdQuitarLinea(Guid lineaId) => $"qtl:{lineaId:N}";
+
+    public static string IdCambiarCantidadLinea(Guid lineaId) => $"cql:{lineaId:N}";
+
+    public static string IdConfirmarQuitarLinea(Guid lineaId) => $"sqt:{lineaId:N}";
+
     public static string IdAgregar(Guid platilloId) => $"agr:{platilloId:N}";
 
     public static string IdOpcion(Guid opcionId) => $"opc:{opcionId:N}";
@@ -218,8 +263,29 @@ public static class PaginadorListasWhatsApp
             return true;
         }
 
+        if (id == IdEditarCarrito)
+        {
+            seleccion = new SeleccionLista.EditarCarrito();
+            return true;
+        }
+
         switch (id.Split(':'))
         {
+            case ["edls", var n] when TryPagina(n, out var paginaLineas):
+                seleccion = new SeleccionLista.PaginaLineas(paginaLineas);
+                return true;
+            case ["edl", var guid] when TryGuid(guid, out var linea):
+                seleccion = new SeleccionLista.Linea(linea);
+                return true;
+            case ["qtl", var guid] when TryGuid(guid, out var quitar):
+                seleccion = new SeleccionLista.QuitarLinea(quitar);
+                return true;
+            case ["cql", var guid] when TryGuid(guid, out var cambiar):
+                seleccion = new SeleccionLista.CambiarCantidadLinea(cambiar);
+                return true;
+            case ["sqt", var guid] when TryGuid(guid, out var confirmarQuitar):
+                seleccion = new SeleccionLista.ConfirmarQuitarLinea(confirmarQuitar);
+                return true;
             case ["opc", var guid] when TryGuid(guid, out var opcion):
                 seleccion = new SeleccionLista.Opcion(opcion);
                 return true;
