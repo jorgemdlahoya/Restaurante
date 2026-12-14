@@ -56,9 +56,22 @@ public sealed class ConversacionWhatsApp : IEntidadDeSucursal
     /// <summary>Opciones elegidas hasta ahora, en orden de elección (026/RF-05).</summary>
     public IReadOnlyList<Guid> OpcionesElegidas { get; private set; } = new List<Guid>();
 
+    /// <summary>Línea del carrito cuya nueva cantidad se espera como siguiente mensaje (027/RF-07).</summary>
+    public Guid? LineaEnEspera { get; private set; }
+
+    /// <summary>Pasa a esperar la nueva cantidad de una línea; borra la variante y la elección de opciones.</summary>
+    public void EsperarCantidadDeLinea(Guid lineaId)
+    {
+        LineaEnEspera = lineaId;
+        VarianteEnEspera = null;
+        GrupoEnCurso = null;
+        OpcionesElegidas = new List<Guid>();
+    }
+
     /// <summary>Empieza la elección de opciones de una variante: fija variante y primer grupo, sin opciones.</summary>
     public void EmpezarEleccion(Guid varianteId, Guid primerGrupoId)
     {
+        LineaEnEspera = null;
         VarianteEnEspera = varianteId;
         GrupoEnCurso = primerGrupoId;
         OpcionesElegidas = new List<Guid>();
@@ -82,12 +95,14 @@ public sealed class ConversacionWhatsApp : IEntidadDeSucursal
     /// <summary>Pasa a esperar la cantidad: conserva las opciones y deja de preguntar grupos.</summary>
     public void EsperarCantidad(Guid varianteId)
     {
+        LineaEnEspera = null;
         VarianteEnEspera = varianteId;
         GrupoEnCurso = null;
     }
 
     public void DejarDeEsperar()
     {
+        LineaEnEspera = null;
         VarianteEnEspera = null;
         GrupoEnCurso = null;
         OpcionesElegidas = new List<Guid>();
