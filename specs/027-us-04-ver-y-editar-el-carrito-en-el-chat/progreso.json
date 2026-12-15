@@ -1,0 +1,55 @@
+{
+  "tareas": {
+    "T-01": {
+      "estado": "hecha",
+      "fecha": "2026-12-14T02:46:16",
+      "commit": "fb8d0413fddb761caa0c549717ff1684ed733dfa"
+    },
+    "T-02": {
+      "estado": "hecha",
+      "fecha": "2026-12-14T02:56:12",
+      "commit": "a95c8d8ec196d854c07ae40532c60e9b674cec3f"
+    },
+    "T-03": {
+      "estado": "hecha",
+      "fecha": "2026-12-14T03:06:55",
+      "commit": "261d70382771a65aa62dfacc476c8d9d960c2b85"
+    },
+    "T-04": {
+      "estado": "hecha",
+      "fecha": "2026-12-14T03:19:13",
+      "commit": "32ba196b98c048ec5bdf84a2172d907369685a0f"
+    },
+    "T-05": {
+      "estado": "hecha",
+      "fecha": "2026-12-14T03:30:12",
+      "commit": "793afa3c3460d90dad98b34e14a2cabacb61e940"
+    },
+    "T-06": {
+      "estado": "hecha",
+      "fecha": "2026-12-14T03:41:18",
+      "commit": "770b7dfc1d95c937bdb3e22c3d46938a9897e24d"
+    },
+    "T-07": {
+      "estado": "hecha",
+      "fecha": "2026-12-14T03:57:25",
+      "commit": "c6ab57e5d9750b7a8f8411569e570b5a2bf3da45"
+    },
+    "T-08": {
+      "estado": "hecha",
+      "fecha": "2026-12-14T04:13:05",
+      "commit": "1aaaac630880c5bb543128cc8bc45886de137827"
+    }
+  },
+  "aceptadas": {
+    "HU-01": {
+      "fecha": "2026-12-14T23:27:09"
+    },
+    "HU-02": {
+      "fecha": "2026-12-14T23:27:51"
+    },
+    "HU-03": {
+      "fecha": "2026-12-14T23:28:13"
+    }
+  }
+}

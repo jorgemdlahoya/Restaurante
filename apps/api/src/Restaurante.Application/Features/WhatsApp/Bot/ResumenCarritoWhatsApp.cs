@@ -8,7 +8,7 @@ namespace Restaurante.Application.Features.WhatsApp.Bot;
 /// <summary>Resumen del carrito con precios y disponibilidad actuales. <c>Subtotal</c> nulo = ya no disponible.</summary>
 public sealed record VistaCarrito(IReadOnlyList<LineaVista> Lineas, int Articulos, decimal Total);
 
-public sealed record LineaVista(string Descripcion, int Cantidad, decimal? Subtotal, IReadOnlyList<string> Opciones);
+public sealed record LineaVista(Guid LineaId, string Descripcion, int Cantidad, decimal? Subtotal, IReadOnlyList<string> Opciones);
 
 /// <summary>
 /// Calcula el resumen de un carrito (024/RF-10, RF-13, RF-14): el precio y la venta salen del menú vigente; el
@@ -40,13 +40,13 @@ public sealed class ResumenCarritoWhatsApp(
             if (precios.TryGetValue(linea.VarianteId, out var precio) && Valuar(ofrecido, linea) is { } valuada)
             {
                 var subtotal = (precio + valuada.Extras) * linea.Cantidad;
-                lineas.Add(new LineaVista(nombre, linea.Cantidad, subtotal, valuada.Nombres));
+                lineas.Add(new LineaVista(linea.Id, nombre, linea.Cantidad, subtotal, valuada.Nombres));
                 articulos += linea.Cantidad;
                 total += subtotal;
             }
             else
             {
-                lineas.Add(new LineaVista(nombre, linea.Cantidad, null, []));
+                lineas.Add(new LineaVista(linea.Id, nombre, linea.Cantidad, null, []));
             }
         }
 

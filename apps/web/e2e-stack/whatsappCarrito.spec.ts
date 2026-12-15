@@ -164,7 +164,7 @@ test('024/RF-13: el cliente agrega platillos por WhatsApp y ve su carrito', asyn
   expect(textoResumen).toContain('3x Pozole (Grande) · $360.00');
   expect(textoResumen).toContain('1x Agua fresca · $30.00');
   expect(textoResumen).toContain('Total: $390.00');
-  expect(botonesDe(carritoBotones).map((b) => b.title)).toEqual(['Agregar más', 'Terminar pedido']);
+  expect(botonesDe(carritoBotones).map((b) => b.title)).toEqual(['Agregar más', 'Editar carrito', 'Terminar pedido']);
 
   // --- Terminar pedido: la 025 reemplazó el aviso de cierre próximo por la petición del nombre. Un teléfono nuevo no
   // tiene nombre recordado: llega como texto sin botones.

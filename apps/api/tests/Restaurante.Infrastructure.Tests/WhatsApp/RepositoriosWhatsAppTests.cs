@@ -281,6 +281,37 @@ public sealed class RepositoriosWhatsAppTests(PostgresFixture postgres)
         Assert.Equal(ordenadas, releida.OpcionesElegidas);
     }
 
+    [Fact(DisplayName = "027/RNF-04 (integración): la conversación guarda y relee LineaEnEspera")]
+    public async Task Conversacion_guarda_y_relee_LineaEnEspera()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (r, s) = await SemillaVerificacion.SembrarAsync(cadena, "wa-027-rnf04");
+        var linea = Guid.NewGuid();
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r, s))
+        {
+            var repo = new ConversacionWhatsAppRepository(ctx);
+            var conversacion = ConversacionWhatsApp.Iniciar(r, s, Cliente, Ahora);
+            conversacion.EsperarCantidadDeLinea(linea);
+            repo.Agregar(conversacion);
+            await repo.GuardarCambiosAsync(Ct);
+        }
+
+        await using (var lectura = PostgresFixture.CrearContexto(cadena, r, s))
+        {
+            var guardada = await new ConversacionWhatsAppRepository(lectura).ObtenerAsync(Cliente, Ct);
+            Assert.NotNull(guardada);
+            Assert.Equal(linea, guardada.LineaEnEspera);
+            guardada.DejarDeEsperar();
+            await lectura.SaveChangesAsync(Ct);
+        }
+
+        await using var final = PostgresFixture.CrearContexto(cadena, r, s);
+        var releida = await new ConversacionWhatsAppRepository(final).ObtenerAsync(Cliente, Ct);
+        Assert.NotNull(releida);
+        Assert.Null(releida.LineaEnEspera);
+    }
+
     [Fact(DisplayName = "023/RF-26: PurgarAnterioresAsync borra sólo los mensajes del buzón anteriores al límite")]
     public async Task Purga_solo_los_anteriores_al_limite()
     {

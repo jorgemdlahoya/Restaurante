@@ -260,9 +260,21 @@ public sealed class BotCarritoWhatsApp(
         }
     }
 
-    /// <summary>«Ver carrito» / CARRITO (024/RF-13, RF-14, RF-16): resumen y botones Agregar más · Terminar pedido.</summary>
-    public async Task VerCarritoAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, CancellationToken ct)
+    /// <summary>«Ver carrito» / CARRITO (024/RF-13, RF-14, RF-16): resumen y botones Agregar más · Editar carrito · Terminar pedido.</summary>
+    public Task VerCarritoAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, CancellationToken ct) =>
+        EnviarResumenAsync(mensaje, menu, null, ct);
+
+    /// <summary>
+    /// Resumen del carrito vigente con sus tres botones (027/RF-01), precedido del <paramref name="aviso"/> si no es
+    /// <c>null</c>; sin líneas que mostrar, «Tu carrito está vacío.» y las categorías.
+    /// </summary>
+    public async Task EnviarResumenAsync(MensajeEntranteWhatsApp mensaje, VistaMenuWhatsApp menu, string? aviso, CancellationToken ct)
     {
+        if (aviso is not null)
+        {
+            await EnviarAsync(mensaje, new MensajeSalienteWhatsApp.Texto(aviso), ct);
+        }
+
         var vista = await VistaVigenteAsync(mensaje, menu, ct);
         if (vista is null)
         {
@@ -277,6 +289,7 @@ public sealed class BotCarritoWhatsApp(
                 TextosBotWhatsApp.CuerpoBotonesDetalle,
                 [
                     new BotonRespuesta("volver:cats", TextosBotWhatsApp.BotonAgregarMas),
+                    new BotonRespuesta(PaginadorListasWhatsApp.IdEditarCarrito, TextosBotWhatsApp.BotonEditarCarrito),
                     new BotonRespuesta(PaginadorListasWhatsApp.IdTerminar, TextosBotWhatsApp.BotonTerminar),
                 ]),
             ct);

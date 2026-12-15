@@ -72,6 +72,13 @@ public class InterpreteMensajeClienteTests
     public void Cantidades(string texto, int esperado) =>
         Assert.Equal(new IntencionCliente.Cantidad(esperado), Texto(texto));
 
+    [Theory(DisplayName = "027/RF-09: \"cero\", \"Cero\" y \"0\" se interpretan como Cantidad(0)")]
+    [InlineData("cero")]
+    [InlineData("Cero")]
+    [InlineData("0")]
+    public void Cero_es_cantidad_cero(string texto) =>
+        Assert.Equal(new IntencionCliente.Cantidad(0), Texto(texto));
+
     [Theory(DisplayName = "024/RF-06: textos que no son una cantidad no son Cantidad")]
     [InlineData("-1")]
     [InlineData("2.5")]

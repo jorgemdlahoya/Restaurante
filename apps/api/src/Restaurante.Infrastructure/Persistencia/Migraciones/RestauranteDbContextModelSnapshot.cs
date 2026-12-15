@@ -1371,6 +1371,10 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("grupo_en_curso");
 
+                    b.Property<Guid?>("LineaEnEspera")
+                        .HasColumnType("uuid")
+                        .HasColumnName("linea_en_espera");
+
                     b.Property<Guid[]>("OpcionesElegidas")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

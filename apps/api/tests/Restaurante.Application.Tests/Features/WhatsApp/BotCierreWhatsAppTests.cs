@@ -258,15 +258,29 @@ public class BotCierreWhatsAppTests
         Assert.Equal(2, _mensajero.Mensajes.Count);
         var botones = Assert.IsType<MensajeSalienteWhatsApp.Botones>(_mensajero.Mensajes[1]);
         Assert.Equal("¿Qué quieres hacer?", botones.Cuerpo);
-        Assert.Equal(["Confirmar pedido", "Agregar más"], botones.Opciones.Select(o => o.Titulo));
+        Assert.Equal(["Confirmar pedido", "Agregar más", "Editar carrito"], botones.Opciones.Select(o => o.Titulo));
         Assert.Equal(
-            [$"confirmar:{carrito.Id:N}:1", "volver:cats"], botones.Opciones.Select(o => o.Id));
+            [$"confirmar:{carrito.Id:N}:1", "volver:cats", "editar"], botones.Opciones.Select(o => o.Id));
 
         await Iniciar();
         await Nombre("Ana López");
 
         var segundos = Assert.IsType<MensajeSalienteWhatsApp.Botones>(Ultimo);
         Assert.Equal($"confirmar:{carrito.Id:N}:2", segundos.Opciones[0].Id);
+    }
+
+    [Fact(DisplayName = "027/RF-02: el resumen final lleva \"Confirmar pedido\", \"Agregar más\" y \"Editar carrito\", en ese orden")]
+    public async Task ResumenFinalTresBotones()
+    {
+        var carrito = Carrito((_tacos, 1));
+        await Iniciar();
+        _mensajero.Enviados.Clear();
+
+        await Nombre("Ana López");
+
+        var botones = Assert.IsType<MensajeSalienteWhatsApp.Botones>(_mensajero.Mensajes[1]);
+        Assert.Equal(["Confirmar pedido", "Agregar más", "Editar carrito"], botones.Opciones.Select(o => o.Titulo));
+        Assert.Equal([$"confirmar:{carrito.Id:N}:1", "volver:cats", "editar"], botones.Opciones.Select(o => o.Id));
     }
 
     [Fact(DisplayName = "025/RF-05: si al mostrar el resumen una línea ya no está disponible la quita y avisa antes del resumen")]

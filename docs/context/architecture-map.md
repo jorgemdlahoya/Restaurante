@@ -889,3 +889,16 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - Registros (Art. 1.5): sólo ids; nunca el teléfono, el texto del cliente ni las opciones.
 - E2E con el sistema real: `apps/web/e2e-stack/whatsappOpciones.spec.ts` (026/RF-07); helpers en `whatsappComun.ts`.
 - Ejemplos HTTP: `docs/context/http/whatsapp.http` (elegir una opción con `opc:`, «Ninguno», «Volver a elegir» y más páginas).
+
+## Edición del carrito por WhatsApp (feature 027)
+
+- Domain (`WhatsApp/`): `CarritoWhatsApp.QuitarLinea` y `CambiarCantidad` (reinician el cierre, `UltimoCambio` y `UltimoMensajeAplicado`); `ConversacionWhatsApp.LineaEnEspera`.
+- Application (`Features/WhatsApp/`): seis selecciones e ids nuevos en `PaginadorListasWhatsApp` (`editar`, `edls:{pagina}`, `edl:{lineaId}`, `qtl:{lineaId}`, `cql:{lineaId}`, `sqt:{lineaId}`) y su lista `Lineas`; «cero» en
+  `InterpreteMensajeCliente`; `LineaVista` gana el id de la línea; bot nuevo `BotEdicionCarritoWhatsApp` (lista de líneas, detalle, quitar, cambiar cantidad); tres botones en los resúmenes (`BotCarritoWhatsApp`,
+  `BotCierreWhatsApp`); ruteo y espera de la cantidad en `BotMenuWhatsApp`; textos en `TextosBotWhatsApp`.
+- Infrastructure: columna `linea_en_espera` en `conversaciones_whatsapp`, migración `WhatsAppEdicionCarrito`.
+- Sin cambios en la web, el backoffice, el tablero ni la impresión.
+- Registros (Art. 1.5): sólo ids; nunca el teléfono, el texto del cliente ni el contenido del carrito.
+- Pruebas de flujo por la bandeja: `apps/api/tests/Restaurante.WebApi.Tests/WhatsApp/EdicionCarritoWhatsAppTests.cs` (027/RF-06, RF-08, RF-09, RF-14).
+- E2E con el sistema real: `apps/web/e2e-stack/whatsappEditarCarrito.spec.ts` (027/RF-08); helpers en `whatsappComun.ts`.
+- Ejemplos HTTP: `docs/context/http/whatsapp.http` (`editar`, `edl:`, `qtl:`, `cql:`, `sqt:`).

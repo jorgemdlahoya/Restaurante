@@ -414,4 +414,86 @@ public class PaginadorListasWhatsAppTests
         var ninguno = PaginadorListasWhatsApp.Opciones(Grupo, Opciones(2), false, true, false, 1);
         Assert.Equal(PaginadorListasWhatsApp.IdListo(Grupo), ninguno.Single(f => f.Titulo == "Ninguno").Id);
     }
+
+    [Fact(DisplayName = "027/RF-03: cada Id… se lee de vuelta con TryLeerId en su SeleccionLista con el mismo Guid")]
+    public void Ids_de_edicion_se_leen_de_vuelta()
+    {
+        var id = Guid.NewGuid();
+
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(PaginadorListasWhatsApp.IdEditarCarrito, out var editar));
+        Assert.IsType<SeleccionLista.EditarCarrito>(editar);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(PaginadorListasWhatsApp.IdPaginaLineas(3), out var pagina));
+        Assert.Equal(new SeleccionLista.PaginaLineas(3), pagina);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(PaginadorListasWhatsApp.IdLinea(id), out var linea));
+        Assert.Equal(new SeleccionLista.Linea(id), linea);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(PaginadorListasWhatsApp.IdQuitarLinea(id), out var quitar));
+        Assert.Equal(new SeleccionLista.QuitarLinea(id), quitar);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(PaginadorListasWhatsApp.IdCambiarCantidadLinea(id), out var cambiar));
+        Assert.Equal(new SeleccionLista.CambiarCantidadLinea(id), cambiar);
+        Assert.True(PaginadorListasWhatsApp.TryLeerId(PaginadorListasWhatsApp.IdConfirmarQuitarLinea(id), out var sqt));
+        Assert.Equal(new SeleccionLista.ConfirmarQuitarLinea(id), sqt);
+    }
+
+    [Fact(DisplayName = "027/RF-06: qtl:{id} se lee como QuitarLinea")]
+    public void Qtl_es_quitar_linea()
+    {
+        var id = Guid.NewGuid();
+
+        Assert.True(PaginadorListasWhatsApp.TryLeerId($"qtl:{id:N}", out var seleccion));
+        Assert.Equal(new SeleccionLista.QuitarLinea(id), seleccion);
+    }
+
+    [Fact(DisplayName = "027/RF-07: cql:{id} se lee como CambiarCantidadLinea")]
+    public void Cql_es_cambiar_cantidad_linea()
+    {
+        var id = Guid.NewGuid();
+
+        Assert.True(PaginadorListasWhatsApp.TryLeerId($"cql:{id:N}", out var seleccion));
+        Assert.Equal(new SeleccionLista.CambiarCantidadLinea(id), seleccion);
+    }
+
+    [Theory(DisplayName = "027/RF-05: edl:, qtl:, cql: y sqt: con un Guid malformado, edls:0 y edls:x no se reconocen")]
+    [InlineData("edl:xyz")]
+    [InlineData("qtl:xyz")]
+    [InlineData("cql:xyz")]
+    [InlineData("sqt:xyz")]
+    [InlineData("edl:00000000-0000-0000-0000-000000000001")]
+    [InlineData("qtl:")]
+    [InlineData("edls:0")]
+    [InlineData("edls:x")]
+    [InlineData("edls:-1")]
+    public void Ids_de_edicion_malformados_no_se_reconocen(string id)
+    {
+        Assert.False(PaginadorListasWhatsApp.TryLeerId(id, out var seleccion));
+        Assert.Null(seleccion);
+    }
+
+    [Fact(DisplayName = "027/RF-04: 5 líneas → una página de 5 filas sin navegación")]
+    public void Cinco_lineas_sin_navegacion()
+    {
+        var lineas = Items(5);
+
+        var filas = PaginadorListasWhatsApp.Lineas(lineas, 1);
+
+        Assert.Equal(lineas.Select(l => PaginadorListasWhatsApp.IdLinea(l.Id)), filas.Select(f => f.Id));
+    }
+
+    [Fact(DisplayName = "027/RF-04: 20 líneas → página 1 con 9 líneas + \"Ver más ▸\" (edls:2); página 2 con las líneas siguientes, sus ids edl: y \"⬅ Volver al inicio\" (edls:1); ninguna página pasa de 10 filas")]
+    public void Veinte_lineas_se_reparten_en_paginas()
+    {
+        var lineas = Items(20);
+
+        var p1 = PaginadorListasWhatsApp.Lineas(lineas, 1);
+        var p2 = PaginadorListasWhatsApp.Lineas(lineas, 2);
+        var p3 = PaginadorListasWhatsApp.Lineas(lineas, 3);
+
+        Assert.Equal(lineas.Take(9).Select(l => PaginadorListasWhatsApp.IdLinea(l.Id)), p1.Take(9).Select(f => f.Id));
+        Assert.Equal(new FilaLista("edls:2", Mas, null), p1[9]);
+        Assert.Equal(lineas.Skip(9).Take(8).Select(l => PaginadorListasWhatsApp.IdLinea(l.Id)), p2.Take(8).Select(f => f.Id));
+        Assert.Equal(new FilaLista("edls:3", Mas, null), p2[8]);
+        Assert.Equal(new FilaLista("edls:1", Inicio, null), p2[9]);
+        Assert.Equal(lineas.Skip(17).Select(l => PaginadorListasWhatsApp.IdLinea(l.Id)), p3.Take(3).Select(f => f.Id));
+        Assert.Equal(new FilaLista("edls:1", Inicio, null), p3[3]);
+        Assert.All(new[] { p1, p2, p3 }, p => Assert.True(p.Count <= 10));
+    }
 }

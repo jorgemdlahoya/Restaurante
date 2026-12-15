@@ -208,6 +208,7 @@ public sealed class BotCierreWhatsApp(
                     new BotonRespuesta(
                         PaginadorListasWhatsApp.IdConfirmar(carrito.Id, carrito.VersionResumen), TextosBotWhatsApp.BotonConfirmar),
                     new BotonRespuesta("volver:cats", TextosBotWhatsApp.BotonAgregarMas),
+                    new BotonRespuesta(PaginadorListasWhatsApp.IdEditarCarrito, TextosBotWhatsApp.BotonEditarCarrito),
                 ]),
             ct);
     }

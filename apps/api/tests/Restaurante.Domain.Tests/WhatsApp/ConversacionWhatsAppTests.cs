@@ -145,6 +145,44 @@ public class ConversacionWhatsAppTests
         Assert.Empty(conversacion.OpcionesElegidas);
     }
 
+    [Fact(DisplayName = "027/RF-07: EsperarCantidadDeLinea fija LineaEnEspera y borra la variante en espera y la elección de opciones")]
+    public void EsperarCantidadDeLinea_FijaLineaYBorraLaEleccion()
+    {
+        var conversacion = Nueva();
+        conversacion.EmpezarEleccion(Guid.NewGuid(), Guid.NewGuid());
+        conversacion.ElegirOpcion(Guid.NewGuid());
+        var linea = Guid.NewGuid();
+
+        conversacion.EsperarCantidadDeLinea(linea);
+
+        Assert.Equal(linea, conversacion.LineaEnEspera);
+        Assert.Null(conversacion.VarianteEnEspera);
+        Assert.Null(conversacion.GrupoEnCurso);
+        Assert.Empty(conversacion.OpcionesElegidas);
+    }
+
+    [Fact(DisplayName = "027/RF-11: DejarDeEsperar, Terminar, EmpezarEleccion y EsperarCantidad borran LineaEnEspera")]
+    public void LineaEnEspera_SeBorra()
+    {
+        var conversacion = Nueva();
+
+        conversacion.EsperarCantidadDeLinea(Guid.NewGuid());
+        conversacion.DejarDeEsperar();
+        Assert.Null(conversacion.LineaEnEspera);
+
+        conversacion.EsperarCantidadDeLinea(Guid.NewGuid());
+        conversacion.Terminar();
+        Assert.Null(conversacion.LineaEnEspera);
+
+        conversacion.EsperarCantidadDeLinea(Guid.NewGuid());
+        conversacion.EmpezarEleccion(Guid.NewGuid(), Guid.NewGuid());
+        Assert.Null(conversacion.LineaEnEspera);
+
+        conversacion.EsperarCantidadDeLinea(Guid.NewGuid());
+        conversacion.EsperarCantidad(Guid.NewGuid());
+        Assert.Null(conversacion.LineaEnEspera);
+    }
+
     [Fact(DisplayName = "023/RF-14: iniciar una conversación con un teléfono no E.164 lanza ArgumentException")]
     public void Iniciar_TelefonoInvalido()
     {

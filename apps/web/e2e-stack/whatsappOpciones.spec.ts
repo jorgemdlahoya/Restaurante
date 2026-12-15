@@ -176,7 +176,7 @@ test('026/RF-07: el cliente pide por WhatsApp un platillo con modificadores', as
   // 2 × ($95.00 + $0.00 Pollo + $15.00 Res).
   expect(textoResumen).toContain('2x Pozole · $220.00\n   + Pollo\n   + Res');
   expect(textoResumen).toContain('Total: $220.00');
-  expect(botonesDe(botonesResumen).map((b) => b.title)).toEqual(['Confirmar pedido', 'Agregar más']);
+  expect(botonesDe(botonesResumen).map((b) => b.title)).toEqual(['Confirmar pedido', 'Agregar más', 'Editar carrito']);
 
   // --- Confirmar: el ticket también lleva las opciones.
   const { mensaje: ticket } = await paso(

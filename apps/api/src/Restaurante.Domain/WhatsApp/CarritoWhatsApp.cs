@@ -142,4 +142,46 @@ public sealed class CarritoWhatsApp : IEntidadDeSucursal
         for (var i = 0; i < _lineas.Count; i++)
             _lineas[i].FijarOrden(i);
     }
+
+    /// <summary>
+    /// Quita la línea con ese id por una edición del cliente (027/RF-06): reordena, reinicia el cierre y registra el
+    /// cambio y el mensaje. Devuelve false, sin cambiar nada, si la línea no existe (027/RF-12).
+    /// </summary>
+    public bool QuitarLinea(Guid lineaId, string idMensaje, DateTimeOffset ahora)
+    {
+        if (!_lineas.Any(l => l.Id == lineaId))
+            return false;
+
+        Quitar(lineaId);
+        RegistrarEdicion(idMensaje, ahora);
+        return true;
+    }
+
+    /// <summary>
+    /// Fija la cantidad de la línea (027/RF-08). Fuera de 1..<see cref="MaximoPorLinea"/> lanza; la misma cantidad no
+    /// toca nada; una línea inexistente no cambia nada (027/RF-12).
+    /// </summary>
+    public ResultadoCambiarCantidad CambiarCantidad(
+        Guid lineaId, int cantidad, string idMensaje, DateTimeOffset ahora)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(cantidad, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(cantidad, MaximoPorLinea);
+
+        var linea = _lineas.FirstOrDefault(l => l.Id == lineaId);
+        if (linea is null)
+            return ResultadoCambiarCantidad.LineaNoEncontrada;
+        if (linea.Cantidad == cantidad)
+            return ResultadoCambiarCantidad.SinCambio;
+
+        linea.FijarCantidad(cantidad);
+        RegistrarEdicion(idMensaje, ahora);
+        return ResultadoCambiarCantidad.Cambiada;
+    }
+
+    private void RegistrarEdicion(string idMensaje, DateTimeOffset ahora)
+    {
+        UltimoCambio = ahora;
+        UltimoMensajeAplicado = idMensaje;
+        ReiniciarCierre();
+    }
 }

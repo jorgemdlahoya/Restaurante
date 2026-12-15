@@ -52,8 +52,46 @@ public static class TextosBotWhatsApp
     public const string BotonAgregarMas = "Agregar más";
     public const string BotonVerCarrito = "Ver carrito";
     public const string BotonTerminar = "Terminar pedido";
+    public const string BotonEditarCarrito = "Editar carrito";
     public const string CarritoVacio = "Tu carrito está vacío.";
     public const string Cancelado = "Listo, vacié tu carrito.";
+
+    // ---- Edición del carrito (027) ----
+
+    public const string CuerpoLineas = "¿Qué platillo quieres cambiar?";
+    public const string BotonLineas = "Elegir platillo";
+    public const string BotonQuitar = "Quitar";
+    public const string BotonCambiarCantidad = "Cambiar cantidad";
+    public const string BotonVolverAlCarrito = "Volver al carrito";
+    public const string CantidadLineaInvalida = "Escribe un número del 0 al 99.";
+    public const string LineaYaNoEsta = "Esa línea ya no está en tu carrito.";
+    public const string BotonSiQuitar = "Sí, quitar";
+    public const string BotonNoQuitar = "No";
+
+    private const string YaNoDisponible = "ya no disponible";
+
+    public static string TituloLinea(LineaVista linea) =>
+        TextoWhatsApp.Recortar($"{linea.Cantidad}x {linea.Descripcion}", TextoWhatsApp.LimiteTitulo);
+
+    public static string DescripcionLinea(LineaVista linea) =>
+        TextoWhatsApp.Recortar(
+            (linea.Subtotal is { } s ? FormatoMonto.Formatear(s) : YaNoDisponible)
+            + (linea.Opciones.Count > 0 ? " · " + string.Join(", ", linea.Opciones) : string.Empty),
+            TextoWhatsApp.LimiteDescripcion);
+
+    public static string DetalleLinea(LineaVista linea) =>
+        $"{linea.Cantidad}x {linea.Descripcion} · {(linea.Subtotal is { } s ? FormatoMonto.Formatear(s) : YaNoDisponible)}"
+        + string.Concat(linea.Opciones.Select(o => $"\n   + {o}"))
+        + $"\n\n{CuerpoBotonesDetalle}";
+
+    public static string LineaQuitada(string platillo) => $"Quitamos {platillo} de tu carrito.";
+
+    public static string PreguntaCantidadLinea(int cantidad) =>
+        $"Llevas {cantidad}. ¿Cuántos quieres? Escribe un número del 0 al 99; con 0 lo quitas.";
+
+    public static string CantidadCambiada(int cantidad, string platillo) => $"Listo: {cantidad}x {platillo}.";
+
+    public static string ConfirmarQuitar(string platillo) => $"¿Quitar {platillo} de tu carrito?";
 
     // ---- Cierre del pedido (025) ----
 
