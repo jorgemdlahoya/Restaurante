@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
@@ -23,6 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -61,7 +65,12 @@ private fun textoConexion(c: EstadoConexion): String = when (c) {
 
 private fun textoResultado(r: ResultadoTrabajo): String {
     val base = "#${r.trabajo.numeroOrden} · ${r.trabajo.estacion}"
-    val estado = if (r.impreso) "Impreso" else "No impreso" + (r.motivo?.let { ": $it" } ?: "")
+    val estado = when {
+        // Informe agotado (RF-13): se imprimió pero el servidor no lo sabe; podría reimprimirse.
+        r.impreso && r.motivo != null -> "Impreso (no se pudo informar: podría reimprimirse)"
+        r.impreso -> "Impreso"
+        else -> "Falló" + (r.motivo?.let { ": $it" } ?: "")
+    }
     return "$base — $estado · ${FORMATO_HORA.format(r.hora)}"
 }
 
@@ -70,6 +79,24 @@ private fun textoResultado(r: ResultadoTrabajo): String {
 fun Principal(app: AppImpresion, alAbrirImpresoras: () -> Unit) {
     val estado by app.estadoApp.estado.collectAsState()
     MantenerPantallaEncendida(PoliticaPantalla.MANTENER_ENCENDIDA_EN_PRINCIPAL)
+    var confirmarDesvincular by remember { mutableStateOf(false) }
+
+    if (confirmarDesvincular) {
+        AlertDialog(
+            onDismissRequest = { confirmarDesvincular = false },
+            title = { Text("¿Desvincular esta impresora?") },
+            text = { Text("El código es de un solo uso: tendrás que pedir uno nuevo al administrador.") },
+            confirmButton = {
+                Button(onClick = {
+                    confirmarDesvincular = false
+                    app.sesion.desvincular()
+                }) { Text("Desvincular") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { confirmarDesvincular = false }) { Text("Cancelar") }
+            },
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -94,7 +121,7 @@ fun Principal(app: AppImpresion, alAbrirImpresoras: () -> Unit) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = alAbrirImpresoras) { Text("Impresoras") }
-                OutlinedButton(onClick = { app.sesion.desvincular() }) { Text("Desvincular") }
+                OutlinedButton(onClick = { confirmarDesvincular = true }) { Text("Desvincular") }
             }
         }
 
@@ -124,6 +151,10 @@ fun Principal(app: AppImpresion, alAbrirImpresoras: () -> Unit) {
                             )
                             Text(
                                 fila.motivo ?: "Motivo no disponible",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(
+                                "Intentos: ${fila.trabajo.intentos}",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }

@@ -10,7 +10,9 @@ import com.restaurante.impresion.dobles.TrabajoFalso
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -158,6 +160,21 @@ class EstadoAppTest {
             listOf("t2" to "Ticket inválido", "t5" to null),
             e.fallos.map { it.trabajo.id to it.motivo },
         )
+    }
+
+    @Test
+    @DisplayName("028/RF-21: un error de red al reintentar no se propaga ni mata el proceso")
+    fun reintentarConErrorDeRedNoPropaga() = runTest {
+        val m = montar(listOf(TrabajoFalso("t1", "Cocina", "Fallido", b64(), reclamo = 500)))
+        esperarEstado(m) { it.fallos.size == 1 }
+
+        m.app.reintentar("t1")
+        m.app.reintentarTodos()
+
+        withContext(Dispatchers.Default) { withTimeout(5000) { while (m.servidor.reclamos.size < 2) delay(10) } }
+        assertEquals(listOf("t1", "t1"), m.servidor.reclamos)
+        assertTrue(scope.isActive)
+        assertEquals(1, m.app.estado.value.fallos.size)
     }
 
     @Test

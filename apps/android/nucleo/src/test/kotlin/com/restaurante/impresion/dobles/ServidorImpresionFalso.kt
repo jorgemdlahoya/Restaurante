@@ -87,6 +87,6 @@ class ServidorImpresionFalso(
     private fun listaJson() = trabajos.joinToString(",", "[", "]") { trabajoJson(it, "") }
 
     private fun trabajoJson(t: TrabajoFalso, extra: String) =
-        "{\"id\":\"${t.id}\",\"pedidoId\":\"p-${t.id}\",\"numeroOrden\":\"1\",\"estacion\":\"${t.estacion}\"," +
+        "{\"id\":\"${t.id}\",\"pedidoId\":\"p-${t.id}\",\"numeroOrden\":1,\"estacion\":\"${t.estacion}\"," +
             "\"estado\":\"${t.estado}\",\"intentos\":0$extra}"
 }

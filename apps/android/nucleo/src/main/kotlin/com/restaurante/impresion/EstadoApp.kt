@@ -30,6 +30,7 @@ class EstadoApp(
     cliente: ClienteTiempoReal,
     private val impresoras: ServicioImpresoras,
     private val scope: CoroutineScope,
+    private val registro: Registro? = null,
 ) {
     private val resultados = MutableStateFlow<List<ResultadoTrabajo>>(emptyList())
     private val activa = MutableStateFlow(impresoras.activa()?.nombre)
@@ -77,6 +78,9 @@ class EstadoApp(
                 throw e
             } catch (e: ErrorApi.NoAutorizado) {
                 // La sesión ya se invalidó sola; la interfaz pedirá volver a vincular.
+            } catch (e: Exception) {
+                // Un fallo inesperado (p. ej. de red al reclamar) no debe matar el proceso; sólo se anota la clase.
+                registro?.error("Acción manual fallida: ${e::class.simpleName}", null)
             }
         }
     }

@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 data class TrabajoImpresion(
     val id: String,
     val pedidoId: String,
-    val numeroOrden: String,
+    val numeroOrden: Int,
     val estacion: String,
     val estado: String,
     val intentos: Int,

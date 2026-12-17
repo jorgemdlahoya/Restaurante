@@ -118,6 +118,9 @@ class ProcesadorCola(
         }
     }
 
+    /** Ejecuta [bloque] con el turno de impresión, para que nada más imprima a la vez (p. ej. la prueba). */
+    suspend fun <T> enTurno(bloque: suspend () -> T): T = turno.withLock { bloque() }
+
     /** Vuelve a leer del servidor la lista «Con fallo» (al abrir la app). Un error de red la deja como estaba. */
     suspend fun refrescarFallos() {
         try {

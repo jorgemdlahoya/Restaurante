@@ -14,6 +14,7 @@ import com.restaurante.impresion.RegistroSeguro
 import com.restaurante.impresion.ServicioImpresoras
 import com.restaurante.impresion.ServicioVinculacion
 import com.restaurante.impresion.SesionVinculacion
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,7 +45,13 @@ private class RegistroAndroid : Registro {
 class AppImpresion : Application() {
 
     /** Vive tanto como el proceso de la app. */
-    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope: CoroutineScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default +
+            CoroutineExceptionHandler { _, e ->
+                // Red de seguridad: sólo el nombre de la clase, nunca el mensaje (Art. 1).
+                Log.w("Impresion", "Excepción no controlada: ${e::class.simpleName}")
+            },
+    )
 
     lateinit var almacen: AlmacenCifrado
         private set
@@ -84,14 +91,14 @@ class AppImpresion : Application() {
             registro = registro,
             sesion = sesionVinculacion,
         )
-        val impresoras = ServicioImpresoras(impresora, almacenCifrado)
+        val impresoras = ServicioImpresoras(impresora, almacenCifrado) { bloque -> procesadorCola.enTurno(bloque) }
 
         almacen = almacenCifrado
         sesion = sesionVinculacion
         servicioImpresoras = impresoras
         procesador = procesadorCola
         servicioVinculacion = ServicioVinculacion({ s -> ClienteImpresionApi(s, http) }, sesionVinculacion)
-        estadoApp = EstadoApp(procesadorCola, cliente, impresoras, scope)
+        estadoApp = EstadoApp(procesadorCola, cliente, impresoras, scope, registro)
         orquestador = Orquestador(sesionVinculacion, cliente, procesadorCola)
         orquestador.iniciar(scope)
     }

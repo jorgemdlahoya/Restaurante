@@ -17,6 +17,7 @@ sealed interface ResultadoPrueba {
 class ServicioImpresoras(
     private val impresora: ImpresoraPuerto,
     private val preferencias: AlmacenPreferencias,
+    private val enTurno: suspend (suspend () -> ResultadoPrueba) -> ResultadoPrueba = { it() },
 ) {
     fun emparejadas(): ResultadoLista = try {
         ResultadoLista.Lista(impresora.listarEmparejadas(), preferencias.leerActiva())
@@ -33,11 +34,13 @@ class ServicioImpresoras(
 
     suspend fun imprimirPrueba(): ResultadoPrueba {
         if (preferencias.leerActiva() == null) return ResultadoPrueba.Fallo(MENSAJE_ELEGIR)
-        return try {
-            impresora.imprimir(TicketPrueba.bytes())
-            ResultadoPrueba.Impreso
-        } catch (e: ErrorImpresora) {
-            ResultadoPrueba.Fallo(mensajePara(e))
+        return enTurno {
+            try {
+                impresora.imprimir(TicketPrueba.bytes())
+                ResultadoPrueba.Impreso
+            } catch (e: ErrorImpresora) {
+                ResultadoPrueba.Fallo(mensajePara(e))
+            }
         }
     }
 

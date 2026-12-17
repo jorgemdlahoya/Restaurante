@@ -71,4 +71,7 @@ La capa visual no tiene pruebas automáticas; antes de dar por buena una versió
 - Sólo funciona con la app en primer plano: el servicio en segundo plano, las notificaciones y las alertas de fallo
   son de **03b**.
 - Vincular con un código QR queda fuera de alcance: el código se pega o se escribe.
+- Un trabajo impreso cuyo resultado no pudo informarse al servidor (tras 3 intentos) se avisa en pantalla como
+  «Impreso (no se pudo informar: podría reimprimirse)»: al vencer el reclamo (2 min) el servidor lo devuelve a la
+  cola y puede imprimirse otra vez.
 - Una impresora Activa a la vez y conexión Bluetooth clásica (SPP).

@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -74,6 +75,8 @@ fun Vincular(
                             alCambiarErrorGuardado(ERROR_ALMACEN)
                         } else {
                             codigo = ""
+                            // El código es de un solo uso: no se deja copiado en el portapapeles.
+                            portapapeles.setText(AnnotatedString(""))
                         }
                     }
                     is ResultadoVinculacion.Rechazada -> mensaje = r.mensaje
