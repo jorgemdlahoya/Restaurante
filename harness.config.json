@@ -5,6 +5,7 @@
   "rutas_codigo": [
     "apps/web/",
     "apps/api/",
+    "apps/android/",
     "docker-compose.yml",
     ".env.example"
   ],
