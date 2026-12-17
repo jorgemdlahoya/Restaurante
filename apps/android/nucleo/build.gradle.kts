@@ -23,6 +23,7 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.coroutines.test)
+    testImplementation("com.google.code.gson:gson:2.8.9") // misma versión que trae signalr; lee la carga del hub
     testImplementation(libs.okhttp.mockwebserver)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
