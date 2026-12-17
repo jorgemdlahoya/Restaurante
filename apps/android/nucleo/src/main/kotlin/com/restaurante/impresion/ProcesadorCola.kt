@@ -21,7 +21,7 @@ class ProcesadorCola(
     private val preferencias: AlmacenPreferencias,
     private val scope: CoroutineScope,
     private val reloj: Clock = Clock.systemUTC(),
-) {
+) : SolicitudCiclo {
     private val _aviso = MutableStateFlow<String?>(null)
 
     /** Aviso para la interfaz; `null` si no hay ninguno. Sin impresora Activa pide elegir una (RF-15). */
@@ -44,7 +44,7 @@ class ProcesadorCola(
      * funcionan. Una solicitud pendiente en ese momento no se descarta: se ejecuta y, sin sesión, termina de
      * inmediato con `NoAutorizado`, lo que evita perder una solicitud hecha justo tras revincular.
      */
-    fun solicitarCiclo() {
+    override fun solicitarCiclo() {
         synchronized(cerrojo) {
             if (consumidor == null) consumidor = scope.launch { consumir() }
         }
