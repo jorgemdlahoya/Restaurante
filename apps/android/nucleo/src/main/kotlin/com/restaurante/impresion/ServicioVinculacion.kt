@@ -24,6 +24,9 @@ class ServicioVinculacion(
         ) {
             return ResultadoVinculacion.Rechazada("Completa todos los campos")
         }
+        if (candidato.codigo.any { it.code !in 0x21..0x7E }) {
+            return ResultadoVinculacion.Rechazada("Código no válido")
+        }
         val url = candidato.servidor.toHttpUrlOrNull()
         if (url == null || (url.scheme != "http" && url.scheme != "https")) {
             return ResultadoVinculacion.Rechazada("La dirección del servidor no es válida")

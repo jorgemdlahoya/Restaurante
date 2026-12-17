@@ -75,6 +75,38 @@ class ServicioVinculacionTest {
         assertEquals(esperado, almacen.leer())
     }
 
+    @ParameterizedTest(name = "028/RF-02: rechaza código no ASCII imprimible, caso {0}")
+    @ValueSource(strings = ["ab\ncd", "añb", "ab cd", "ab\u0000cd"])
+    @DisplayName("028/RF-02: rechaza un código con control, no ASCII o espacios internos sin hacer petición")
+    fun rechazaCodigoNoImprimible(codigo: String) = runTest {
+        val resultado = servicio.vincular(Vinculacion(url(), "la-esquina", "centro", codigo))
+
+        val rechazada = assertInstanceOf(ResultadoVinculacion.Rechazada::class.java, resultado)
+        assertEquals("Código no válido", rechazada.mensaje)
+        assertTrue(!rechazada.mensaje.contains(codigo))
+        assertEquals(0, servidor.requestCount)
+        assertNull(almacen.leer())
+    }
+
+    @Test
+    @DisplayName("028/RF-02: el cliente no filtra el código en el mensaje de error si lo reciben caracteres inválidos")
+    fun clienteNoFiltraCodigo() = runTest {
+        val codigo = "secreto\nXYZ"
+        val cliente = ClienteImpresionApi({ Vinculacion(url(), "la-esquina", "centro", codigo) }, http)
+
+        val error = try {
+            cliente.listarTrabajos()
+            null
+        } catch (e: ErrorApi) {
+            e
+        }
+
+        assertInstanceOf(ErrorApi.NoAutorizado::class.java, error)
+        assertTrue(!error!!.message.orEmpty().contains("secreto"))
+        assertNull(error.cause)
+        assertEquals(0, servidor.requestCount)
+    }
+
     @ParameterizedTest(name = "028/RF-02: no guarda, caso {0}")
     @ValueSource(strings = ["vacios", "url-invalida", "401", "404", "sin-red"])
     @DisplayName("028/RF-02: no guarda con datos vacíos, URL inválida, 401, 404 o sin red")

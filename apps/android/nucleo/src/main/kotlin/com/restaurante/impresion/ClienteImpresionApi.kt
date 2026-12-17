@@ -32,14 +32,23 @@ class ClienteImpresionApi(
     private suspend fun ejecutar(metodo: String, ruta: String): String {
         val v = vinculacion() ?: throw ErrorApi.NoAutorizado()
         val base = v.servidor.toHttpUrlOrNull() ?: throw ErrorApi.ErrorRed(null)
-        val url = base.newBuilder()
-            .addPathSegments("api/r/${v.restaurante}/s/${v.sucursal}/$ruta")
-            .build()
-        val peticion = Request.Builder()
-            .url(url)
-            .header("X-Codigo-Dispositivo", v.codigo)
-            .method(metodo, null)
-            .build()
+        val peticion = try {
+            val url = base.newBuilder()
+                .addPathSegments("api/r")
+                .addPathSegment(v.restaurante)
+                .addPathSegment("s")
+                .addPathSegment(v.sucursal)
+                .addPathSegments(ruta)
+                .build()
+            Request.Builder()
+                .url(url)
+                .header("X-Codigo-Dispositivo", v.codigo)
+                .method(metodo, null)
+                .build()
+        } catch (e: IllegalArgumentException) {
+            // El mensaje de OkHttp incluye el valor de la cabecera: no se propaga (Art. 1).
+            throw ErrorApi.NoAutorizado()
+        }
         enviar(peticion).use { r ->
             val texto = try {
                 r.body?.string().orEmpty()
