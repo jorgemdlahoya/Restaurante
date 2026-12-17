@@ -14,6 +14,7 @@ import java.io.IOException
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -48,7 +49,7 @@ class ImpresoraBluetoothSpp(
     }
 
     @SuppressLint("MissingPermission")
-    private fun enviar(direccion: String, bytes: ByteArray) {
+    private suspend fun enviar(direccion: String, bytes: ByteArray) {
         val bt = adaptador
         if (bt == null || !bt.isEnabled) throw ErrorImpresora.NoConectada()
         val dispositivo: BluetoothDevice = try {
@@ -59,7 +60,12 @@ class ImpresoraBluetoothSpp(
         if (bt.bondedDevices.none { it.address.equals(direccion, ignoreCase = true) }) {
             throw ErrorImpresora.NoEmparejada()
         }
-        bt.cancelDiscovery()
+        try {
+            // En API 31+ exige BLUETOOTH_SCAN, que no pedimos: se ignora y se sigue (no es fatal).
+            bt.cancelDiscovery()
+        } catch (e: SecurityException) {
+            // Sin datos sensibles que registrar.
+        }
         dispositivo.createRfcommSocketToServiceRecord(UUID_SPP).use { socket ->
             try {
                 socket.connect()
@@ -70,6 +76,8 @@ class ImpresoraBluetoothSpp(
             val salida = socket.outputStream
             salida.write(bytes)
             salida.flush()
+            // Algunas impresoras SPP truncan el ticket si se cierra el socket al instante.
+            delay(PAUSA_ANTES_DE_CERRAR_MS)
         }
     }
 
@@ -88,6 +96,7 @@ class ImpresoraBluetoothSpp(
 
     private companion object {
         const val ETIQUETA = "ImpresoraBluetoothSpp"
+        const val PAUSA_ANTES_DE_CERRAR_MS = 200L
         val UUID_SPP: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     }
 }

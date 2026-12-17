@@ -1,6 +1,9 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
+    // Sin versión: el plugin de Kotlin ya está en el classpath del raíz (kotlin.jvm, apply false) y
+    // Gradle rechaza declararlo de nuevo con versión. AGP y Compose llevan la versión del catálogo
+    // aquí y no en el raíz, para que `:nucleo:test` no resuelva AGP cuando no hay SDK.
+    id("org.jetbrains.kotlin.android")
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -39,6 +42,7 @@ kotlin {
 dependencies {
     implementation(project(":nucleo"))
     implementation(libs.coroutines.core)
+    implementation(libs.coroutines.android)
     implementation(libs.security.crypto)
     implementation(platform(libs.compose.bom))
     implementation("androidx.compose.ui:ui")
