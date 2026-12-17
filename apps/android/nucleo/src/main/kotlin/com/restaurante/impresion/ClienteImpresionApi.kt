@@ -3,6 +3,11 @@ package com.restaurante.impresion
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.Base64
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -29,7 +34,25 @@ class ClienteImpresionApi(
         }
     }
 
-    private suspend fun ejecutar(metodo: String, ruta: String): String {
+    /** Reclama el trabajo y decodifica el ticket (base64 estándar). Un ticket ilegible es [ErrorApi.ErrorRed]. */
+    suspend fun reclamar(id: String): TrabajoReclamado {
+        val cuerpo = ejecutar("POST", "impresion/trabajos/$id/reclamo", "")
+        return try {
+            val obj = json.parseToJsonElement(cuerpo).jsonObject
+            val trabajo = json.decodeFromJsonElement(TrabajoImpresion.serializer(), obj)
+            val ticket = Base64.getDecoder().decode(obj.getValue("ticket").jsonPrimitive.content)
+            TrabajoReclamado(trabajo, ticket)
+        } catch (e: Exception) {
+            // Sin el mensaje de la causa: podría contener fragmentos del ticket.
+            throw ErrorApi.ErrorRed(null)
+        }
+    }
+
+    suspend fun informarResultado(id: String, impreso: Boolean) {
+        ejecutar("POST", "impresion/trabajos/$id/resultado", "{\"impreso\":$impreso}")
+    }
+
+    private suspend fun ejecutar(metodo: String, ruta: String, cuerpo: String? = null): String {
         val v = sesion.actual.value ?: throw ErrorApi.NoAutorizado()
         val base = v.servidor.toHttpUrlOrNull() ?: throw ErrorApi.ErrorRed(null)
         val peticion = try {
@@ -43,7 +66,7 @@ class ClienteImpresionApi(
             Request.Builder()
                 .url(url)
                 .header("X-Codigo-Dispositivo", v.codigo)
-                .method(metodo, null)
+                .method(metodo, cuerpo?.toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .build()
         } catch (e: IllegalArgumentException) {
             // El mensaje de OkHttp incluye el valor de la cabecera: no se propaga (Art. 1).

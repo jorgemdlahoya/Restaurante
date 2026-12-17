@@ -1,0 +1,71 @@
+package com.restaurante.impresion.dobles
+
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+
+/** Trabajo configurable del servidor falso; `reclamo` es el código HTTP del reclamo. */
+class TrabajoFalso(
+    val id: String,
+    val estacion: String,
+    val estado: String = "Pendiente",
+    val ticketBase64: String = "",
+    val reclamo: Int = 200,
+    val mensajeReclamo: String = "",
+)
+
+/** Envoltorio de MockWebServer con trabajos configurables; anota reclamos y resultados en la bitácora. */
+class ServidorImpresionFalso(
+    private val trabajos: List<TrabajoFalso>,
+    val bitacora: MutableList<String> = mutableListOf(),
+) {
+    val servidor = MockWebServer()
+    val resultados = mutableListOf<Pair<String, String>>()
+    val reclamos = mutableListOf<String>()
+
+    fun iniciar() {
+        servidor.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val ruta = request.path.orEmpty()
+                val partes = ruta.trimEnd('/').split('/')
+                return when {
+                    request.method == "GET" && ruta.endsWith("/impresion/trabajos") ->
+                        MockResponse().setBody(listaJson())
+                    request.method == "POST" && partes.last() == "reclamo" -> reclamar(partes[partes.size - 2])
+                    request.method == "POST" && partes.last() == "resultado" -> {
+                        val id = partes[partes.size - 2]
+                        resultados += id to request.body.readUtf8()
+                        bitacora += "resultado:$id"
+                        MockResponse().setBody(trabajoJson(trabajos.first { it.id == id }, ""))
+                    }
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+        servidor.start()
+    }
+
+    fun baseUrl(): String = servidor.url("/").toString().trimEnd('/')
+
+    fun cerrar() {
+        runCatching { servidor.shutdown() }
+    }
+
+    private fun reclamar(id: String): MockResponse {
+        reclamos += id
+        bitacora += "reclamo:$id"
+        val t = trabajos.first { it.id == id }
+        return if (t.reclamo == 200) {
+            MockResponse().setBody(trabajoJson(t, ",\"ticket\":\"${t.ticketBase64}\""))
+        } else {
+            MockResponse().setResponseCode(t.reclamo).setBody(t.mensajeReclamo)
+        }
+    }
+
+    private fun listaJson() = trabajos.joinToString(",", "[", "]") { trabajoJson(it, "") }
+
+    private fun trabajoJson(t: TrabajoFalso, extra: String) =
+        "{\"id\":\"${t.id}\",\"pedidoId\":\"p-${t.id}\",\"numeroOrden\":\"1\",\"estacion\":\"${t.estacion}\"," +
+            "\"estado\":\"${t.estado}\",\"intentos\":0$extra}"
+}
