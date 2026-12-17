@@ -12,7 +12,14 @@
     "README.md",
     ".gitignore",
     ".editorconfig"
-  ],
+  ],"rutas_codigo": [
+  "apps/web/",
+  "apps/api/",
+  "apps/android/",
+  "docker-compose.yml",
+  ".env.example"
+],
+  "comando_test": "(cd apps/web && npx vitest run --passWithNoTests && npx playwright test --pass-with-no-tests) && dotnet test apps/api --filter \"Category!=Integracion\" && (cd apps/android && ./gradlew :nucleo:test)"
   "comando_test": "(cd apps/web && npx vitest run --passWithNoTests && npx playwright test --pass-with-no-tests) && dotnet test apps/api --filter \"Category!=Integracion\"",
   "comando_e2e_stack": "dotnet test apps/api --filter \"Category=Integracion\" && cd apps/web && npx playwright test --config playwright.stack.config.ts"
 }
