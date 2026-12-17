@@ -24,6 +24,9 @@ class ServicioImpresoras(
         ResultadoLista.NoDisponible(mensajePara(e))
     }
 
+    /** La impresora Activa guardada, si hay. */
+    fun activa(): ImpresoraEmparejada? = preferencias.leerActiva()
+
     fun elegir(i: ImpresoraEmparejada) {
         preferencias.guardarActiva(i)
     }

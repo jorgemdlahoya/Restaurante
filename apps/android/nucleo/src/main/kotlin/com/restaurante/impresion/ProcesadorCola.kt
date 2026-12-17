@@ -6,6 +6,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,6 +34,16 @@ class ProcesadorCola(
     private val cerrojo = Any()
     private var consumidor: Job? = null
     private val enCurso = mutableSetOf<String>()
+
+    // Una sola impresión a la vez, ya venga del ciclo o de un reintento manual.
+    private val turno = Mutex()
+
+    // Motivo del último fallo de cada trabajo en esta sesión (protegido por `cerrojo`); sólo texto corto.
+    private val motivos = mutableMapOf<String, String>()
+    private val _fallos = MutableStateFlow<List<FilaFallo>>(emptyList())
+
+    /** Lista «Con fallo»: los `Fallido` del servidor, con el motivo de la sesión si se conoce (RF-20). */
+    val fallos: StateFlow<List<FilaFallo>> = _fallos
 
     /**
      * Pide una pasada de la cola; no suspende. Un único consumidor, lanzado en el `scope` inyectado la primera vez
@@ -88,14 +100,89 @@ class ProcesadorCola(
             return
         }
         _aviso.value = null
-        for (trabajo in api.listarTrabajos()) {
+        val trabajos = api.listarTrabajos()
+        reconstruirFallos(trabajos)
+        for (trabajo in trabajos) {
             if (trabajo.estado != "Pendiente" && trabajo.estado != "Enviado") continue
-            // Un mismo trabajo no se procesa dos veces a la vez.
-            if (!synchronized(cerrojo) { enCurso.add(trabajo.id) }) continue
-            try {
-                procesar(trabajo)
-            } finally {
-                synchronized(cerrojo) { enCurso.remove(trabajo.id) }
+            intentar(trabajo)
+        }
+    }
+
+    /** Un mismo trabajo no se procesa dos veces a la vez, y nunca se imprime en paralelo con otro. */
+    private suspend fun intentar(trabajo: TrabajoImpresion) {
+        if (!synchronized(cerrojo) { enCurso.add(trabajo.id) }) return
+        try {
+            turno.withLock { procesar(trabajo) }
+        } finally {
+            synchronized(cerrojo) { enCurso.remove(trabajo.id) }
+        }
+    }
+
+    /** Vuelve a leer del servidor la lista «Con fallo» (al abrir la app). Un error de red la deja como estaba. */
+    suspend fun refrescarFallos() {
+        try {
+            reconstruirFallos(api.listarTrabajos())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ErrorApi.NoAutorizado) {
+            throw e
+        } catch (e: Exception) {
+            registro.error("No se pudo leer la lista de fallos: ${e::class.simpleName}", null)
+        }
+    }
+
+    /**
+     * Reintento manual de un trabajo `Fallido` (RF-21): mismo paso que el ciclo (reclamar, imprimir, informar con
+     * reintentos). Si ya no está `Fallido` en el servidor, o ya está en curso, no hace nada. 409/404 lo omiten; un
+     * 401 propaga `NoAutorizado`.
+     */
+    suspend fun reintentar(id: String) {
+        val trabajos = listarParaReintento() ?: return
+        trabajos.firstOrNull { it.id == id && it.estado == "Fallido" }?.let { intentar(it) }
+    }
+
+    /** Reintenta en orden todos los `Fallido` del servidor; los que vuelven a fallar quedan con su nuevo motivo. */
+    suspend fun reintentarTodos() {
+        val trabajos = listarParaReintento() ?: return
+        for (trabajo in trabajos) {
+            if (trabajo.estado == "Fallido") intentar(trabajo)
+        }
+    }
+
+    private suspend fun listarParaReintento(): List<TrabajoImpresion>? {
+        if (preferencias.leerActiva() == null) {
+            _aviso.value = AVISO_SIN_ACTIVA
+            return null
+        }
+        return try {
+            api.listarTrabajos().also { reconstruirFallos(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ErrorApi.NoAutorizado) {
+            throw e
+        } catch (e: Exception) {
+            registro.error("Reintento fallido: ${e::class.simpleName}", null)
+            null
+        }
+    }
+
+    private fun reconstruirFallos(trabajos: List<TrabajoImpresion>) {
+        synchronized(cerrojo) {
+            _fallos.value = trabajos.filter { it.estado == "Fallido" }.map { FilaFallo(it, motivos[it.id]) }
+        }
+    }
+
+    private fun actualizarFallos(trabajo: TrabajoImpresion, impreso: Boolean, motivo: String?, aceptado: Boolean) {
+        synchronized(cerrojo) {
+            val sinEste = _fallos.value.filter { it.trabajo.id != trabajo.id }
+            if (impreso) {
+                motivos.remove(trabajo.id)
+                _fallos.value = sinEste
+            } else if (aceptado) {
+                motivos[trabajo.id] = motivo.orEmpty()
+                val fila = FilaFallo(trabajo.copy(estado = "Fallido"), motivo)
+                val i = _fallos.value.indexOfFirst { it.trabajo.id == trabajo.id }
+                _fallos.value = if (i >= 0) _fallos.value.toMutableList().also { it[i] = fila } else sinEste + fila
             }
         }
     }
@@ -132,9 +219,11 @@ class ProcesadorCola(
     private suspend fun informar(trabajo: TrabajoImpresion, impreso: Boolean, motivo: String?) {
         var motivoFinal = motivo
         var intento = 1
+        var aceptado = false
         while (true) {
             try {
                 api.informarResultado(trabajo.id, impreso)
+                aceptado = true
                 break
             } catch (e: ErrorApi.Conflicto) {
                 registro.info("Resultado del trabajo ${trabajo.id} no aceptado: no está reclamado por este dispositivo")
@@ -152,6 +241,7 @@ class ProcesadorCola(
                 intento++
             }
         }
+        actualizarFallos(trabajo, impreso, motivoFinal, aceptado)
         emisor.emit(ResultadoTrabajo(trabajo, impreso, motivoFinal, reloj.instant()))
     }
 
