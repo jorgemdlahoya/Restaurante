@@ -43,6 +43,7 @@ dependencies {
     implementation(project(":nucleo"))
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)
+    implementation(libs.okhttp)
     implementation(libs.security.crypto)
     implementation(platform(libs.compose.bom))
     implementation("androidx.compose.ui:ui")

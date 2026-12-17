@@ -418,3 +418,11 @@ fallo de una vuelta se registra y no lo detiene).
   1–99 cambia la cantidad, 0 pide confirmar con `Sí, quitar` (`sqt:{lineaId:N}`) / `No` (`carrito`) y otro texto repite «Escribe un número del 0 al 99.». Tras cada cambio el bot manda el aviso y el resumen del carrito
   (o «Tu carrito está vacío.» + categorías) y reinicia el cierre de la 025: el `Confirmar pedido` de un resumen anterior ya no está vigente. El resumen del carrito lleva `Agregar más` · `Editar carrito` · `Terminar pedido` y el
   final `Confirmar pedido` · `Agregar más` · `Editar carrito`.
+- **App de impresión** (028): app Android (`apps/android/`) del teléfono de la sucursal; escucha los pedidos nuevos, reclama los trabajos de impresión del servidor y manda los tickets a la impresora
+  Bluetooth. En 03a funciona sólo en primer plano.
+- **Vinculación** (028): datos que enlazan el teléfono con una sucursal (servidor, restaurante, sucursal y código de 43 caracteres del backoffice, que se muestra una sola vez). Se guarda cifrada;
+  un 401 del servidor la borra y la app vuelve a «Vincular» con un aviso. «Desvincular» la borra pero conserva la impresora Activa.
+- **Impresora Activa** (028): la impresora Bluetooth emparejada que eligió el usuario y a la que va toda la impresión. Sin ella la app muestra «Elige una impresora para imprimir» y no imprime.
+- **SPP** (028): Serial Port Profile; canal serie sobre Bluetooth clásico (RFCOMM, UUID `00001101-0000-1000-8000-00805F9B34FB`) con el que la app manda los bytes ESC/POS a la impresora.
+- **Ciclo de la cola** (028): una pasada del `ProcesadorCola`: lista los trabajos del servidor, reclama e imprime los `Pendiente`/`Enviado` de uno en uno e informa cada resultado. Se pide al abrir, en cada
+  conexión del hub y en cada aviso de pedido nuevo; los ciclos nunca se solapan y las solicitudes durante uno se funden en una pasada más.

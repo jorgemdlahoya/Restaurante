@@ -902,3 +902,16 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - Pruebas de flujo por la bandeja: `apps/api/tests/Restaurante.WebApi.Tests/WhatsApp/EdicionCarritoWhatsAppTests.cs` (027/RF-06, RF-08, RF-09, RF-14).
 - E2E con el sistema real: `apps/web/e2e-stack/whatsappEditarCarrito.spec.ts` (027/RF-08); helpers en `whatsappComun.ts`.
 - Ejemplos HTTP: `docs/context/http/whatsapp.http` (`editar`, `edl:`, `qtl:`, `cql:`, `sqt:`).
+
+## App Android de impresión (feature 028, PRN-03a)
+
+- `apps/android/` (Gradle, Kotlin 2.0.21, JVM 17) con dos módulos. `nucleo` (Kotlin/JVM puro, sin `android.*`) tiene toda la lógica detrás de puertos inyectables: `SesionVinculacion` +
+  `ServicioVinculacion` (vinculación y 401), `ClienteImpresionApi` (OkHttp: `trabajos`, `reclamo`, `resultado`), `ClienteTiempoReal` + `ConexionHubSignalR` (hub, reconexión), `ProcesadorCola`
+  (ciclos de la cola), `ServicioImpresoras`, `EstadoApp`, `Orquestador` y `PoliticaPantalla`. Las pruebas automáticas viven aquí (`./gradlew :nucleo:test`, sin SDK de Android).
+- `app` (Android): `AppImpresion` (Application; construye el grafo y mantiene el `CoroutineScope` SupervisorJob + Default), `MainActivity` + Compose (`ui/Vincular`, `ui/Principal`, `ui/Impresoras`,
+  `ui/Navegacion`), `ImpresoraBluetoothSpp` (SPP/RFCOMM) y `AlmacenCifrado` (`EncryptedSharedPreferences`). Compila con `./gradlew :app:assembleDebug` (necesita SDK y JDK 17).
+- Flujo con el servidor: la app se vincula con el código de dispositivo (cabecera `X-Codigo-Dispositivo`, 021/022) y abre el hub `…/impresion/tiempo-real`. El `Orquestador` pide un ciclo al abrir, en cada
+  conexión y en cada `NuevoPedidoGuardado`; el `ProcesadorCola` lista `trabajos`, reclama cada `Pendiente`/`Enviado`, manda los bytes ESC/POS tal cual a la impresora Activa e informa el `resultado`
+  (hasta 3 intentos). Un 401 invalida la vinculación y la interfaz vuelve a «Vincular» con aviso.
+- Registros (Art. 1): nunca el código de vinculación ni los bytes del ticket (`RegistroSeguro` oculta el código).
+- Verificación manual con teléfono e impresora reales: `apps/android/README.md`. Segundo plano y alertas: 03b.

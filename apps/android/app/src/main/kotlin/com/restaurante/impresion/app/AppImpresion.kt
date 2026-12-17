@@ -1,0 +1,98 @@
+package com.restaurante.impresion.app
+
+import android.app.Application
+import android.util.Log
+import com.restaurante.impresion.ClienteImpresionApi
+import com.restaurante.impresion.ClienteTiempoReal
+import com.restaurante.impresion.ConexionHubSignalR
+import com.restaurante.impresion.EstadoApp
+import com.restaurante.impresion.Espera
+import com.restaurante.impresion.Orquestador
+import com.restaurante.impresion.ProcesadorCola
+import com.restaurante.impresion.Registro
+import com.restaurante.impresion.RegistroSeguro
+import com.restaurante.impresion.ServicioImpresoras
+import com.restaurante.impresion.ServicioVinculacion
+import com.restaurante.impresion.SesionVinculacion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import okhttp3.OkHttpClient
+
+/** Registro hacia logcat. El código de vinculación se oculta con [RegistroSeguro] (Art. 1); nunca se pasa la causa. */
+private class RegistroAndroid : Registro {
+    override fun info(mensaje: String) {
+        Log.i(ETIQUETA, mensaje)
+    }
+
+    override fun error(mensaje: String, causa: Throwable?) {
+        // La causa se descarta a propósito: su mensaje podría contener la URL o datos sensibles.
+        Log.w(ETIQUETA, mensaje)
+    }
+
+    private companion object {
+        const val ETIQUETA = "Impresion"
+    }
+}
+
+/**
+ * Aplicación: construye el grafo de objetos una sola vez y mantiene vivo el `scope` (SupervisorJob + Default)
+ * que usan el orquestador, el procesador de la cola y el estado de la pantalla principal.
+ * Las pantallas lo consultan mediante `(application as AppImpresion)`.
+ */
+class AppImpresion : Application() {
+
+    /** Vive tanto como el proceso de la app. */
+    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    lateinit var almacen: AlmacenCifrado
+        private set
+    lateinit var sesion: SesionVinculacion
+        private set
+    lateinit var servicioVinculacion: ServicioVinculacion
+        private set
+    lateinit var servicioImpresoras: ServicioImpresoras
+        private set
+    lateinit var procesador: ProcesadorCola
+        private set
+    lateinit var estadoApp: EstadoApp
+        private set
+    lateinit var orquestador: Orquestador
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        val almacenCifrado = AlmacenCifrado(this)
+        val sesionVinculacion = SesionVinculacion(almacenCifrado)
+        val http = OkHttpClient()
+        val registro = RegistroSeguro(RegistroAndroid()) { listOfNotNull(sesionVinculacion.actual.value?.codigo) }
+        val espera = Espera { milisegundos -> delay(milisegundos) }
+        val impresora = ImpresoraBluetoothSpp(this, almacenCifrado)
+
+        val procesadorCola = ProcesadorCola(
+            api = ClienteImpresionApi(sesionVinculacion, http),
+            impresora = impresora,
+            registro = registro,
+            espera = espera,
+            preferencias = almacenCifrado,
+            scope = scope,
+        )
+        val cliente = ClienteTiempoReal(
+            conexion = ConexionHubSignalR { sesionVinculacion.actual.value },
+            espera = espera,
+            registro = registro,
+            sesion = sesionVinculacion,
+        )
+        val impresoras = ServicioImpresoras(impresora, almacenCifrado)
+
+        almacen = almacenCifrado
+        sesion = sesionVinculacion
+        servicioImpresoras = impresoras
+        procesador = procesadorCola
+        servicioVinculacion = ServicioVinculacion({ s -> ClienteImpresionApi(s, http) }, sesionVinculacion)
+        estadoApp = EstadoApp(procesadorCola, cliente, impresoras, scope)
+        orquestador = Orquestador(sesionVinculacion, cliente, procesadorCola)
+        orquestador.iniciar(scope)
+    }
+}
