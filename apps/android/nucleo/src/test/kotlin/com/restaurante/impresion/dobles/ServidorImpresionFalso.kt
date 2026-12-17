@@ -9,7 +9,7 @@ import okhttp3.mockwebserver.RecordedRequest
 class TrabajoFalso(
     val id: String,
     val estacion: String,
-    val estado: String = "Pendiente",
+    var estado: String = "Pendiente",
     val ticketBase64: String = "",
     val reclamo: Int = 200,
     val mensajeReclamo: String = "",
@@ -24,6 +24,9 @@ class ServidorImpresionFalso(
     val resultados = mutableListOf<Pair<String, String>>()
     val reclamos = mutableListOf<String>()
 
+    /** Códigos HTTP que se devuelven, en orden, a las peticiones de resultado; agotados, responde 200. */
+    val respuestasResultado = ArrayDeque<Int>()
+
     fun iniciar() {
         servidor.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
@@ -35,9 +38,17 @@ class ServidorImpresionFalso(
                     request.method == "POST" && partes.last() == "reclamo" -> reclamar(partes[partes.size - 2])
                     request.method == "POST" && partes.last() == "resultado" -> {
                         val id = partes[partes.size - 2]
-                        resultados += id to request.body.readUtf8()
+                        val cuerpo = request.body.readUtf8()
+                        resultados += id to cuerpo
                         bitacora += "resultado:$id"
-                        MockResponse().setBody(trabajoJson(trabajos.first { it.id == id }, ""))
+                        // Como el servidor real: un impreso:false deja el trabajo Fallido.
+                        if (cuerpo.contains("\"impreso\":false")) trabajos.first { it.id == id }.estado = "Fallido"
+                        val codigo = respuestasResultado.removeFirstOrNull() ?: 200
+                        if (codigo == 200) {
+                            MockResponse().setBody(trabajoJson(trabajos.first { it.id == id }, ""))
+                        } else {
+                            MockResponse().setResponseCode(codigo)
+                        }
                     }
                     else -> MockResponse().setResponseCode(404)
                 }

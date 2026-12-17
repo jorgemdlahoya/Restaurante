@@ -1,6 +1,7 @@
 package com.restaurante.impresion
 
 import com.restaurante.impresion.dobles.AlmacenVinculacionEnMemoria
+import com.restaurante.impresion.dobles.EsperaInmediata
 import com.restaurante.impresion.dobles.ImpresoraFalsa
 import com.restaurante.impresion.dobles.ServidorImpresionFalso
 import com.restaurante.impresion.dobles.TrabajoFalso
@@ -42,7 +43,7 @@ class ProcesadorColaTest {
             override fun info(mensaje: String) {}
             override fun error(mensaje: String, causa: Throwable?) {}
         }
-        return Montaje(servidor, impresora, ProcesadorCola(api, impresora, registro))
+        return Montaje(servidor, impresora, ProcesadorCola(api, impresora, registro, EsperaInmediata()))
     }
 
     @Test

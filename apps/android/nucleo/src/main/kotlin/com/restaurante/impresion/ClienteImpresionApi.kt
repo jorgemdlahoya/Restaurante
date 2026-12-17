@@ -34,18 +34,30 @@ class ClienteImpresionApi(
         }
     }
 
-    /** Reclama el trabajo y decodifica el ticket (base64 estándar). Un ticket ilegible es [ErrorApi.ErrorRed]. */
+    /**
+     * Reclama el trabajo y decodifica el ticket (base64 estándar). Un ticket vacío o con base64 inválido es
+     * [ErrorApi.TicketInvalido]; una respuesta ilegible es [ErrorApi.ErrorRed]. Ninguno lleva causa ni mensaje
+     * con fragmentos del ticket.
+     */
     suspend fun reclamar(id: String): TrabajoReclamado {
         val cuerpo = ejecutar("POST", "impresion/trabajos/$id/reclamo", "")
-        return try {
-            val obj = json.parseToJsonElement(cuerpo).jsonObject
-            val trabajo = json.decodeFromJsonElement(TrabajoImpresion.serializer(), obj)
-            val ticket = Base64.getDecoder().decode(obj.getValue("ticket").jsonPrimitive.content)
-            TrabajoReclamado(trabajo, ticket)
+        val obj = try {
+            json.parseToJsonElement(cuerpo).jsonObject
         } catch (e: Exception) {
-            // Sin el mensaje de la causa: podría contener fragmentos del ticket.
             throw ErrorApi.ErrorRed(null)
         }
+        val trabajo = try {
+            json.decodeFromJsonElement(TrabajoImpresion.serializer(), obj)
+        } catch (e: Exception) {
+            throw ErrorApi.ErrorRed(null)
+        }
+        val bytes = try {
+            Base64.getDecoder().decode(obj.getValue("ticket").jsonPrimitive.content)
+        } catch (e: Exception) {
+            throw ErrorApi.TicketInvalido()
+        }
+        if (bytes.isEmpty()) throw ErrorApi.TicketInvalido()
+        return TrabajoReclamado(trabajo, bytes)
     }
 
     suspend fun informarResultado(id: String, impreso: Boolean) {
