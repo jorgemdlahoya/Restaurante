@@ -44,5 +44,12 @@ class ImpresoraFalsa(
         }
     }
 
-    override fun listarEmparejadas(): List<ImpresoraEmparejada> = emptyList()
+    /** Lo que devuelve el listado; si `fallaListado` no es nulo, se lanza ese error. */
+    var emparejadas: List<ImpresoraEmparejada> = emptyList()
+    var fallaListado: ErrorImpresora? = null
+
+    override fun listarEmparejadas(): List<ImpresoraEmparejada> {
+        fallaListado?.let { throw it }
+        return emparejadas
+    }
 }
