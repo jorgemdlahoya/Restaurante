@@ -1,10 +1,13 @@
 package com.restaurante.impresion
 
+import com.restaurante.impresion.dobles.AlmacenPreferenciasEnMemoria
 import com.restaurante.impresion.dobles.AlmacenVinculacionEnMemoria
 import com.restaurante.impresion.dobles.EsperaInmediata
 import com.restaurante.impresion.dobles.ImpresoraFalsa
 import com.restaurante.impresion.dobles.ServidorImpresionFalso
 import com.restaurante.impresion.dobles.TrabajoFalso
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import org.junit.jupiter.api.AfterEach
@@ -58,7 +61,9 @@ class ProcesadorColaFallosTest {
                 registrado += causa?.message.orEmpty()
             }
         }
-        return Montaje(servidor, impresora, espera, ProcesadorCola(api, impresora, registro, espera), registrado)
+        val preferencias = AlmacenPreferenciasEnMemoria(ImpresoraEmparejada("Térmica", "AA:BB"))
+        val proc = ProcesadorCola(api, impresora, registro, espera, preferencias, CoroutineScope(Job()))
+        return Montaje(servidor, impresora, espera, proc, registrado)
     }
 
     @Test

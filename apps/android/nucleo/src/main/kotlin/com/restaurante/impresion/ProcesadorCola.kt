@@ -1,8 +1,15 @@
 package com.restaurante.impresion
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.time.Clock
 
 /** Procesa la cola del servidor: reclama, imprime el ticket tal cual e informa el resultado. */
@@ -11,8 +18,53 @@ class ProcesadorCola(
     private val impresora: ImpresoraPuerto,
     private val registro: Registro,
     private val espera: Espera,
+    private val preferencias: AlmacenPreferencias,
+    private val scope: CoroutineScope,
     private val reloj: Clock = Clock.systemUTC(),
 ) {
+    private val _aviso = MutableStateFlow<String?>(null)
+
+    /** Aviso para la interfaz; `null` si no hay ninguno. Sin impresora Activa pide elegir una (RF-15). */
+    val aviso: StateFlow<String?> = _aviso
+
+    // Conflado: mientras corre un ciclo, cualquier número de solicitudes se reduce a UNA pasada más (RF-14).
+    private val solicitudes = Channel<Unit>(Channel.CONFLATED)
+    private val cerrojo = Any()
+    private var consumidor: Job? = null
+    private val enCurso = mutableSetOf<String>()
+
+    /**
+     * Pide una pasada de la cola; no suspende. Un único consumidor, lanzado en el `scope` inyectado la primera vez
+     * que se llama (arranque perezoso), ejecuta los ciclos de uno en uno, así que nunca se solapan. Si llegan
+     * solicitudes durante un ciclo, se hace exactamente una pasada más al terminar (el aviso pudo llegar a mitad).
+     *
+     * El consumidor sobrevive a los fallos: una excepción inesperada se registra (sólo el nombre de la clase, nunca
+     * su mensaje ni bytes del ticket) y espera la siguiente solicitud. Un `NoAutorizado` corta el ciclo en curso
+     * (la sesión ya se invalidó sola) pero no mata al consumidor: tras volver a vincular, las nuevas solicitudes
+     * funcionan. Una solicitud pendiente en ese momento no se descarta: se ejecuta y, sin sesión, termina de
+     * inmediato con `NoAutorizado`, lo que evita perder una solicitud hecha justo tras revincular.
+     */
+    fun solicitarCiclo() {
+        synchronized(cerrojo) {
+            if (consumidor == null) consumidor = scope.launch { consumir() }
+        }
+        solicitudes.trySend(Unit)
+    }
+
+    private suspend fun consumir() {
+        for (solicitud in solicitudes) {
+            try {
+                ciclo()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ErrorApi.NoAutorizado) {
+                registro.info("Ciclo cortado: dispositivo no autorizado")
+            } catch (e: Exception) {
+                registro.error("Ciclo fallido: ${e::class.simpleName}", null)
+            }
+        }
+    }
+
     // replay + DROP_OLDEST: emitir sin colector nunca suspende el ciclo.
     private val emisor = MutableSharedFlow<ResultadoTrabajo>(
         replay = 20,
@@ -30,31 +82,47 @@ class ProcesadorCola(
      * Nunca se registran los bytes del ticket.
      */
     internal suspend fun ciclo() {
+        if (preferencias.leerActiva() == null) {
+            // Sin impresora Activa no se reclama nada: reclamar sin poder imprimir dejaría el trabajo en limbo.
+            _aviso.value = AVISO_SIN_ACTIVA
+            return
+        }
+        _aviso.value = null
         for (trabajo in api.listarTrabajos()) {
             if (trabajo.estado != "Pendiente" && trabajo.estado != "Enviado") continue
-            val reclamado = try {
-                api.reclamar(trabajo.id)
-            } catch (e: ErrorApi.Conflicto) {
-                registro.info("Trabajo ${trabajo.id} no reclamado: lo tiene otro dispositivo o fue cancelado")
-                continue
-            } catch (e: ErrorApi.NoEncontrado) {
-                registro.info("Trabajo ${trabajo.id} no reclamado: no encontrado")
-                continue
-            } catch (e: ErrorApi.TicketInvalido) {
-                registro.info("Trabajo ${trabajo.id} con ticket inválido: no se imprime")
-                informar(trabajo, impreso = false, motivo = MOTIVO_TICKET_INVALIDO)
-                continue
-            }
+            // Un mismo trabajo no se procesa dos veces a la vez.
+            if (!synchronized(cerrojo) { enCurso.add(trabajo.id) }) continue
             try {
-                impresora.imprimir(reclamado.ticket)
-            } catch (e: ErrorImpresora) {
-                registro.info("Trabajo ${trabajo.id} no impreso: ${e.motivo}")
-                informar(trabajo, impreso = false, motivo = e.motivo)
-                continue
+                procesar(trabajo)
+            } finally {
+                synchronized(cerrojo) { enCurso.remove(trabajo.id) }
             }
-            registro.info("Trabajo ${trabajo.id} impreso")
-            informar(trabajo, impreso = true, motivo = null)
         }
+    }
+
+    private suspend fun procesar(trabajo: TrabajoImpresion) {
+        val reclamado = try {
+            api.reclamar(trabajo.id)
+        } catch (e: ErrorApi.Conflicto) {
+            registro.info("Trabajo ${trabajo.id} no reclamado: lo tiene otro dispositivo o fue cancelado")
+            return
+        } catch (e: ErrorApi.NoEncontrado) {
+            registro.info("Trabajo ${trabajo.id} no reclamado: no encontrado")
+            return
+        } catch (e: ErrorApi.TicketInvalido) {
+            registro.info("Trabajo ${trabajo.id} con ticket inválido: no se imprime")
+            informar(trabajo, impreso = false, motivo = MOTIVO_TICKET_INVALIDO)
+            return
+        }
+        try {
+            impresora.imprimir(reclamado.ticket)
+        } catch (e: ErrorImpresora) {
+            registro.info("Trabajo ${trabajo.id} no impreso: ${e.motivo}")
+            informar(trabajo, impreso = false, motivo = e.motivo)
+            return
+        }
+        registro.info("Trabajo ${trabajo.id} impreso")
+        informar(trabajo, impreso = true, motivo = null)
     }
 
     /**
@@ -90,6 +158,7 @@ class ProcesadorCola(
     private companion object {
         const val INTENTOS_INFORME = 3
         val ESPERAS_INFORME_MS = longArrayOf(1000, 2000)
+        const val AVISO_SIN_ACTIVA = "Elige una impresora para imprimir"
         const val MOTIVO_TICKET_INVALIDO = "Ticket inválido"
         const val MOTIVO_INFORME_FALLIDO = "No se pudo informar el resultado"
     }
