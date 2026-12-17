@@ -7,10 +7,21 @@ sealed class ResultadoVinculacion {
     data class Rechazada(val mensaje: String) : ResultadoVinculacion()
 }
 
+private class AlmacenTemporal(private var valor: Vinculacion?) : AlmacenVinculacion {
+    override fun leer(): Vinculacion? = valor
+    override fun guardar(v: Vinculacion) {
+        valor = v
+    }
+
+    override fun borrar() {
+        valor = null
+    }
+}
+
 /** Valida los datos de vinculación contra el servidor y sólo guarda si responde 200. */
 class ServicioVinculacion(
-    private val api: (Vinculacion) -> ClienteImpresionApi,
-    private val almacen: AlmacenVinculacion,
+    private val api: (SesionVinculacion) -> ClienteImpresionApi,
+    private val sesion: SesionVinculacion,
 ) {
     suspend fun vincular(datos: Vinculacion): ResultadoVinculacion {
         val candidato = Vinculacion(
@@ -32,8 +43,9 @@ class ServicioVinculacion(
             return ResultadoVinculacion.Rechazada("La dirección del servidor no es válida")
         }
         return try {
-            api(candidato).listarTrabajos()
-            almacen.guardar(candidato)
+            // Sesión desechable: un 401 con datos candidatos no debe invalidar la vinculación vigente.
+            api(SesionVinculacion(AlmacenTemporal(candidato))).listarTrabajos()
+            sesion.establecer(candidato)
             ResultadoVinculacion.Exito
         } catch (e: ErrorApi.NoAutorizado) {
             ResultadoVinculacion.Rechazada("Código no válido")

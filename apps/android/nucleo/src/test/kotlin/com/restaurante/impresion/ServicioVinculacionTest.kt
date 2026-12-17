@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.ValueSource
 class ServicioVinculacionTest {
     private lateinit var servidor: MockWebServer
     private lateinit var almacen: AlmacenVinculacionEnMemoria
+    private lateinit var sesion: SesionVinculacion
     private lateinit var servicio: ServicioVinculacion
 
     private val http = OkHttpClient()
@@ -28,7 +29,8 @@ class ServicioVinculacionTest {
         servidor = MockWebServer()
         servidor.start()
         almacen = AlmacenVinculacionEnMemoria()
-        servicio = ServicioVinculacion({ v -> ClienteImpresionApi({ v }, http) }, almacen)
+        sesion = SesionVinculacion(almacen)
+        servicio = ServicioVinculacion({ s -> ClienteImpresionApi(s, http) }, sesion)
     }
 
     @AfterEach
@@ -59,11 +61,13 @@ class ServicioVinculacionTest {
         // El servidor de pruebas escucha en otra URL; se valida con un cliente falso sobre el candidato normalizado.
         var candidato: Vinculacion? = null
         val servicioFalso = ServicioVinculacion(
-            { v ->
+            { s ->
+                val v = s.actual.value!!
                 candidato = v
-                ClienteImpresionApi({ Vinculacion(url(), v.restaurante, v.sucursal, v.codigo) }, http)
+                val real = SesionVinculacion(AlmacenVinculacionEnMemoria(Vinculacion(url(), v.restaurante, v.sucursal, v.codigo)))
+                ClienteImpresionApi(real, http)
             },
-            almacen,
+            sesion,
         )
         servidor.enqueue(MockResponse().setResponseCode(200).setBody("[]"))
 
@@ -92,7 +96,10 @@ class ServicioVinculacionTest {
     @DisplayName("028/RF-02: el cliente no filtra el código en el mensaje de error si lo reciben caracteres inválidos")
     fun clienteNoFiltraCodigo() = runTest {
         val codigo = "secreto\nXYZ"
-        val cliente = ClienteImpresionApi({ Vinculacion(url(), "la-esquina", "centro", codigo) }, http)
+        val cliente = ClienteImpresionApi(
+            SesionVinculacion(AlmacenVinculacionEnMemoria(Vinculacion(url(), "la-esquina", "centro", codigo))),
+            http,
+        )
 
         val error = try {
             cliente.listarTrabajos()
@@ -105,6 +112,22 @@ class ServicioVinculacionTest {
         assertTrue(!error!!.message.orEmpty().contains("secreto"))
         assertNull(error.cause)
         assertEquals(0, servidor.requestCount)
+    }
+
+    @Test
+    @DisplayName("028/RF-04: validar datos nuevos con un 401 no borra la vinculación vigente")
+    fun validarConUn401NoBorraLaVigente() = runTest {
+        val vigente = Vinculacion(url(), "la-esquina", "centro", "vigente")
+        almacen.guardar(vigente)
+        val sesionVigente = SesionVinculacion(almacen)
+        val servicioVigente = ServicioVinculacion({ s -> ClienteImpresionApi(s, http) }, sesionVigente)
+        servidor.enqueue(MockResponse().setResponseCode(401))
+
+        val resultado = servicioVigente.vincular(Vinculacion(url(), "la-esquina", "centro", "equivocado"))
+
+        assertInstanceOf(ResultadoVinculacion.Rechazada::class.java, resultado)
+        assertEquals(vigente, almacen.leer())
+        assertEquals(vigente, sesionVigente.actual.value)
     }
 
     @ParameterizedTest(name = "028/RF-02: no guarda, caso {0}")

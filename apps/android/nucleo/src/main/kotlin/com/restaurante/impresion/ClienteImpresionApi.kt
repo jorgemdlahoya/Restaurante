@@ -15,7 +15,7 @@ import kotlin.coroutines.resumeWithException
 
 /** Cliente de la cola de impresión del servidor. No registra el código de vinculación. */
 class ClienteImpresionApi(
-    private val vinculacion: () -> Vinculacion?,
+    private val sesion: SesionVinculacion,
     private val http: OkHttpClient,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -30,7 +30,7 @@ class ClienteImpresionApi(
     }
 
     private suspend fun ejecutar(metodo: String, ruta: String): String {
-        val v = vinculacion() ?: throw ErrorApi.NoAutorizado()
+        val v = sesion.actual.value ?: throw ErrorApi.NoAutorizado()
         val base = v.servidor.toHttpUrlOrNull() ?: throw ErrorApi.ErrorRed(null)
         val peticion = try {
             val url = base.newBuilder()
@@ -57,7 +57,10 @@ class ClienteImpresionApi(
             }
             return when {
                 r.isSuccessful -> texto
-                r.code == 401 -> throw ErrorApi.NoAutorizado()
+                r.code == 401 -> {
+                    sesion.invalidarPorNoAutorizado()
+                    throw ErrorApi.NoAutorizado()
+                }
                 r.code == 404 -> throw ErrorApi.NoEncontrado()
                 r.code == 409 -> throw ErrorApi.Conflicto(texto)
                 else -> throw ErrorApi.ErrorRed(null)
