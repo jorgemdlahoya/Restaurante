@@ -58,7 +58,7 @@ class ClienteImpresionApi(
             return when {
                 r.isSuccessful -> texto
                 r.code == 401 -> {
-                    sesion.invalidarPorNoAutorizado()
+                    sesion.invalidarPorNoAutorizado(v)
                     throw ErrorApi.NoAutorizado()
                 }
                 r.code == 404 -> throw ErrorApi.NoEncontrado()

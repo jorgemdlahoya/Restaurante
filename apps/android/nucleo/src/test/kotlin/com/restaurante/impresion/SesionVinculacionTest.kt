@@ -2,7 +2,9 @@ package com.restaurante.impresion
 
 import com.restaurante.impresion.dobles.AlmacenVinculacionEnMemoria
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
@@ -89,6 +91,41 @@ class SesionVinculacionTest {
         assertNull(sesion.actual.value)
         assertEquals(listOf(EventoSesion.Revincular), recibidos)
         assertEquals("Esta impresora ya no está vinculada: vuelve a vincularla", recibidos.single().texto)
+    }
+
+    @Test
+    @DisplayName("028/RF-04: el aviso de volver a vincular no se pierde si nadie lo está recogiendo")
+    fun avisoNoSePierde() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(401))
+        runCatching { cliente.listarTrabajos() }
+
+        assertEquals(EventoSesion.Revincular, sesion.eventos.first())
+    }
+
+    @Test
+    @DisplayName("028/RF-04: un 401 tardío de una vinculación anterior no borra la nueva")
+    fun noAutorizadoTardio() = runTest {
+        val a = sesion.actual.value!!
+        val b = Vinculacion(a.servidor, a.restaurante, a.sucursal, "NUEVO-77")
+        sesion.establecer(b)
+
+        sesion.invalidarPorNoAutorizado(a)
+
+        assertEquals(b, sesion.actual.value)
+        assertEquals(b, almacen.leer())
+        assertNull(withTimeoutOrNull(50) { sesion.eventos.first() })
+    }
+
+    @Test
+    @DisplayName("028/RF-04: dos invalidaciones de la misma vinculación emiten un solo aviso")
+    fun unSoloAviso() = runTest {
+        val a = sesion.actual.value!!
+
+        sesion.invalidarPorNoAutorizado(a)
+        sesion.invalidarPorNoAutorizado(a)
+
+        assertEquals(EventoSesion.Revincular, sesion.eventos.first())
+        assertNull(withTimeoutOrNull(50) { sesion.eventos.first() })
     }
 
     @Test
