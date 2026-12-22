@@ -102,6 +102,12 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("dispositivo_id");
 
+                    b.Property<bool>("EsReimpresion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("es_reimpresion");
+
                     b.Property<short>("Estacion")
                         .HasColumnType("smallint")
                         .HasColumnName("estacion");
@@ -132,6 +138,10 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("restaurante_id");
 
+                    b.Property<Guid?>("SolicitadoPorUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("solicitado_por_usuario_id");
+
                     b.Property<Guid>("SucursalId")
                         .HasColumnType("uuid")
                         .HasColumnName("sucursal_id");
@@ -146,12 +156,18 @@ namespace Restaurante.Infrastructure.Persistencia.Migraciones
 
                     b.HasIndex("RestauranteId");
 
-                    b.HasIndex("PedidoId", "Estacion")
-                        .IsUnique()
-                        .HasDatabaseName("ix_trabajos_impresion_pedido_estacion");
-
                     b.HasIndex("SucursalId", "Estado", "CreadoEn")
                         .HasDatabaseName("ix_trabajos_impresion_sucursal_estado");
+
+                    b.HasIndex(new[] { "PedidoId", "Estacion" }, "ix_trabajos_impresion_pedido_estacion")
+                        .IsUnique()
+                        .HasDatabaseName("ix_trabajos_impresion_pedido_estacion")
+                        .HasFilter("es_reimpresion = false");
+
+                    b.HasIndex(new[] { "PedidoId", "Estacion" }, "ix_trabajos_impresion_pedido_estacion_esperando")
+                        .IsUnique()
+                        .HasDatabaseName("ix_trabajos_impresion_pedido_estacion_esperando")
+                        .HasFilter("estado IN ('Pendiente', 'Enviado', 'Fallido')");
 
                     b.ToTable("trabajos_impresion", (string)null);
                 });

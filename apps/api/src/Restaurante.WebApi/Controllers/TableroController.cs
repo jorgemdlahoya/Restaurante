@@ -4,6 +4,8 @@ using Restaurante.Application.Features.Tablero.Acciones;
 using Restaurante.Application.Features.Tablero.Cancelacion;
 using Restaurante.Application.Features.Tablero.ObtenerTableroCaja;
 using Restaurante.Application.Features.Tablero.ObtenerTableroCocina;
+using Restaurante.Application.Features.Tablero.Reimpresion;
+using Restaurante.Domain.Impresion;
 using Restaurante.Domain.Usuarios;
 using Restaurante.WebApi.Filtros;
 
@@ -31,6 +33,25 @@ public sealed record CancelacionPeticion(string? Motivo, string? Detalle)
             ? Enum.Parse<MotivoCancelacion>(Motivo)
             : (MotivoCancelacion)(-1);
     }
+}
+
+/// <summary>
+/// Cuerpo de la reimpresión (030/RF-01, RF-04). <c>Estacion</c> es <c>"Mostrador"</c> o <c>"Cocina"</c>; se recibe como
+/// texto para que un valor desconocido lo rechace el validador, con el error en <c>estacion</c>.
+/// </summary>
+public sealed record ReimpresionPeticion(string? Estacion)
+{
+    /// <summary>
+    /// Ausente o vacío → <c>null</c> («Elige la estación»); <c>"Mostrador"</c> o <c>"Cocina"</c> exactos → esa estación;
+    /// cualquier otro texto → un valor fuera del enum que el validador rechaza.
+    /// </summary>
+    public EstacionImpresion? EstacionComoEnum() => Estacion switch
+    {
+        null or "" => null,
+        nameof(EstacionImpresion.Mostrador) => EstacionImpresion.Mostrador,
+        nameof(EstacionImpresion.Cocina) => EstacionImpresion.Cocina,
+        _ => (EstacionImpresion)(-1),
+    };
 }
 
 /// <summary>Tablero de Cocina y Caja de una sucursal; el middleware fija su contexto desde la ruta (017).</summary>
@@ -103,4 +124,17 @@ public sealed class TableroController(IMediator mediador) : ControllerBase
     public async Task<ActionResult<CancelacionPedidoDto>> Cancelacion(
         Guid id, CancelacionPeticion peticion, CancellationToken ct) =>
         Ok(await mediador.Send(new CancelarPedidoCajaCommand(id, peticion.MotivoComoEnum(), peticion.Detalle), ct));
+
+    /// <summary>
+    /// Pide otra copia del ticket de un pedido para una estación; el cocinero sólo la de Cocina (030/RF-01 a RF-07,
+    /// RF-15, RF-16).
+    /// </summary>
+    [HttpPost("pedidos/{id:guid}/reimpresion")]
+    [RequiereRol(Rol.AdministradorGeneral, Rol.AdministradorSucursal, Rol.Cajero, Rol.Cocinero)]
+    [ProducesResponseType<ReimpresionDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")] // Estación inválida o pedido no reimprimible
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")] // Sin impresora, fallido o esperando
+    public async Task<ActionResult<ReimpresionDto>> Reimpresion(
+        Guid id, ReimpresionPeticion peticion, CancellationToken ct) =>
+        Ok(await mediador.Send(new ReimprimirTicketCommand(id, peticion.EstacionComoEnum()), ct));
 }

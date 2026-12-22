@@ -640,6 +640,16 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   suma `ListaParaEntrega`. Los DTO de Cocina no llevan cliente ni importes; los de Caja no llevan líneas. `Canal`/`Estado` salen con `ToString()`.
 - `TableroController` (`api/r/{slug}/s/{sucursal}/tablero`): `GET cocina` (`RequiereRol` administradores y cocinero) y `GET caja` (administradores
   y cajero). El aislamiento por restaurante y sucursal lo dan los middlewares (404) y los filtros globales del repositorio.
+- `Application/Features/Tablero/Reimpresion` (030): `ReimprimirTicketCommand` + validador + handler + `ReimpresionDto`. Con él el tablero también
+  crea trabajos de impresión: `TableroController` expone `POST pedidos/{id:guid}/reimpresion` (`RequiereRol` administradores, cajero y cocinero; el
+  handler limita al cocinero a `Cocina`), recibe `ReimpresionPeticion(Estacion)` como texto y el handler guarda el `TrabajoImpresion` y avisa a los
+  teléfonos por `INotificadorImpresion`. `FiltroExcepciones` traduce `ReimpresionNoPermitidaException` a 400.
+- Frontend de Caja (030): `PedidoCaja` añade "Reimprimir" en todos sus pedidos y abre `DialogoReimpresion` (`web/src/tablero`, «¿Qué ticket
+  reimprimir?» con Mostrador, Cocina y Cancelar; Escape cierra). `TableroCajaPagina` envía `reimprimir` (`apiTablero`) con una mutación propia que no
+  recarga el tablero; el aviso «Reimpresión enviada a {estación}» (`role="status"`) y el error (`mensajeDeReimpresion`: el `detail` o «No se pudo
+  reimprimir el ticket.») se muestran sólo en ese pedido y se limpian al empezar otra acción.
+- Frontend de Cocina (030): `TarjetaCocina` añade "Reimprimir" sin pregunta; `PedidosCocina` (`TableroCocinaPagina`) envía `reimprimir` con
+  estación `Cocina` y muestra aviso y error por pedido igual que Caja, sin recargar el tablero.
 
 ## Tiempo real del tablero (feature 017, T-04)
 
@@ -727,12 +737,16 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 
 - Dominio (`Domain/Impresion`): `DispositivoImpresion` (impresora de una sucursal: nombre, `AnchoPapel` 58/80, `EstacionImpresion` como `[Flags]`
   Mostrador/Cocina, huella SHA-256 del código, `EliminadaEn` para el borrado lógico; `Crear`, `Editar`, `CambiarCodigo`, `DarDeBaja`) y
-  `TrabajoImpresion` (un trabajo por pedido y estación; `EstadoTrabajoImpresion` Pendiente/Enviado/Impreso/Fallido; `Reclamar`, `MarcarImpreso`,
-  `MarcarFallido`; `VigenciaReclamo` = 2 min). `TrabajoNoDisponibleException` y `TrabajoNoReclamadoException` son los errores de reclamo y resultado.
+  `TrabajoImpresion` (un original por pedido y estación; además puede haber reimpresiones (030);
+  `EstadoTrabajoImpresion` Pendiente/Enviado/Impreso/Fallido/Descartado; `Reclamar`, `InformarResultado`,
+  `Descartar`; `VigenciaReclamo` = 2 min). `TrabajoNoDisponibleException` y `TrabajoNoReclamadoException` son los errores de reclamo y resultado.
 - Persistencia (T-02, migración `AgregarColaImpresion`): tablas `dispositivos_impresion` y `trabajos_impresion` (ambas `IEntidadDeSucursal`, con los filtros
   globales de restaurante y sucursal; la primera, además, por `eliminada_en`). Sólo se guarda la huella en `huella_codigo` (`char(64)`): el código en claro no
-  tiene columna. `xmin` es el token de concurrencia de ambas. Índices: `huella_codigo` único, `(pedido_id, estacion)` único
-  (`TrabajoImpresionConfiguration.IndicePedidoEstacion`) y `(sucursal_id, estado, creado_en)`. `trabajos_impresion.dispositivo_id` no tiene FK, así que dar
+  tiene columna. `xmin` es el token de concurrencia de ambas. Índices: `huella_codigo` único; `(pedido_id, estacion)` único sólo entre originales
+  (`TrabajoImpresionConfiguration.IndicePedidoEstacion`) y único entre trabajos `Pendiente`, `Enviado` o `Fallido`
+  (`IndicePedidoEstacionEsperando`, 030, migración `ReimpresionTickets`, que añade `es_reimpresion` y `solicitado_por_usuario_id`); y
+  `(sucursal_id, estado, creado_en)`. `ListarPorPedidoAsync` lista los trabajos de un pedido y estación, y el choque con el índice de espera sale como
+  `TrabajoEsperandoException`. `trabajos_impresion.dispositivo_id` no tiene FK, así que dar
   de baja una impresora no rompe trabajos ya reclamados. Repositorios `DispositivoImpresionRepository` y `TrabajoImpresionRepository`:
   `GuardarCambiosAsync` traduce `DbUpdateConcurrencyException` a `ConflictoConcurrenciaException`.
 - `Infrastructure/Seguridad/GeneradorCodigoVinculacion` (`IGeneradorCodigoVinculacion`): código de 32 bytes de `RandomNumberGenerator` en base64url sin
@@ -812,13 +826,13 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 
 ## Ticket ESC/POS (feature 022)
 
-- `Application/Features/Impresion/Tickets/`: `GeneradorTicket.Armar(pedido, DatosTicketSucursal, estacion, ancho)` produce un `Ticket` (renglones con
+- `Application/Features/Impresion/Tickets/`: `GeneradorTicket.Armar(pedido, DatosTicketSucursal, estacion, ancho, reimpresionEn?)` produce un `Ticket` (renglones con
   `AlineacionRenglon` y `EstiloRenglon`; `ComoTexto()` para pruebas y depuración) con `MaquetadorColumnas` (ancho 32/48, columna de precio, continuaciones con
   sangría de 2) y `FormatoMonto` (cultura invariante, `$1,234.50`, IVA `TasaIva` = 16). `CodificadorEscPos.Codificar(ticket)` lo convierte a bytes CP858
   (NFC antes de codificar; un `?` por carácter no representable). `TextoImprimible.Sanear` aplica ese saneado a los textos del pedido ANTES de
   maquetar, para que `Length` sea igual a las columnas impresas y el precio quede alineado. Funciones puras: sin acceso a datos ni logs del contenido (Art. 1.5).
 - Reclamo (`ReclamarTrabajoCommand`): carga el pedido con `IPedidoRepository.ObtenerPorIdAsync` y `ObtenerDatosTicketSucursalAsync`, arma y codifica el ticket ANTES de reclamar
-  con el ancho de la impresora (`IDispositivoActual.Ancho`) y responde `TrabajoReclamadoDto { id, pedidoId, numeroOrden, estacion,
+  con el ancho de la impresora (`IDispositivoActual.Ancho`; una reimpresión, 030, lleva la leyenda «REIMPRESIÓN» con el `CreadoEn` del trabajo) y responde `TrabajoReclamadoDto { id, pedidoId, numeroOrden, estacion,
   estado, intentos, ticket }` (base64). Pedido `Cancelada` o trabajo `Descartado` → `PedidoCanceladoException` → 409 "El pedido de este
   trabajo fue cancelado." vía `FiltroExcepciones`; el trabajo disponible pasa a `Descartado` (`TrabajoImpresion.Descartar`), salvo uno `Enviado` vigente de
   otra impresora, que no cambia. Repetir el reclamo del mismo dispositivo devuelve el mismo ticket sin tocar el trabajo.

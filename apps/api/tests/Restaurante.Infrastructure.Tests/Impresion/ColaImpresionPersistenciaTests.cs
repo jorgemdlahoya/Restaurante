@@ -93,6 +93,152 @@ public sealed class ColaImpresionPersistenciaTests(PostgresFixture postgres)
             () => SembrarTrabajoAsync(cadena, r, s, EstacionImpresion.Cocina, primero.PedidoId));
         var pg = Assert.IsType<PostgresException>(ex.InnerException);
         Assert.Equal(PostgresErrorCodes.UniqueViolation, pg.SqlState);
+        // Dos originales pendientes violan ambos índices: PostgreSQL debe informar el de los originales, que es el que
+        // VerificacionPedidoRepository traduce.
+        Assert.Equal(TrabajoImpresionConfiguration.IndicePedidoEstacion, pg.ConstraintName);
+    }
+
+    private static async Task<TrabajoImpresion> SembrarReimpresionAsync(
+        string cadena, Guid r, Guid s, Guid pedidoId, EstacionImpresion estacion = EstacionImpresion.Mostrador,
+        Guid? usuarioId = null)
+    {
+        await using var ctx = PostgresFixture.CrearContexto(cadena, r, s);
+        var pedido = (await new PedidoRepository(ctx).ObtenerPorIdAsync(pedidoId, CancellationToken.None))!;
+        var trabajo = TrabajoImpresion.CrearReimpresion(pedido, estacion, usuarioId ?? Guid.NewGuid(), Ahora.AddMinutes(5));
+        var repo = new TrabajoImpresionRepository(ctx);
+        repo.Agregar(trabajo);
+        await repo.GuardarCambiosAsync(CancellationToken.None);
+        return trabajo;
+    }
+
+    private static async Task ImprimirAsync(string cadena, Guid r, Guid s, Guid trabajoId, bool impreso = true)
+    {
+        await using var ctx = PostgresFixture.CrearContexto(cadena, r, s);
+        var repo = new TrabajoImpresionRepository(ctx);
+        var t = (await repo.ObtenerPorIdAsync(trabajoId, CancellationToken.None))!;
+        var dispositivo = Guid.NewGuid();
+        t.Reclamar(dispositivo, Ahora);
+        t.InformarResultado(dispositivo, impreso, Ahora);
+        await repo.GuardarCambiosAsync(CancellationToken.None);
+    }
+
+    [Fact(DisplayName = "030/RF-10: con el original Impreso, una reimpresión del mismo pedido y estación se guarda")]
+    public async Task Con_el_original_impreso_la_reimpresion_se_guarda()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (r, s) = await SemillaVerificacion.SembrarAsync(cadena, "imp-030-rf10a");
+        var original = await SembrarTrabajoAsync(cadena, r, s);
+        await ImprimirAsync(cadena, r, s, original.Id);
+
+        var primera = await SembrarReimpresionAsync(cadena, r, s, original.PedidoId);
+        await ImprimirAsync(cadena, r, s, primera.Id);
+        // Una tercera copia: los trabajos Impreso no bloquean.
+        await SembrarReimpresionAsync(cadena, r, s, original.PedidoId);
+
+        await using var ctx = PostgresFixture.CrearContexto(cadena, r, s);
+        var lista = await new TrabajoImpresionRepository(ctx)
+            .ListarPorPedidoAsync(original.PedidoId, EstacionImpresion.Mostrador, CancellationToken.None);
+        Assert.Equal(3, lista.Count);
+    }
+
+    [Fact(DisplayName = "030/RF-10: dos originales del mismo pedido y estación violan ix_trabajos_impresion_pedido_estacion aunque el primero esté Impreso")]
+    public async Task Dos_originales_violan_el_indice_aunque_el_primero_este_impreso()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (r, s) = await SemillaVerificacion.SembrarAsync(cadena, "imp-030-rf10b");
+        var primero = await SembrarTrabajoAsync(cadena, r, s);
+        await ImprimirAsync(cadena, r, s, primero.Id);
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(
+            () => SembrarTrabajoAsync(cadena, r, s, EstacionImpresion.Mostrador, primero.PedidoId));
+
+        var pg = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, pg.SqlState);
+        Assert.Equal(TrabajoImpresionConfiguration.IndicePedidoEstacion, pg.ConstraintName);
+    }
+
+    [Fact(DisplayName = "030/RF-09: con el original Pendiente, una reimpresión del mismo pedido y estación lanza TrabajoEsperandoException")]
+    public async Task Con_el_original_pendiente_la_reimpresion_lanza_trabajo_esperando()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (r, s) = await SemillaVerificacion.SembrarAsync(cadena, "imp-030-rf09a");
+        var original = await SembrarTrabajoAsync(cadena, r, s);
+
+        await Assert.ThrowsAsync<TrabajoEsperandoException>(
+            () => SembrarReimpresionAsync(cadena, r, s, original.PedidoId));
+
+        // La otra estación del mismo pedido no está bloqueada.
+        await SembrarReimpresionAsync(cadena, r, s, original.PedidoId, EstacionImpresion.Cocina);
+    }
+
+    [Fact(DisplayName = "030/RF-09: con el original Fallido, una reimpresión lanza TrabajoEsperandoException; con Descartado se guarda")]
+    public async Task Un_original_fallido_bloquea_y_uno_descartado_no()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (r, s) = await SemillaVerificacion.SembrarAsync(cadena, "imp-030-rf09b");
+        var fallido = await SembrarTrabajoAsync(cadena, r, s);
+        await ImprimirAsync(cadena, r, s, fallido.Id, impreso: false);
+        var descartado = await SembrarTrabajoAsync(cadena, r, s);
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r, s))
+        {
+            var repo = new TrabajoImpresionRepository(ctx);
+            var t = (await repo.ObtenerPorIdAsync(descartado.Id, CancellationToken.None))!;
+            Assert.True(t.Descartar(Ahora));
+            await repo.GuardarCambiosAsync(CancellationToken.None);
+        }
+
+        await Assert.ThrowsAsync<TrabajoEsperandoException>(
+            () => SembrarReimpresionAsync(cadena, r, s, fallido.PedidoId));
+        await SembrarReimpresionAsync(cadena, r, s, descartado.PedidoId);
+    }
+
+    [Fact(DisplayName = "030/RF-10: es_reimpresion y solicitado_por_usuario_id se leen tal como se guardaron")]
+    public async Task Las_columnas_de_reimpresion_se_leen_como_se_guardaron()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (r, s) = await SemillaVerificacion.SembrarAsync(cadena, "imp-030-rf10c");
+        var original = await SembrarTrabajoAsync(cadena, r, s);
+        await ImprimirAsync(cadena, r, s, original.Id);
+        var usuario = Guid.NewGuid();
+        var copia = await SembrarReimpresionAsync(cadena, r, s, original.PedidoId, usuarioId: usuario);
+
+        await using var ctx = PostgresFixture.CrearContexto(cadena, r, s);
+        var repo = new TrabajoImpresionRepository(ctx);
+        var leidoOriginal = (await repo.ObtenerPorIdAsync(original.Id, CancellationToken.None))!;
+        var leidaCopia = (await repo.ObtenerPorIdAsync(copia.Id, CancellationToken.None))!;
+
+        Assert.False(leidoOriginal.EsReimpresion);
+        Assert.Null(leidoOriginal.SolicitadoPorUsuarioId);
+        Assert.True(leidaCopia.EsReimpresion);
+        Assert.Equal(usuario, leidaCopia.SolicitadoPorUsuarioId);
+    }
+
+    [Fact(DisplayName = "030/RF-10: ListarPorPedidoAsync devuelve sólo los trabajos de ese pedido y estación de la sucursal del contexto")]
+    public async Task ListarPorPedido_acota_pedido_estacion_y_ambito()
+    {
+        var cadena = await SemillaVerificacion.BaseMigradaAsync(postgres);
+        var (r, s) = await SemillaVerificacion.SembrarAsync(cadena, "imp-030-rf10d");
+        var s2 = await SemillaVerificacion.SembrarSucursalAsync(cadena, r, "otra");
+        var (r2, sr2) = await SemillaVerificacion.SembrarAsync(cadena, "imp-030-rf10e");
+        var propio = await SembrarTrabajoAsync(cadena, r, s);
+        await SembrarTrabajoAsync(cadena, r, s, EstacionImpresion.Cocina, propio.PedidoId);
+        await SembrarTrabajoAsync(cadena, r, s);
+
+        await using (var ctx = PostgresFixture.CrearContexto(cadena, r, s))
+        {
+            var lista = await new TrabajoImpresionRepository(ctx)
+                .ListarPorPedidoAsync(propio.PedidoId, EstacionImpresion.Mostrador, CancellationToken.None);
+            var unico = Assert.Single(lista);
+            Assert.Equal(propio.Id, unico.Id);
+            Assert.Equal(EntityState.Unchanged, ctx.Entry(unico).State);
+        }
+
+        foreach (var (rx, sx) in new[] { (r, s2), (r2, sr2) })
+        {
+            await using var ajeno = PostgresFixture.CrearContexto(cadena, rx, sx);
+            Assert.Empty(await new TrabajoImpresionRepository(ajeno)
+                .ListarPorPedidoAsync(propio.PedidoId, EstacionImpresion.Mostrador, CancellationToken.None));
+        }
     }
 
     [Fact(DisplayName = "021/RF-16: de dos reclamos concurrentes del mismo trabajo (dos contextos) sólo uno se guarda; el otro lanza ConflictoConcurrenciaException")]

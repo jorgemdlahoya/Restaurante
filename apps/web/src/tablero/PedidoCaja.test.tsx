@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PedidoCaja as Pedido } from './apiTablero';
@@ -42,23 +42,91 @@ describe('020/RF-07: PedidoCaja muestra la etiqueta sólo con ListaParaEntrega y
   });
 });
 
-function dibujar(p: Pedido, extra: { ocupado?: boolean; error?: string } = {}) {
+function dibujar(p: Pedido, extra: { ocupado?: boolean; error?: string; aviso?: string } = {}) {
   const onCobrar = vi.fn();
   const onEntregar = vi.fn();
   const onCancelar = vi.fn();
+  const onReimprimir = vi.fn();
   render(
     <PedidoCaja
       pedido={p}
       zonaHoraria="America/Mexico_City"
       ocupado={extra.ocupado ?? false}
       error={extra.error}
+      aviso={extra.aviso}
       onCobrar={onCobrar}
       onEntregar={onEntregar}
       onCancelar={onCancelar}
+      onReimprimir={onReimprimir}
     />,
   );
-  return { onCobrar, onEntregar, onCancelar, articulo: screen.getByRole('article', { name: 'Pedido #41' }) };
+  return { onCobrar, onEntregar, onCancelar, onReimprimir, articulo: screen.getByRole('article', { name: 'Pedido #41' }) };
 }
+
+describe('PedidoCaja: reimpresión (030)', () => {
+  it.each(['Confirmada', 'EnPreparacion', 'ListaParaEntrega'] as const)(
+    '030/RF-11: Reimprimir en PedidoCaja abre el diálogo y elegir Cocina llama a onReimprimir(\'Cocina\') (estado %s)',
+    async (estado) => {
+      const { onReimprimir } = dibujar(pedido({ estado }));
+      await userEvent.click(screen.getByRole('button', { name: 'Reimprimir' }));
+      const dialogo = screen.getByRole('dialog', { name: '¿Qué ticket reimprimir?' });
+      expect(dialogo).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Cocina' }));
+      expect(onReimprimir).toHaveBeenCalledWith('Cocina');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    },
+  );
+
+  it('030/RF-11: Cancelar del diálogo lo cierra sin llamar a onReimprimir', async () => {
+    const { onReimprimir } = dibujar(pedido());
+    await userEvent.click(screen.getByRole('button', { name: 'Reimprimir' }));
+    const dialogo = screen.getByRole('dialog');
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onReimprimir).not.toHaveBeenCalled();
+  });
+
+  it('030/RF-12: con aviso, PedidoCaja muestra «Reimpresión enviada a Cocina» con role="status"', () => {
+    const { articulo } = dibujar(pedido(), { aviso: 'Reimpresión enviada a Cocina' });
+    const aviso = screen.getByRole('status');
+    expect(aviso).toHaveTextContent('Reimpresión enviada a Cocina');
+    expect(articulo).toContainElement(aviso);
+  });
+
+  it('030/RF-14: con ocupado, Reimprimir está desactivado', () => {
+    dibujar(pedido(), { ocupado: true });
+    expect(screen.getByRole('button', { name: 'Reimprimir' })).toBeDisabled();
+  });
+
+  // `ocupado` puede llegar en el mismo render que cierra el diálogo o en uno posterior (react-query avisa después).
+  it.each(['en el mismo render', 'en un render posterior'])(
+    '030/RF-14: al elegir estación y quedar ocupado %s, el foco pasa a la tarjeta y no cae en body',
+    async (momento) => {
+      const elemento = (ocupado: boolean, onReimprimir: () => void) => (
+        <PedidoCaja
+          pedido={pedido()}
+          zonaHoraria="America/Mexico_City"
+          ocupado={ocupado}
+          onCobrar={vi.fn()}
+          onEntregar={vi.fn()}
+          onCancelar={vi.fn()}
+          onReimprimir={onReimprimir}
+        />
+      );
+      const ocupar = () => rerender(elemento(true, vi.fn()));
+      const { rerender } = render(elemento(false, momento === 'en el mismo render' ? ocupar : vi.fn()));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Reimprimir' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Cocina' }));
+      if (momento === 'en un render posterior') ocupar();
+
+      expect(screen.getByRole('button', { name: 'Reimprimir' })).toBeDisabled();
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(screen.getByRole('article', { name: 'Pedido #41' }));
+    },
+  );
+});
 
 describe('PedidoCaja', () => {
   it('017/RF-12: muestra número, hora, canal, cliente, teléfono, total con moneda, estado y Por cobrar', () => {

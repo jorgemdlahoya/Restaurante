@@ -113,6 +113,28 @@ export function cancelarPedido(
   });
 }
 
+/** Estación cuyo ticket se reimprime (030/RF-04). */
+export type EstacionReimpresion = 'Mostrador' | 'Cocina';
+
+/** Trabajo de impresión creado por una reimpresión (030/RF-01). */
+export type ReimpresionTablero = { trabajoId: string; pedidoId: string; estacion: EstacionReimpresion };
+
+/** Pide reimprimir el ticket de una estación del pedido (030/RF-01, RF-11, RF-15). */
+export function reimprimir(
+  token: string,
+  slug: string,
+  sucursal: string,
+  id: string,
+  estacion: EstacionReimpresion,
+): Promise<ReimpresionTablero> {
+  return pedirApi<ReimpresionTablero>(`${raiz(slug, sucursal)}/pedidos/${encodeURIComponent(id)}/reimpresion`, {
+    method: 'POST',
+    token,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ estacion }),
+  });
+}
+
 /** ListaParaEntrega → Entregada (RF-14). */
 export const entregar = (token: string, slug: string, sucursal: string, id: string) =>
   accionar(token, slug, sucursal, id, 'entrega');

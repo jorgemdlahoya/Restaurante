@@ -75,7 +75,7 @@ export const pedidoCaja = pedidoTablero;
 
 /**
  * Simula `/api/r/{slug}/s/{sucursal}/tablero/*` con estado en memoria compartido por las dos vistas:
- * `GET cocina` y `GET caja` (orden por `creadoEn` ascendente) y las cuatro acciones `POST pedidos/{id}/…`.
+ * `GET cocina` y `GET caja` (orden por `creadoEn` ascendente) y las acciones `POST pedidos/{id}/…` (incluida `reimpresion`, 030).
  * Devuelve el registro de peticiones y funciones para cambiar el estado durante la prueba.
  */
 async function simularTablero(page: Page, slug: string, sucursal: string, opciones: OpcionesTablero) {
@@ -109,11 +109,11 @@ async function simularTablero(page: Page, slug: string, sucursal: string, opcion
     });
   });
 
-  await page.route(new RegExp(`${base}/pedidos/([^/]+)/(preparacion|lista|pago|entrega|cancelacion)$`), async (route) => {
+  await page.route(new RegExp(`${base}/pedidos/([^/]+)/(preparacion|lista|pago|entrega|cancelacion|reimpresion)$`), async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     const partes = new URL(route.request().url()).pathname.split('/');
     const [id, accion] = [partes.at(-2)!, partes.at(-1)!];
-    if (accion === 'cancelacion') {
+    if (accion === 'cancelacion' || accion === 'reimpresion') {
       peticiones.push({ metodo: 'POST', ruta: `${id}/${accion}`, cuerpo: route.request().postDataJSON() });
     } else {
       peticiones.push({ metodo: 'POST', ruta: `${id}/${accion}` });
@@ -128,6 +128,11 @@ async function simularTablero(page: Page, slug: string, sucursal: string, opcion
     }
     const pedido = pedidos.find((p) => p.id === id);
     if (!pedido) return json(route, 404, { status: 404, title: 'No encontrado', detail: 'Pedido no encontrado' });
+    if (accion === 'reimpresion') {
+      // 030: la reimpresión no cambia el pedido; responde el trabajo creado.
+      const { estacion } = route.request().postDataJSON() as { estacion: string };
+      return json(route, 200, { trabajoId: `t-${id}-${peticiones.length}`, pedidoId: id, estacion });
+    }
     if (accion === 'preparacion') pedido.estado = 'EnPreparacion';
     if (accion === 'lista') pedido.estado = 'ListaParaEntrega';
     if (accion === 'pago') {

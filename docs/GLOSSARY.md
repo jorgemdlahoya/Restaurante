@@ -904,7 +904,7 @@ huella SHA-256 en hexadecimal minúsculo (64 caracteres, `HuellaCodigo`). `Impre
 
 ## Trabajo de impresión / Reclamo (TrabajoImpresion, TrabajoImpresionDto, IDispositivoActual)
 
-Trabajo de impresión (021): un ticket de un pedido confirmado para una estación (`TrabajoImpresion`; uno por pedido y estación). Estados `Pendiente`,
+Trabajo de impresión (021): un ticket de un pedido confirmado para una estación (`TrabajoImpresion`; un original por pedido y estación). Estados `Pendiente`,
 `Enviado`, `Impreso` y `Fallido`; guarda `intentos`, el dispositivo que lo reclamó y la hora del reclamo. El teléfono lo ve en
 `GET api/r/{slug}/s/{sucursal}/impresion/trabajos` (`ImpresionController`, esquema de autenticación `Dispositivo` con la cabecera
 `X-Codigo-Dispositivo`) como `TrabajoImpresionDto { id, pedidoId, numeroOrden, estacion, estado, intentos }`, sólo los disponibles de sus estaciones
@@ -918,13 +918,40 @@ resultado se informa con `POST …/{id}/resultado` `{ "impreso": true|false }` (
 teléfono, 409 "El trabajo no está reclamado por este dispositivo.". El dispositivo autenticado llega a Application por `IDispositivoActual` (id,
 estaciones y ancho, de los claims `dispositivo_id`, `estaciones` y `ancho` (ancho del papel, 022)).
 
+Reimpresión (030): un trabajo nuevo que repite el ticket de un pedido para una sola estación (`Mostrador` o `Cocina`), creado a pedido de un usuario con
+`TrabajoImpresion.CrearReimpresion`; nace `Pendiente` y sin intentos. `EsReimpresion` lo distingue del original y `SolicitadoPorUsuarioId` guarda quién lo
+pidió (nulo en el original). `EstaEsperando` es cierto en un trabajo `Pendiente` o `Enviado` (con el reclamo vigente o vencido) y falso en `Fallido`,
+`Impreso` y `Descartado`.
+
+Persistencia (030, migración `ReimpresionTickets`): `trabajos_impresion` gana `es_reimpresion` (`false` por omisión) y `solicitado_por_usuario_id` (nulo
+en el original; sin clave foránea). Dos índices únicos parciales sobre `(pedido_id, estacion)`: `ix_trabajos_impresion_pedido_estacion`
+(`es_reimpresion = false`: un solo original) e `ix_trabajos_impresion_pedido_estacion_esperando` (`estado IN ('Pendiente','Enviado','Fallido')`: un solo
+trabajo sin terminar, sea original o reimpresión). `ITrabajoImpresionRepository.ListarPorPedidoAsync(pedidoId, estacion)` devuelve, con seguimiento, todos
+los trabajos de ese pedido y estación en la sucursal del contexto. `TrabajoEsperandoException` (Application): `GuardarCambiosAsync` la lanza cuando el
+guardado choca con el índice de espera (dos peticiones a la vez).
+
+Comando de reimpresión (030, `Features/Tablero/Reimpresion`): `ReimprimirTicketCommand(PedidoId, Estacion)` → `ReimpresionDto(TrabajoId, PedidoId,
+Estacion)`. `ReimprimirTicketValidator` exige una estación, sólo `Mostrador` o sólo `Cocina` (400 en `estacion`). `ReimprimirTicketHandler` comprueba en
+orden: pedido del contexto (404), rol (un cocinero sólo `Cocina`, 403), estado `Confirmada`, `EnPreparacion` o `ListaParaEntrega`, impresora activa que
+atienda la estación, trabajo `Fallido` y trabajo esperando (409 los tres); luego crea, guarda, registra «Reimpresión solicitada» (sólo ids) y avisa a los
+teléfonos (un fallo del aviso no cambia la respuesta). Textos en `MensajesReimpresion`: `NoReimprimible` («Este pedido ya no se puede reimprimir»),
+`Esperando` («Ya hay un ticket de {estación} esperando impresión», también si dos peticiones chocan al guardar), `Fallido` («El ticket de {estación} falló:
+reintenta desde el teléfono de impresión») y `SinImpresora` («No hay una impresora activa para {estación} en esta sucursal»).
+`ReimpresionNoPermitidaException` (Application): pedido en un estado no reimprimible (400, «Solicitud inválida» en `FiltroExcepciones`).
+
+`ReimpresionPeticion(Estacion)` (WebApi, `TableroController`): cuerpo de `POST …/tablero/pedidos/{id}/reimpresion`. `Estacion` llega como texto y
+`EstacionComoEnum()` lo traduce: ausente o vacío → nulo; `Mostrador` o `Cocina` exactos → esa estación; cualquier otro → valor fuera del enum que el
+validador rechaza con 400 en `estacion`.
+
 ## Ticket / ESC/POS / Página de códigos / Trabajo descartado (GeneradorTicket, CodificadorEscPos, TrabajoReclamadoDto)
 
-Ticket (022): el comprobante impreso de un trabajo de impresión para una estación. `GeneradorTicket.Armar(pedido, sucursal, estacion, ancho)` lo arma como
+Ticket (022): el comprobante impreso de un trabajo de impresión para una estación. `GeneradorTicket.Armar(pedido, sucursal, estacion, ancho, reimpresionEn)` lo arma como
 `Ticket` (renglones con alineación y estilo) y `ComoTexto()` lo muestra como texto. El de `Mostrador` lleva precios, `TOTAL`, `IVA incluido: $X` (IVA =
 total × 16/116 redondeado a 2 decimales, `TasaIva`) y `Pago al recoger en caja`; el de `Cocina` no lleva `$` ni totales. Cabecera con sucursal, estación y
 `ORDEN #<número>`, canal (`Web`/`WhatsApp`) y fecha local de la sucursal `dd/MM/yyyy HH:mm`, y `Cliente: <nombre>`. Ancho de 32 columnas en 58 mm y 48 en
 80 mm; los textos largos continúan con sangría de 2 espacios. Sólo se genera al reclamar el trabajo: no se guarda ni se escribe en logs (Art. 1.5).
+En una reimpresión (030), el reclamo pasa en `reimpresionEn` el `CreadoEn` del trabajo y el ticket lleva, centrada justo bajo la estación, la línea
+`REIMPRESIÓN dd/MM/yyyy HH:mm` en la zona de la sucursal; con `reimpresionEn` nulo (el original) no la lleva.
 
 ESC/POS: protocolo de comandos de las impresoras térmicas de tickets. `CodificadorEscPos.Codificar(ticket)` produce los bytes que el teléfono envía tal
 cual: inicio `1B 40` (inicializar) y `1B 74 13` (página CP858), alineación `1B 61`, doble tamaño `1D 21`, cada renglón terminado en `0A` y corte final

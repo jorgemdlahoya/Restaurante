@@ -376,16 +376,28 @@ fallo de una vuelta se registra y no lo detiene).
 - **Estación**: `Mostrador` o `Cocina` (`EstacionImpresion`); una impresora atiende una o ambas y el JSON las lista siempre en ese orden.
 - **Código de vinculación**: 32 bytes aleatorios en base64url sin relleno (43 caracteres); sólo se guarda su huella SHA-256 hexadecimal minúscula (64).
   Se devuelve en claro (`ImpresoraConCodigoDto.codigoVinculacion`) sólo al crear y al regenerar; `GET` y `PUT` nunca lo incluyen; nunca en logs.
-- **Trabajo de impresión** (021/RF-10 a RF-18): ticket de un pedido confirmado para una estación (`TrabajoImpresion`, uno por pedido y estación):
-  `Pendiente` → `Enviado` → `Impreso` o `Fallido` (vuelve a estar disponible), con `intentos`. El teléfono lista los disponibles de sus estaciones en
+- **Trabajo de impresión** (021/RF-10 a RF-18): ticket de un pedido confirmado para una estación (`TrabajoImpresion`, un original por pedido y estación; además puede haber
+  reimpresiones (030)):
+  `Pendiente` → `Enviado` → `Impreso` o `Fallido` (vuelve a estar disponible), o `Descartado` (pedido cancelado), con `intentos`. El teléfono lista los disponibles de sus estaciones en
   `GET api/r/{slug}/s/{sucursal}/impresion/trabajos` (`TrabajoImpresionDto { id, pedidoId, numeroOrden, estacion, estado, intentos }`), autenticado sólo con
   la cabecera `X-Codigo-Dispositivo` (esquema `Dispositivo`; si no, 401 "Dispositivo no autorizado"); trabajo de otra sucursal o estación ajena → 404.
 - **Reclamo**: `POST …/trabajos/{id}/reclamo` deja el trabajo `Enviado` a nombre del teléfono durante `VigenciaReclamo` (2 min) y suma un intento;
   repetido → igual; de otro vigente, impreso o perdido por concurrencia → 409 "El trabajo ya lo tomó otro dispositivo.". `POST …/{id}/resultado`
   `{ impreso }` → `Impreso`/`Fallido`; sin reclamo propio → 409 "El trabajo no está reclamado por este dispositivo.".
+- **Reimpresión** (030): un trabajo de impresión nuevo que repite el ticket de un pedido para una sola estación, marcado `EsReimpresion` y con
+  `SolicitadoPorUsuarioId` (quién la pidió). `EstaEsperando` es cierto en `Pendiente` o `Enviado` (reclamo vigente o vencido) y falso en `Fallido`,
+  `Impreso` y `Descartado`. La base admite un solo original y un solo trabajo `Pendiente`, `Enviado` o `Fallido` por pedido y estación (columnas
+  `es_reimpresion` y `solicitado_por_usuario_id`; índices parciales `ix_trabajos_impresion_pedido_estacion` e
+  `ix_trabajos_impresion_pedido_estacion_esperando`; el choque con este último es `TrabajoEsperandoException`).
+  Sólo se pide de un pedido `Confirmada`, `EnPreparacion` o `ListaParaEntrega`, con una impresora activa para la estación; el cocinero sólo la de Cocina.
+  API: `POST …/tablero/pedidos/{id}/reimpresion` `{ "estacion": "Mostrador" | "Cocina" }` (administradores, cajero y cocinero; sin token 401) →
+  `{ trabajoId, pedidoId, estacion }`. Errores: 400 en `estacion` (ausente o desconocida); 400 `Este pedido ya no se puede reimprimir`; 403 cocinero
+  pidiendo `Mostrador`; 404 `Pedido no encontrado`; 409 `No hay una impresora activa para {estación} en esta sucursal`, `El ticket de {estación} falló:
+  reintenta desde el teléfono de impresión` o `Ya hay un ticket de {estación} esperando impresión`.
 - **Ticket** (022/RF-01 a RF-10): comprobante de un trabajo de impresión para una estación, armado por `GeneradorTicket` al reclamar (no se guarda ni se
   registra, Art. 1.5). Mostrador: cuenta con precios, `TOTAL`, `IVA incluido: $X` (total × 16/116, 2 decimales) y `Pago al recoger en caja`; Cocina: sin `$`.
-  Cabecera con sucursal, estación, `ORDEN #N`, canal, fecha local `dd/MM/yyyy HH:mm` y `Cliente: <nombre>`. 32 columnas en 58 mm, 48 en 80 mm.
+  Cabecera con sucursal, estación, `ORDEN #N`, canal, fecha local `dd/MM/yyyy HH:mm` y `Cliente: <nombre>`. En una reimpresión (030/RF-18) lleva además, centrada justo bajo la
+  estación, `REIMPRESIÓN dd/MM/yyyy HH:mm` (hora en que se pidió, en la zona de la sucursal). 32 columnas en 58 mm, 48 en 80 mm.
 - **ESC/POS**: comandos de las impresoras térmicas. `CodificadorEscPos` emite `1B 40` + `1B 74 13` al inicio, `0A` por renglón y `1D 56 42 03` al final;
   el reclamo los devuelve en `TrabajoReclamadoDto.ticket` (base64 estándar).
 - **Página de códigos**: tabla byte → carácter de la impresora; el ticket usa CP858 (igual que ASCII en 0x20–0x7E). Lo no representable sale como un `?`

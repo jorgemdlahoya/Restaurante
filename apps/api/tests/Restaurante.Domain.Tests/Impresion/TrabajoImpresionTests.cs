@@ -261,4 +261,98 @@ public class TrabajoImpresionTests
         Assert.Equal("El pedido de este trabajo fue cancelado.", PedidoCanceladoException.Mensaje);
         Assert.Equal(PedidoCanceladoException.Mensaje, new PedidoCanceladoException().Message);
     }
+
+    [Fact(DisplayName = "030/RF-01: CrearReimpresion deja el trabajo Pendiente, de ese pedido y estación, con Intentos 0")]
+    public void ReimpresionNacePendiente()
+    {
+        var pedido = UnPedido();
+
+        var t = TrabajoImpresion.CrearReimpresion(pedido, EstacionImpresion.Mostrador, Guid.NewGuid(), Ahora);
+
+        Assert.NotEqual(Guid.Empty, t.Id);
+        Assert.Equal(pedido.Id, t.PedidoId);
+        Assert.Equal(pedido.Numero, t.NumeroOrden);
+        Assert.Equal(pedido.RestauranteId, t.RestauranteId);
+        Assert.Equal(pedido.SucursalId, t.SucursalId);
+        Assert.Equal(EstacionImpresion.Mostrador, t.Estacion);
+        Assert.Equal(EstadoTrabajoImpresion.Pendiente, t.Estado);
+        Assert.Equal(0, t.Intentos);
+        Assert.Equal(Ahora, t.CreadoEn);
+    }
+
+    [Fact(DisplayName = "030/RF-10: el original y la reimpresión del mismo pedido y estación se distinguen por EsReimpresion y empiezan Pendiente")]
+    public void OriginalYReimpresionSeDistinguen()
+    {
+        var pedido = UnPedido();
+
+        var original = TrabajoImpresion.Crear(pedido, EstacionImpresion.Cocina, Ahora);
+        var reimpresion = TrabajoImpresion.CrearReimpresion(pedido, EstacionImpresion.Cocina, Guid.NewGuid(), Ahora);
+
+        Assert.Equal(original.PedidoId, reimpresion.PedidoId);
+        Assert.Equal(original.Estacion, reimpresion.Estacion);
+        Assert.False(original.EsReimpresion);
+        Assert.True(reimpresion.EsReimpresion);
+        Assert.Equal(EstadoTrabajoImpresion.Pendiente, original.Estado);
+        Assert.Equal(EstadoTrabajoImpresion.Pendiente, reimpresion.Estado);
+        Assert.True(original.EstaEsperando());
+        Assert.True(reimpresion.EstaEsperando());
+        Assert.NotEqual(original.Id, reimpresion.Id);
+    }
+
+    [Fact(DisplayName = "030/RF-20: CrearReimpresion marca EsReimpresion y guarda SolicitadoPorUsuarioId; Crear deja false y null")]
+    public void ReimpresionGuardaQuienLaPidio()
+    {
+        var usuario = Guid.NewGuid();
+
+        var reimpresion = TrabajoImpresion.CrearReimpresion(UnPedido(), EstacionImpresion.Cocina, usuario, Ahora);
+        var original = Nuevo();
+
+        Assert.True(reimpresion.EsReimpresion);
+        Assert.Equal(usuario, reimpresion.SolicitadoPorUsuarioId);
+        Assert.False(original.EsReimpresion);
+        Assert.Null(original.SolicitadoPorUsuarioId);
+    }
+
+    [Theory(DisplayName = "030/RF-01: CrearReimpresion rechaza Ninguna y estaciones combinadas")]
+    [InlineData(EstacionImpresion.Ninguna)]
+    [InlineData(EstacionImpresion.Mostrador | EstacionImpresion.Cocina)]
+    public void ReimpresionRechazaEstacionNoUnica(EstacionImpresion estacion)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => TrabajoImpresion.CrearReimpresion(UnPedido(), estacion, Guid.NewGuid(), Ahora));
+    }
+
+    [Fact(DisplayName = "030/RF-05: EstaEsperando es cierto en Pendiente y en Enviado con el reclamo vigente y vencido")]
+    public void EsperandoEnPendienteOEnviado()
+    {
+        var t = Nuevo();
+        Assert.True(t.EstaEsperando());
+
+        t.Reclamar(Guid.NewGuid(), Ahora);
+        Assert.False(t.EstaDisponible(Ahora));
+        Assert.True(t.EstaEsperando());
+
+        Assert.True(t.EstaDisponible(Ahora + TrabajoImpresion.VigenciaReclamo + TimeSpan.FromSeconds(1)));
+        Assert.True(t.EstaEsperando());
+    }
+
+    [Fact(DisplayName = "030/RF-06: EstaEsperando es falso en Fallido, Impreso y Descartado")]
+    public void NoEsperandoEnFallidoImpresoODescartado()
+    {
+        var dispositivo = Guid.NewGuid();
+        var fallido = Nuevo();
+        fallido.Reclamar(dispositivo, Ahora);
+        fallido.InformarResultado(dispositivo, false, Ahora.AddSeconds(1));
+
+        var impreso = Nuevo();
+        impreso.Reclamar(dispositivo, Ahora);
+        impreso.InformarResultado(dispositivo, true, Ahora.AddSeconds(1));
+
+        var descartado = Nuevo();
+        descartado.Descartar(Ahora);
+
+        Assert.False(fallido.EstaEsperando());
+        Assert.False(impreso.EstaEsperando());
+        Assert.False(descartado.EstaEsperando());
+    }
 }

@@ -53,3 +53,15 @@ export function mensajeDeAccion(error: unknown): string {
   if (error instanceof ErrorApi && error.estado !== 403) return error.detalle ?? error.titulo;
   return mensajeDeError(error, 'No se pudo completar la acción. Inténtalo de nuevo.');
 }
+
+/** Genérico de una reimpresión fallida (030/RF-13). */
+export const ERROR_REIMPRESION = 'No se pudo reimprimir el ticket.';
+
+/** Aviso de reimpresión aceptada (030/RF-12). */
+export const avisoReimpresion = (estacion: string) => `Reimpresión enviada a ${estacion}`;
+
+/** Mensaje de una reimpresión fallida: el `detail` del servidor o el genérico (030/RF-13). */
+export function mensajeDeReimpresion(error: unknown): string {
+  if (error instanceof ErrorApi && error.estado !== 403) return error.detalle || ERROR_REIMPRESION;
+  return mensajeDeError(error, ERROR_REIMPRESION);
+}

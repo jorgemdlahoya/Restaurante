@@ -1,5 +1,7 @@
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { formatearPrecio } from '../menu/precio';
-import type { PedidoCaja as Pedido } from './apiTablero';
+import type { EstacionReimpresion, PedidoCaja as Pedido } from './apiTablero';
+import { DialogoReimpresion, enfocarTarjeta } from './DialogoReimpresion';
 import estilos from './PedidoCaja.module.css';
 import { horaEnZona, NOMBRES_CANAL, NOMBRES_ESTADO } from './presentacion';
 
@@ -11,15 +13,38 @@ type Props = {
   zonaHoraria: string;
   ocupado: boolean;
   error?: string;
+  /** Reimpresión aceptada para este pedido (030/RF-12). */
+  aviso?: string;
   /** Abre la confirmación de cobro (RF-16). */
   onCobrar: () => void;
   onEntregar: () => void;
   /** Abre el diálogo de cancelación (018/RF-01, RF-02). */
   onCancelar: () => void;
+  /** Reimprime el ticket de la estación elegida en «¿Qué ticket reimprimir?» (030/RF-11). */
+  onReimprimir: (estacion: EstacionReimpresion) => void;
 };
 
-/** Un pedido en la vista Caja (017/RF-12, RF-16, RF-17; 018/RF-01; 020/RF-07). */
-export function PedidoCaja({ pedido, zonaHoraria, ocupado, error, onCobrar, onEntregar, onCancelar }: Props) {
+/** Un pedido en la vista Caja (017/RF-12, RF-16, RF-17; 018/RF-01; 020/RF-07; 030/RF-11, RF-12, RF-14). */
+export function PedidoCaja({
+  pedido,
+  zonaHoraria,
+  ocupado,
+  error,
+  aviso,
+  onCobrar,
+  onEntregar,
+  onCancelar,
+  onReimprimir,
+}: Props) {
+  const [preguntando, setPreguntando] = useState(false);
+  const cerrarPregunta = useCallback(() => setPreguntando(false), []);
+  // `ocupado` llega después de cerrar el diálogo: si el foco ya volvió a «Reimprimir», al deshabilitarse pasa a la
+  // tarjeta (030/RF-14).
+  const botonReimprimir = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const boton = botonReimprimir.current;
+    if (ocupado && boton && document.activeElement === boton) enfocarTarjeta(boton);
+  }, [ocupado]);
   const lista = pedido.estado === 'ListaParaEntrega';
   const cancelable = pedido.estado === 'Confirmada' || pedido.estado === 'EnPreparacion';
   const idAviso = `cobra-antes-${pedido.id}`;
@@ -42,6 +67,11 @@ export function PedidoCaja({ pedido, zonaHoraria, ocupado, error, onCobrar, onEn
       {lista && pedido.avisoListaFallido && (
         <p role="status" className={estilos.avisoVocear}>
           {AVISO_VOCEAR}
+        </p>
+      )}
+      {aviso && (
+        <p role="status" className={estilos.avisoReimpresion}>
+          {aviso}
         </p>
       )}
       {error && (
@@ -71,11 +101,29 @@ export function PedidoCaja({ pedido, zonaHoraria, ocupado, error, onCobrar, onEn
             Cancelar
           </button>
         )}
+        <button
+          ref={botonReimprimir}
+          type="button"
+          className={estilos.reimprimir}
+          disabled={ocupado}
+          onClick={() => setPreguntando(true)}
+        >
+          Reimprimir
+        </button>
       </div>
       {lista && !pedido.pagado && (
         <p id={idAviso} className={estilos.aviso}>
           {AVISO_COBRA_ANTES}
         </p>
+      )}
+      {preguntando && (
+        <DialogoReimpresion
+          onCerrar={cerrarPregunta}
+          onElegir={(estacion) => {
+            setPreguntando(false);
+            onReimprimir(estacion);
+          }}
+        />
       )}
     </article>
   );

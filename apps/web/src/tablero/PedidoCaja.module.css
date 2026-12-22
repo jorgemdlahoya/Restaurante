@@ -105,7 +105,29 @@
   cursor: pointer;
 }
 
+/* Reimprimir un ticket (030/RF-11): acción secundaria, con el color principal. */
+.reimprimir {
+  flex: 1 1 8rem;
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--color-principal);
+  border-radius: 0.5rem;
+  background: var(--color-fondo);
+  color: var(--color-principal);
+  cursor: pointer;
+}
+
+/* Reimpresión aceptada (030/RF-12). */
+.avisoReimpresion {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-principal);
+}
+
 .accion:disabled,
+.reimprimir:disabled,
 .cancelar:disabled {
   opacity: 0.5;
   cursor: not-allowed;

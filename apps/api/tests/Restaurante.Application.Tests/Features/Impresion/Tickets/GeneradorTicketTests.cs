@@ -243,6 +243,68 @@ public class GeneradorTicketTests
         Assert.DoesNotContain("$", textoCocina);
     }
 
+    /// <summary>2026-12-22 19:50 en America/Mexico_City, ya día 23 en UTC.</summary>
+    private static readonly DateTimeOffset Reimpreso = new(2026, 12, 23, 1, 50, 0, TimeSpan.Zero);
+
+    private static void AssertLeyendaDespuesDe(Ticket ticket, string estacion, string leyenda)
+    {
+        var renglones = ticket.Renglones.ToList();
+        var indice = renglones.FindIndex(r => r.Texto == estacion) + 1;
+
+        Assert.True(indice > 0);
+        Assert.Equal(leyenda, renglones[indice].Texto);
+        Assert.Equal(AlineacionRenglon.Centro, renglones[indice].Alineacion);
+        Assert.Single(renglones, r => r.Texto.StartsWith("REIMPRESI", StringComparison.Ordinal));
+    }
+
+    [Fact(DisplayName = "030/RF-18: con reimpresionEn la línea REIMPRESIÓN 22/12/2026 19:50 va centrada justo después de COCINA")]
+    public void Reimpresion_en_Cocina_58()
+    {
+        var ticket = GeneradorTicket.Armar(
+            PedidoReferencia(), Sucursal, EstacionImpresion.Cocina, AnchoPapel.Mm58, Reimpreso);
+
+        AssertLeyendaDespuesDe(ticket, "COCINA", "REIMPRESIÓN 22/12/2026 19:50");
+    }
+
+    [Fact(DisplayName = "030/RF-18: la misma línea en Mostrador de 80 mm, justo después de MOSTRADOR")]
+    public void Reimpresion_en_Mostrador_80()
+    {
+        var ticket = GeneradorTicket.Armar(
+            PedidoReferencia(), Sucursal, EstacionImpresion.Mostrador, AnchoPapel.Mm80, Reimpreso);
+
+        AssertLeyendaDespuesDe(ticket, "MOSTRADOR", "REIMPRESIÓN 22/12/2026 19:50");
+    }
+
+    [Fact(DisplayName = "030/RF-18: la hora es la de la reimpresión, no la del pedido")]
+    public void Reimpresion_usa_su_propia_hora()
+    {
+        var pedido = Armado([Linea("Taco", "Regular", 20m, 1)], creado: Reimpreso.AddDays(-1).AddHours(-2));
+
+        var ticket = GeneradorTicket.Armar(pedido, Sucursal, EstacionImpresion.Cocina, AnchoPapel.Mm58, Reimpreso);
+
+        AssertLeyendaDespuesDe(ticket, "COCINA", "REIMPRESIÓN 22/12/2026 19:50");
+        Assert.Contains(ticket.Renglones, r => r.Texto == "Web · 21/12/2026 17:50");
+    }
+
+    [Theory(DisplayName = "030/RF-19: sin reimpresionEn los renglones son idénticos a los de hoy")]
+    [InlineData(AnchoPapel.Mm58, EstacionImpresion.Mostrador)]
+    [InlineData(AnchoPapel.Mm58, EstacionImpresion.Cocina)]
+    [InlineData(AnchoPapel.Mm80, EstacionImpresion.Mostrador)]
+    [InlineData(AnchoPapel.Mm80, EstacionImpresion.Cocina)]
+    public void Original_sin_leyenda(AnchoPapel ancho, EstacionImpresion estacion)
+    {
+        var pedido = PedidoReferencia();
+
+        var hoy = GeneradorTicket.Armar(pedido, Sucursal, estacion, ancho).Renglones;
+        var original = GeneradorTicket.Armar(pedido, Sucursal, estacion, ancho, reimpresionEn: null).Renglones;
+        var reimpresion = GeneradorTicket.Armar(pedido, Sucursal, estacion, ancho, Reimpreso).Renglones;
+
+        Assert.Equal(hoy, original);
+        Assert.DoesNotContain(original, r => r.Texto.StartsWith("REIMPRESI", StringComparison.Ordinal));
+        // La leyenda es la única diferencia con la reimpresión.
+        Assert.Equal(original, reimpresion.Where(r => !r.Texto.StartsWith("REIMPRESI", StringComparison.Ordinal)));
+    }
+
     [Theory(DisplayName = "022/RNF-03: armar y codificar dos veces el mismo pedido da los mismos bytes")]
     [InlineData(AnchoPapel.Mm58, EstacionImpresion.Mostrador)]
     [InlineData(AnchoPapel.Mm58, EstacionImpresion.Cocina)]

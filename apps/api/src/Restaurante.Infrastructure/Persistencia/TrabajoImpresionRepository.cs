@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Domain.Impresion;
@@ -34,6 +35,13 @@ public sealed class TrabajoImpresionRepository(RestauranteDbContext contexto) : 
     public Task<TrabajoImpresion?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
         contexto.TrabajosImpresion.FirstOrDefaultAsync(t => t.Id == id, ct);
 
+    public async Task<IReadOnlyList<TrabajoImpresion>> ListarPorPedidoAsync(
+        Guid pedidoId, EstacionImpresion estacion, CancellationToken ct) =>
+        await contexto.TrabajosImpresion
+            .Where(t => t.PedidoId == pedidoId && t.Estacion == estacion)
+            .OrderBy(t => t.CreadoEn).ThenBy(t => t.Id)
+            .ToListAsync(ct);
+
     public void Agregar(TrabajoImpresion trabajo) => contexto.TrabajosImpresion.Add(trabajo);
 
     public async Task GuardarCambiosAsync(CancellationToken ct)
@@ -45,6 +53,15 @@ public sealed class TrabajoImpresionRepository(RestauranteDbContext contexto) : 
         catch (DbUpdateConcurrencyException ex)
         {
             throw new ConflictoConcurrenciaException(ex);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: TrabajoImpresionConfiguration.IndicePedidoEstacionEsperando
+        })
+        {
+            // Otra petición guardó antes un trabajo del mismo pedido y estación (030/RF-09).
+            throw new TrabajoEsperandoException(ex);
         }
     }
 }

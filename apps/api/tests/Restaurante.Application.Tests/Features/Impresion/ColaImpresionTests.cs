@@ -266,6 +266,36 @@ public class ColaImpresionTests
         Assert.Null(trabajo.DispositivoId);
     }
 
+    /// <summary>El ticket va en CP858: «Ó» es un byte no ASCII, así que se busca sólo «REIMPRESI».</summary>
+    private static bool TieneLeyendaDeReimpresion(TrabajoReclamadoDto dto) =>
+        Bytes(dto).AsSpan().IndexOf("REIMPRESI"u8) >= 0;
+
+    [Fact(DisplayName = "030/RF-18: reclamar un trabajo de reimpresión devuelve un ticket que contiene REIMPRESI")]
+    public async Task Reclamar_reimpresion_lleva_la_leyenda()
+    {
+        var original = Trabajo(EstacionImpresion.Cocina, Ahora.AddHours(-1));
+        var pedido = _almacen.Pedidos.Single(p => p.Id == original.PedidoId);
+        var reimpresion = TrabajoImpresion.CrearReimpresion(
+            pedido, EstacionImpresion.Cocina, Guid.NewGuid(), Ahora.AddMinutes(-1));
+        _trabajos.Agregar(reimpresion);
+
+        var dto = await ReclamarAsync(reimpresion.Id);
+
+        Assert.True(TieneLeyendaDeReimpresion(dto));
+        // Hora de la reimpresión (12:59 UTC = 06:59 en la sucursal), no la del pedido ni la del reclamo.
+        Assert.True(Bytes(dto).AsSpan().IndexOf("10/12/2026 06:59"u8) >= 0);
+    }
+
+    [Fact(DisplayName = "030/RF-19: reclamar el original no la contiene")]
+    public async Task Reclamar_original_sin_leyenda()
+    {
+        var original = Trabajo(EstacionImpresion.Cocina, Ahora.AddMinutes(-1));
+
+        var dto = await ReclamarAsync(original.Id);
+
+        Assert.False(TieneLeyendaDeReimpresion(dto));
+    }
+
     private sealed class DispositivoFalso(Guid id, EstacionImpresion estaciones) : IDispositivoActual
     {
         public Guid Id { get; } = id;
@@ -282,6 +312,10 @@ public class ColaImpresionTests
             interno.ListarPorEstacionesAsync(estaciones, ct);
 
         public Task<TrabajoImpresion?> ObtenerPorIdAsync(Guid id, CancellationToken ct) => interno.ObtenerPorIdAsync(id, ct);
+
+        public Task<IReadOnlyList<TrabajoImpresion>> ListarPorPedidoAsync(
+            Guid pedidoId, EstacionImpresion estacion, CancellationToken ct) =>
+            interno.ListarPorPedidoAsync(pedidoId, estacion, ct);
 
         public void Agregar(TrabajoImpresion trabajo) => interno.Agregar(trabajo);
 

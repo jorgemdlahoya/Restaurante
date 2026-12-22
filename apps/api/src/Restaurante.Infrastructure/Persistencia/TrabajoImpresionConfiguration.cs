@@ -10,6 +10,7 @@ namespace Restaurante.Infrastructure.Persistencia;
 public sealed class TrabajoImpresionConfiguration : IEntityTypeConfiguration<TrabajoImpresion>
 {
     public const string IndicePedidoEstacion = "ix_trabajos_impresion_pedido_estacion";
+    public const string IndicePedidoEstacionEsperando = "ix_trabajos_impresion_pedido_estacion_esperando";
 
     public void Configure(EntityTypeBuilder<TrabajoImpresion> builder)
     {
@@ -32,10 +33,19 @@ public sealed class TrabajoImpresionConfiguration : IEntityTypeConfiguration<Tra
         builder.Property(t => t.ReclamadoEn).HasColumnName("reclamado_en");
         builder.Property(t => t.CreadoEn).HasColumnName("creado_en").IsRequired();
         builder.Property(t => t.ActualizadoEn).HasColumnName("actualizado_en").IsRequired();
+        builder.Property(t => t.EsReimpresion).HasColumnName("es_reimpresion").HasDefaultValue(false).IsRequired();
+        // Sin clave foránea: es un dato de auditoría (030/RF-20).
+        builder.Property(t => t.SolicitadoPorUsuarioId).HasColumnName("solicitado_por_usuario_id");
         // 021/RF-16, RNF-01: el reclamo concurrente se resuelve con concurrencia optimista sobre xmin.
         builder.Property<uint>("xmin").IsRowVersion();
 
-        builder.HasIndex(t => new { t.PedidoId, t.Estacion }).IsUnique().HasDatabaseName(IndicePedidoEstacion);
+        // Dos índices sobre las mismas columnas: sólo se distinguen si cada uno lleva nombre de modelo.
+        // 030/RF-10: un único original por pedido y estación; las reimpresiones no cuentan.
+        builder.HasIndex(t => new { t.PedidoId, t.Estacion }, IndicePedidoEstacion).IsUnique()
+            .HasFilter("es_reimpresion = false").HasDatabaseName(IndicePedidoEstacion);
+        // 030/RF-09: como mucho un trabajo sin terminar por pedido y estación, aunque lleguen dos peticiones a la vez.
+        builder.HasIndex(t => new { t.PedidoId, t.Estacion }, IndicePedidoEstacionEsperando).IsUnique()
+            .HasFilter("estado IN ('Pendiente', 'Enviado', 'Fallido')").HasDatabaseName(IndicePedidoEstacionEsperando);
         builder.HasIndex(t => new { t.SucursalId, t.Estado, t.CreadoEn }).HasDatabaseName("ix_trabajos_impresion_sucursal_estado");
     }
 }

@@ -25,8 +25,13 @@ function pedido(parcial: Partial<PedidoCocina> = {}): PedidoCocina {
   };
 }
 
-function dibujar(p: PedidoCocina, ahora = Date.parse(CREADO) + 12 * 60_000 + 30_000, extra: { error?: string; ocupado?: boolean } = {}) {
+function dibujar(
+  p: PedidoCocina,
+  ahora = Date.parse(CREADO) + 12 * 60_000 + 30_000,
+  extra: { error?: string; ocupado?: boolean; aviso?: string } = {},
+) {
   const onAccion = vi.fn();
+  const onReimprimir = vi.fn();
   render(
     <TarjetaCocina
       pedido={p}
@@ -34,11 +39,39 @@ function dibujar(p: PedidoCocina, ahora = Date.parse(CREADO) + 12 * 60_000 + 30_
       ahora={ahora}
       ocupado={extra.ocupado ?? false}
       error={extra.error}
+      aviso={extra.aviso}
       onAccion={onAccion}
+      onReimprimir={onReimprimir}
     />,
   );
-  return { onAccion, tarjeta: screen.getByRole('article', { name: 'Pedido #41' }) };
+  return { onAccion, onReimprimir, tarjeta: screen.getByRole('article', { name: 'Pedido #41' }) };
 }
+
+describe('TarjetaCocina: reimpresión (030)', () => {
+  it.each(['Confirmada', 'EnPreparacion'] as const)(
+    '030/RF-17: Reimprimir en TarjetaCocina llama a onReimprimir sin mostrar ninguna pregunta (estado %s)',
+    async (estado) => {
+      const { onReimprimir, onAccion } = dibujar(pedido({ estado }));
+      await userEvent.click(screen.getByRole('button', { name: 'Reimprimir' }));
+      expect(onReimprimir).toHaveBeenCalledTimes(1);
+      expect(onAccion).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByText('¿Qué ticket reimprimir?')).toBeNull();
+    },
+  );
+
+  it('030/RF-12: con aviso, la tarjeta muestra «Reimpresión enviada a Cocina» con role="status"', () => {
+    const { tarjeta } = dibujar(pedido(), undefined, { aviso: 'Reimpresión enviada a Cocina' });
+    const aviso = screen.getByRole('status');
+    expect(aviso).toHaveTextContent('Reimpresión enviada a Cocina');
+    expect(tarjeta).toContainElement(aviso);
+  });
+
+  it('030/RF-14: con ocupado, Reimprimir está desactivado', () => {
+    dibujar(pedido(), undefined, { ocupado: true });
+    expect(screen.getByRole('button', { name: 'Reimprimir' })).toBeDisabled();
+  });
+});
 
 describe('TarjetaCocina', () => {
   it('017/RF-04: muestra número, hora en la zona de la sucursal, canal, minutos, estado, líneas y opciones', () => {
