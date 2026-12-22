@@ -107,15 +107,13 @@ private class ConexionSpp(private val socket: BluetoothSocket) : ConexionImpreso
     /** Hay un ticket enviado y conviene esperar antes de cerrar. */
     @Volatile private var pendienteDeSalir = false
 
-    override suspend fun consultarPapel(): EstadoPapel {
-        withContext(Dispatchers.IO) {
-            traducirFallos {
-                descartarRespuestasAtrasadas()
-                socket.outputStream.write(EstadoPapel.CONSULTA)
-                socket.outputStream.flush()
-            }
+    override suspend fun consultarPapel(): EstadoPapel = withContext(Dispatchers.IO) {
+        traducirFallos {
+            descartarRespuestasAtrasadas()
+            socket.outputStream.write(EstadoPapel.CONSULTA)
+            socket.outputStream.flush()
+            EstadoPapel.desdeRespuesta(leerByte())
         }
-        return withContext(Dispatchers.IO) { EstadoPapel.desdeRespuesta(leerByte()) }
     }
 
     override suspend fun enviar(bytes: ByteArray) {
@@ -141,37 +139,30 @@ private class ConexionSpp(private val socket: BluetoothSocket) : ConexionImpreso
         socket.cerrarSinError()
     }
 
-    /** `null` si no llega nada en el plazo, o si no se puede leer: el papel queda como desconocido. */
-    private suspend fun leerByte(): Byte? = try {
+    /** `null` sólo si no llega nada en el plazo. Un enlace roto lanza [IOException]. */
+    private suspend fun leerByte(): Byte? {
         val limite = System.nanoTime() + ESPERA_RESPUESTA_NS
         val entrada = socket.inputStream
-        var respuesta: Byte? = null
-        while (respuesta == null && System.nanoTime() < limite) {
+        while (System.nanoTime() < limite) {
             if (entrada.available() > 0) {
-                respuesta = entrada.read().takeIf { it >= 0 }?.toByte()
-            } else {
-                delay(PAUSA_SONDEO_MS)
+                val leido = entrada.read()
+                if (leido < 0) throw IOException()
+                return leido.toByte()
             }
+            delay(PAUSA_SONDEO_MS)
         }
-        respuesta
-    } catch (e: IOException) {
-        Log.w(ETIQUETA, "sin respuesta del papel (${e.javaClass.simpleName})")
-        null
+        return null
     }
 
     /** Una respuesta que llegó tarde a la consulta anterior no debe contestar a esta. */
     private fun descartarRespuestasAtrasadas() {
-        try {
-            val entrada = socket.inputStream
-            while (entrada.available() > 0) {
-                if (entrada.read() < 0) break
-            }
-        } catch (e: IOException) {
-            // Si la conexión está rota, lo dirá la escritura.
+        val entrada = socket.inputStream
+        while (entrada.available() > 0) {
+            if (entrada.read() < 0) throw IOException()
         }
     }
 
-    private inline fun traducirFallos(bloque: () -> Unit) {
+    private inline fun <T> traducirFallos(bloque: () -> T): T =
         try {
             bloque()
         } catch (e: CancellationException) {
@@ -179,10 +170,9 @@ private class ConexionSpp(private val socket: BluetoothSocket) : ConexionImpreso
         } catch (e: SecurityException) {
             throw ErrorImpresora.PermisoDenegado()
         } catch (e: Exception) {
-            Log.w(ETIQUETA, "fallo de envío (${e.javaClass.simpleName})")
+            Log.w(ETIQUETA, "fallo de E/S (${e.javaClass.simpleName})")
             throw ErrorImpresora.ErrorEnvio()
         }
-    }
 
     private companion object {
         const val PAUSA_ANTES_DE_CERRAR_MS = 200L

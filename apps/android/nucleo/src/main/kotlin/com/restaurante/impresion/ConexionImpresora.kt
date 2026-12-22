@@ -6,8 +6,9 @@ import java.io.Closeable
 interface ConexionImpresora : Closeable {
     /**
      * Pregunta por el papel. Si la impresora no responde en 1 000 ms, o la respuesta no se entiende,
-     * [EstadoPapel.Desconocido]. Sólo lanza [ErrorImpresora] si no se puede escribir la consulta
-     * ([ErrorImpresora.ErrorEnvio], o [ErrorImpresora.PermisoDenegado] si falta el permiso).
+     * [EstadoPapel.Desconocido]. Si la conexión falla al escribir la consulta o al leer la respuesta, lanza
+     * [ErrorImpresora] ([ErrorImpresora.ErrorEnvio], o [ErrorImpresora.PermisoDenegado] si falta el permiso): el
+     * trabajo queda retenido (RF-08, RF-09).
      */
     suspend fun consultarPapel(): EstadoPapel
 
