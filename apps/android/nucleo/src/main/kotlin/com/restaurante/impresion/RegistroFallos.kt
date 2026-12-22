@@ -7,6 +7,20 @@ import java.time.Clock
 import java.time.Instant
 
 /**
+ * Texto del evento en la pantalla «Registro» (RF-19): el mismo motivo puede venir de la impresora no disponible o de un
+ * ticket que falló, así que esos dos tipos llevan prefijo; el motivo de los demás ya se explica solo.
+ */
+fun EventoFallo.textoParaPantalla(): String = when (tipo) {
+    TipoEvento.ImpresoraNoDisponible -> "No disponible: $motivo"
+    TipoEvento.ErrorEnvio -> "Ticket con fallo: $motivo"
+    TipoEvento.SinPapel,
+    TipoEvento.ImpresoraLista,
+    TipoEvento.ConexionPerdida,
+    TipoEvento.ConexionRestablecida,
+    -> motivo
+}
+
+/**
  * Registro local de fallos: los últimos 200 eventos, el más reciente primero (RF-18, RF-19). Un almacén que falla no
  * lo detiene: sigue en memoria.
  */

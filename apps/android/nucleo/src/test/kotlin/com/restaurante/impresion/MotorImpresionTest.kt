@@ -210,6 +210,25 @@ class MotorImpresionTest {
     }
 
     @Test
+    @DisplayName("029/RF-17: al volver a vincular la disponibilidad empieza en «Sin comprobar» y no se anota un evento viejo")
+    fun vuelveAVincularSinEventoViejo() = runTest {
+        val m = montar("t1")
+        m.arrancarConAlarma()
+        m.sesion.desvincular()
+        m.correr()
+        val anotados = m.registroFallos.eventos.value
+        assertEquals(listOf(TipoEvento.ImpresoraNoDisponible), anotados.map { it.tipo })
+
+        // El servidor de la nueva vinculación no responde: ningún ciclo llega a abrir la impresora.
+        m.sesion.establecer(m.vinculacion.copy(servidor = "http://127.0.0.1:1"))
+        m.motor.iniciar()
+        m.correr()
+
+        assertEquals(DisponibilidadImpresora.SinComprobar, m.proc.disponibilidad.value)
+        assertEquals(anotados, m.registroFallos.eventos.value)
+    }
+
+    @Test
     @DisplayName("029/RF-01: iniciar mientras se cierra el hub anterior espera a que termine y no cierra el nuevo")
     fun iniciarDuranteUnaParada() = runTest {
         val m = montar()

@@ -1022,7 +1022,7 @@ cada cambio el bot manda el aviso y el resumen del carrito; si queda vacío, «T
 Cualquier cambio reinicia el cierre de la 025: si venía del resumen final, el cliente vuelve a tocar `Terminar pedido` y se le pide el nombre, y el `Confirmar pedido` del resumen anterior responde «Ese resumen
 ya no está vigente.». Los registros nunca llevan el teléfono, el texto del cliente ni el contenido del carrito: sólo ids.
 
-## App de impresión en segundo plano (MotorImpresion, PoliticaAlarma, RegistroFallos, DisponibilidadImpresora, EstadoPapel, TextoNotificacion)
+## App de impresión en segundo plano (DisponibilidadImpresora, EstadoAlarma, TipoEvento, EventoFallo, Textos, AvisosSistema, EstadoPapel, ConexionImpresora, AlmacenEventos, RegistroFallos, ObservadorFallos, ProgramadorComprobaciones, PoliticaAlarma, MotorImpresion, TextoNotificacion, PoliticaPantalla, ServicioImpresion)
 
 Tipos y constantes de la feature 029, en `apps/android/nucleo` (paquete `com.restaurante.impresion`).
 
@@ -1032,6 +1032,7 @@ Tipos y constantes de la feature 029, en `apps/android/nucleo` (paquete `com.res
   120 000 ms, silencio 300 000 ms).
 - `TipoEvento`: `ImpresoraNoDisponible`, `SinPapel`, `ImpresoraLista`, `ErrorEnvio`, `ConexionPerdida` y `ConexionRestablecida`.
 - `EventoFallo { instante, tipo, motivo }`: apunte del registro de fallos; `instante` en ISO-8601. Sin código, ticket ni datos de clientes. `RegistroFallos` conserva los últimos 200, el más reciente primero.
+- `EventoFallo.textoParaPantalla()`: texto del evento en la pantalla «Registro»: «No disponible: {motivo}» (`ImpresoraNoDisponible`), «Ticket con fallo: {motivo}» (`ErrorEnvio`) y el motivo tal cual en los demás.
 - `Textos.kt`: `MOTIVO_SIN_CONEXION` («Sin conexión con el servidor»), `MOTIVO_SIN_PAPEL` («Impresora sin papel»), `MOTIVO_IMPRESORA_LISTA` («Impresora lista»), `MOTIVO_CONEXION_PERDIDA` («Conexión con el servidor
   perdida»), `MOTIVO_CONEXION_RESTABLECIDA` («Conexión con el servidor restablecida»), `ticketsRetenidos(n)` («1 ticket retenido» / «N tickets retenidos»), `ticketsConFallo(n)` («1 ticket con fallo» / «N tickets con
   fallo»), `motivoImpresoraNoDisponible(n)` («Impresora no disponible: {retenidos}») y `motivoImpresoraSinPapel(n)` («Impresora sin papel: {retenidos}»).

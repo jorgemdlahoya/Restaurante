@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.restaurante.impresion.app.AppImpresion
+import com.restaurante.impresion.textoParaPantalla
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -51,7 +52,7 @@ fun Registro(app: AppImpresion, alVolver: () -> Unit) {
             items(eventos) { evento ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(fecha(evento.instante), style = MaterialTheme.typography.labelMedium)
-                    Text(evento.motivo, style = MaterialTheme.typography.bodyMedium)
+                    Text(evento.textoParaPantalla(), style = MaterialTheme.typography.bodyMedium)
                     HorizontalDivider()
                 }
             }

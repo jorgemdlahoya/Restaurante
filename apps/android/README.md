@@ -116,6 +116,12 @@ teléfono Android (8.0 o superior) y una impresora Bluetooth térmica reales:
 - [ ] **30 minutos en segundo plano** con la pantalla apagada: sigue imprimiendo. En Android 14+ el bloqueo de wifi
       de alto rendimiento puede no tener efecto con la pantalla apagada: deja el teléfono cargando y comprueba que un
       pedido hecho pasados los 30 minutos se imprime.
+- [ ] **Cierre forzado por el sistema**: sin excluir la app de la optimización de batería, provoca que el sistema
+      la detenga (p. ej. con el ahorro de energía del fabricante): el servicio vuelve solo (reaparece la
+      notificación fija) o, al abrir la app, se ve el aviso de batería.
+- [ ] **Sin poder pasar a primer plano**: cuando Android niega el primer plano al servicio (p. ej. al recrearlo en
+      segundo plano; en `adb logcat` sale «no se pudo pasar a primer plano»), el servicio se detiene limpiamente y
+      la app no se cierra con error.
 - [ ] **Registro**: la pantalla «Registro» muestra los fallos anteriores con fecha, hora y motivo.
 - [ ] **Desvincular**: desaparecen la notificación fija y la alarma.
 - [ ] **Regenerar el código**: regenéralo en el backoffice; la app vuelve a «Vincular» con el aviso de que la

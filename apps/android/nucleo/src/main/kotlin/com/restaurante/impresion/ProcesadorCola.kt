@@ -301,8 +301,12 @@ class ProcesadorCola(
         }
     }
 
-    /** Descarta lo que se sabía de los trabajos (retenidos y «Con fallo») antes de otra vinculación. */
+    /**
+     * Descarta lo que se sabía de los trabajos (retenidos y «Con fallo») y de la disponibilidad de la impresora antes de
+     * otra vinculación: así no se vuelve a anotar un fallo viejo.
+     */
     internal fun olvidarTrabajos() {
+        _disponibilidad.value = DisponibilidadImpresora.SinComprobar
         synchronized(cerrojo) {
             motivos.clear()
             _fallos.value = emptyList()
@@ -397,7 +401,6 @@ class ProcesadorCola(
         val ESPERAS_INFORME_MS = longArrayOf(1000, 2000)
         const val AVISO_SIN_ACTIVA = "Elige una impresora para imprimir"
         const val MOTIVO_TICKET_INVALIDO = "Ticket inválido"
-        const val MOTIVO_SIN_PAPEL = "Impresora sin papel"
         const val MOTIVO_INFORME_FALLIDO = "No se pudo informar el resultado"
     }
 }

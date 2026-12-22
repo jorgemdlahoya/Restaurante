@@ -154,6 +154,25 @@ class RegistroFallosTest {
     }
 
     @Test
+    @DisplayName("029/RF-19: el registro distingue el tipo de evento en el texto")
+    fun `el texto distingue el tipo de evento`() {
+        val motivo = "Error al enviar a la impresora"
+        fun texto(tipo: TipoEvento, m: String = motivo) =
+            EventoFallo("2026-12-22T10:00:00Z", tipo, m).textoParaPantalla()
+
+        assertEquals("No disponible: $motivo", texto(TipoEvento.ImpresoraNoDisponible))
+        assertEquals("Ticket con fallo: $motivo", texto(TipoEvento.ErrorEnvio))
+        for (tipo in listOf(
+            TipoEvento.SinPapel,
+            TipoEvento.ImpresoraLista,
+            TipoEvento.ConexionPerdida,
+            TipoEvento.ConexionRestablecida,
+        )) {
+            assertEquals("Impresora lista", texto(tipo, "Impresora lista"))
+        }
+    }
+
+    @Test
     @DisplayName("029/RF-19: lista los eventos del más reciente al más antiguo")
     fun `lista del mas reciente al mas antiguo`() {
         val registro = registroFallos()
