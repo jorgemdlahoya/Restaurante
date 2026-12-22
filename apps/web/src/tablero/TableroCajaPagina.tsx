@@ -14,13 +14,15 @@ import {
   entregar,
   marcarPagado,
   obtenerCaja,
+  reimprimir,
+  type EstacionReimpresion,
   type MotivoCancelacion,
   type PedidoCaja as Pedido,
 } from './apiTablero';
 import { DialogoCancelacion } from './DialogoCancelacion';
 import { DialogoCobro } from './DialogoCobro';
 import { PedidoCaja } from './PedidoCaja';
-import { mensajeDeAccion } from './presentacion';
+import { avisoReimpresion, mensajeDeAccion, mensajeDeReimpresion } from './presentacion';
 import estilos from './TableroPagina.module.css';
 import { VistaTablero } from './VistaTablero';
 
@@ -60,6 +62,12 @@ export function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: st
   const consultas = useQueryClient();
   const clave = claveTablero('caja', slugRestaurante, sucursal);
   const [errorAccion, setErrorAccion] = useState<{ id: string; mensaje: string } | null>(null);
+  // Aviso de reimpresión aceptada, sólo en su pedido (030/RF-12).
+  const [avisoAccion, setAvisoAccion] = useState<{ id: string; aviso: string } | null>(null);
+  const empezarAccion = useCallback(() => {
+    setErrorAccion(null);
+    setAvisoAccion(null);
+  }, []);
   const [porCobrar, setPorCobrar] = useState<Pedido | null>(null);
   const cancelarCobro = useCallback(() => setPorCobrar(null), []);
   // Sólo el id: el pedido del diálogo se deriva de la lista viva, así que un cobro o una cancelación de otra caja
@@ -73,7 +81,7 @@ export function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: st
   const accion = useMutation({
     mutationFn: ({ id, tipo }: { id: string; tipo: AccionCaja }) =>
       (tipo === 'pago' ? marcarPagado : entregar)(token, slugRestaurante, sucursal, id),
-    onMutate: () => setErrorAccion(null),
+    onMutate: empezarAccion,
     onError: (e, { id }) => setErrorAccion({ id, mensaje: mensajeDeAccion(e) }),
     onSettled: () => consultas.invalidateQueries({ queryKey: clave }),
   });
@@ -81,7 +89,7 @@ export function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: st
   const cancelacion = useMutation({
     mutationFn: ({ pedido, motivo, detalle }: { pedido: Pedido; motivo: MotivoCancelacion; detalle: string | null }) =>
       cancelarPedido(token, slugRestaurante, sucursal, pedido.id, { motivo, detalle }),
-    onMutate: () => setErrorAccion(null),
+    onMutate: empezarAccion,
     onSuccess: (respuesta, { pedido }) =>
       setAviso({
         numero: pedido.numero,
@@ -94,6 +102,15 @@ export function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: st
       setIdPorCancelar(null);
       return consultas.invalidateQueries({ queryKey: clave });
     },
+  });
+
+  // Reimprimir no cambia el pedido: no invalida el tablero (030/RF-12, RF-13).
+  const reimpresion = useMutation({
+    mutationFn: ({ id, estacion }: { id: string; estacion: EstacionReimpresion }) =>
+      reimprimir(token, slugRestaurante, sucursal, id, estacion),
+    onMutate: empezarAccion,
+    onSuccess: (respuesta, { id }) => setAvisoAccion({ id, aviso: avisoReimpresion(respuesta.estacion) }),
+    onError: (e, { id }) => setErrorAccion({ id, mensaje: mensajeDeReimpresion(e) }),
   });
 
   const pedidos = tablero.data?.pedidos;
@@ -136,9 +153,12 @@ export function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: st
             zonaHoraria={tablero.data.zonaHoraria}
             ocupado={
               (accion.isPending && accion.variables?.id === pedido.id) ||
-              (cancelacion.isPending && cancelacion.variables?.pedido.id === pedido.id)
+              (cancelacion.isPending && cancelacion.variables?.pedido.id === pedido.id) ||
+              (reimpresion.isPending && reimpresion.variables?.id === pedido.id)
             }
             error={errorAccion?.id === pedido.id ? errorAccion.mensaje : undefined}
+            aviso={avisoAccion?.id === pedido.id ? avisoAccion.aviso : undefined}
+            onReimprimir={(estacion) => reimpresion.mutate({ id: pedido.id, estacion })}
             onCobrar={() => setPorCobrar(pedido)}
             onEntregar={() => accion.mutate({ id: pedido.id, tipo: 'entrega' })}
             onCancelar={() => setIdPorCancelar(pedido.id)}

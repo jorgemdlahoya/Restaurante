@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorApi } from '../api/cliente';
@@ -15,6 +15,7 @@ vi.mock('./apiTablero', async (original) => ({
   ...(await original<typeof import('./apiTablero')>()),
   obtenerCaja: vi.fn(),
   cancelarPedido: vi.fn(),
+  reimprimir: vi.fn(),
 }));
 
 describe('textoAvisoCancelacion', () => {
@@ -151,5 +152,64 @@ describe('PedidosCaja: cancelación', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByText('El pedido no se puede pasar de Lista a Cancelada')).toBeInTheDocument();
+  });
+});
+
+const reimprimir = vi.mocked(api.reimprimir);
+
+function tarjeta(numero: number) {
+  return screen.getByRole('article', { name: `Pedido #${numero}` });
+}
+
+async function reimprimirCocina(numero: number) {
+  await userEvent.click(within(await screen.findByRole('article', { name: `Pedido #${numero}` })).getByRole('button', { name: 'Reimprimir' }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cocina' }));
+}
+
+describe('PedidosCaja: reimpresión (030)', () => {
+  beforeEach(() => {
+    obtenerCaja.mockReset();
+    reimprimir.mockReset();
+  });
+
+  it('030/RF-13: TableroCajaPagina muestra el detail del 409 en ese pedido y el genérico ante un error de red', async () => {
+    obtenerCaja.mockResolvedValue(tablero(PEDIDO, OTRO));
+    reimprimir.mockRejectedValueOnce(new ErrorApi(409, 'Conflicto', 'Ya hay un ticket de Cocina esperando impresión'));
+    montar();
+
+    await reimprimirCocina(41);
+    expect(await within(tarjeta(41)).findByRole('alert')).toHaveTextContent('Ya hay un ticket de Cocina esperando impresión');
+    expect(reimprimir).toHaveBeenCalledWith('tok-1', 'demo', 'centro', 'p-1', 'Cocina');
+
+    reimprimir.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await reimprimirCocina(42);
+    expect(await within(tarjeta(42)).findByRole('alert')).toHaveTextContent('No se pudo reimprimir el ticket.');
+  });
+
+  it('030/RF-12: el aviso y el error de un pedido no aparecen en otro pedido del tablero', async () => {
+    obtenerCaja.mockResolvedValue(tablero(PEDIDO, OTRO));
+    reimprimir.mockResolvedValueOnce({ trabajoId: 't1', pedidoId: 'p-1', estacion: 'Cocina' });
+    montar();
+
+    await reimprimirCocina(41);
+    expect(await within(tarjeta(41)).findByRole('status')).toHaveTextContent('Reimpresión enviada a Cocina');
+    expect(within(tarjeta(42)).queryByRole('status')).toBeNull();
+    expect(within(tarjeta(42)).queryByRole('alert')).toBeNull();
+
+    reimprimir.mockRejectedValueOnce(new ErrorApi(409, 'Conflicto', 'Ya hay un ticket de Cocina esperando impresión'));
+    await reimprimirCocina(42);
+    expect(await within(tarjeta(42)).findByRole('alert')).toHaveTextContent('Ya hay un ticket de Cocina esperando impresión');
+    expect(within(tarjeta(41)).queryByRole('alert')).toBeNull();
+    // Empezar otra acción limpia el aviso anterior.
+    expect(within(tarjeta(41)).queryByRole('status')).toBeNull();
+  });
+
+  it('030/RF-12: la reimpresión no recarga el tablero', async () => {
+    obtenerCaja.mockResolvedValue(tablero(PEDIDO));
+    reimprimir.mockResolvedValueOnce({ trabajoId: 't1', pedidoId: 'p-1', estacion: 'Cocina' });
+    montar();
+    await reimprimirCocina(41);
+    await within(tarjeta(41)).findByRole('status');
+    expect(obtenerCaja).toHaveBeenCalledTimes(1);
   });
 });

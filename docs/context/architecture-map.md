@@ -644,6 +644,10 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   crea trabajos de impresión: `TableroController` expone `POST pedidos/{id:guid}/reimpresion` (`RequiereRol` administradores, cajero y cocinero; el
   handler limita al cocinero a `Cocina`), recibe `ReimpresionPeticion(Estacion)` como texto y el handler guarda el `TrabajoImpresion` y avisa a los
   teléfonos por `INotificadorImpresion`. `FiltroExcepciones` traduce `ReimpresionNoPermitidaException` a 400.
+- Frontend de Caja (030): `PedidoCaja` añade "Reimprimir" en todos sus pedidos y abre `DialogoReimpresion` (`web/src/tablero`, «¿Qué ticket
+  reimprimir?» con Mostrador, Cocina y Cancelar; Escape cierra). `TableroCajaPagina` envía `reimprimir` (`apiTablero`) con una mutación propia que no
+  recarga el tablero; el aviso «Reimpresión enviada a {estación}» (`role="status"`) y el error (`mensajeDeReimpresion`: el `detail` o «No se pudo
+  reimprimir el ticket.») se muestran sólo en ese pedido y se limpian al empezar otra acción.
 
 ## Tiempo real del tablero (feature 017, T-04)
 

@@ -8,6 +8,7 @@ import {
   marcarPagado,
   obtenerCaja,
   obtenerCocina,
+  reimprimir,
 } from './apiTablero';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -76,6 +77,16 @@ describe('apiTablero', () => {
     const [, init] = f.mock.calls[0] as [string, RequestInit];
     expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
     expect(JSON.parse(init.body as string)).toEqual({ motivo: 'Otro', detalle: 'Cliente se fue' });
+  });
+
+  it('030/RF-11: reimprimir hace POST a …/tablero/pedidos/{id}/reimpresion con { estacion }', async () => {
+    const respuesta = { trabajoId: 't1', pedidoId: 'p 1', estacion: 'Cocina' };
+    const f = simular(respuesta);
+    expect(await reimprimir('tok', 'r', 's', 'p 1', 'Cocina')).toEqual(respuesta);
+    verificar(f, '/api/r/r/s/s/tablero/pedidos/p%201/reimpresion', 'POST');
+    const [, init] = f.mock.calls[0] as [string, RequestInit];
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
+    expect(JSON.parse(init.body as string)).toEqual({ estacion: 'Cocina' });
   });
 
   it('017/RF-01: claveTablero identifica vista, restaurante y sucursal', () => {
