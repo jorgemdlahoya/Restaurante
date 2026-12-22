@@ -43,11 +43,43 @@ public sealed class TrabajoImpresion : IEntidadDeSucursal
     public DateTimeOffset CreadoEn { get; private set; }
     public DateTimeOffset ActualizadoEn { get; private set; }
 
+    /// <summary>Verdadero si es una copia pedida a mano y no el ticket original del pedido (030/RF-20).</summary>
+    public bool EsReimpresion { get; private set; }
+
+    /// <summary>Usuario que pidió la reimpresión; nulo en el original (030/RF-20).</summary>
+    public Guid? SolicitadoPorUsuarioId { get; private set; }
+
     public static TrabajoImpresion Crear(Pedido pedido, EstacionImpresion estacion, DateTimeOffset ahora)
     {
         ArgumentNullException.ThrowIfNull(pedido);
         return new TrabajoImpresion(pedido, estacion, ahora);
     }
+
+    /// <summary>
+    /// Crea el trabajo de una reimpresión, Pendiente y sin intentos (030/RF-01). La estación debe ser una sola:
+    /// Mostrador o Cocina.
+    /// </summary>
+    public static TrabajoImpresion CrearReimpresion(Pedido pedido, EstacionImpresion estacion, Guid usuarioId,
+        DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(pedido);
+        if (estacion is not (EstacionImpresion.Mostrador or EstacionImpresion.Cocina))
+        {
+            throw new ArgumentOutOfRangeException(nameof(estacion), estacion, "La estación debe ser Mostrador o Cocina.");
+        }
+
+        return new TrabajoImpresion(pedido, estacion, ahora)
+        {
+            EsReimpresion = true,
+            SolicitadoPorUsuarioId = usuarioId,
+        };
+    }
+
+    /// <summary>
+    /// Verdadero si el trabajo sigue esperando impresión: Pendiente o Enviado, con el reclamo vigente o vencido
+    /// (030/RF-05). Un Fallido, Impreso o Descartado no espera (030/RF-06).
+    /// </summary>
+    public bool EstaEsperando() => Estado is EstadoTrabajoImpresion.Pendiente or EstadoTrabajoImpresion.Enviado;
 
     /// <summary>
     /// Disponible si está Pendiente o Fallido, o si su reclamo venció; un trabajo Impreso o Descartado nunca lo está.

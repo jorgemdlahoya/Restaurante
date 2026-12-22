@@ -904,7 +904,7 @@ huella SHA-256 en hexadecimal minúsculo (64 caracteres, `HuellaCodigo`). `Impre
 
 ## Trabajo de impresión / Reclamo (TrabajoImpresion, TrabajoImpresionDto, IDispositivoActual)
 
-Trabajo de impresión (021): un ticket de un pedido confirmado para una estación (`TrabajoImpresion`; uno por pedido y estación). Estados `Pendiente`,
+Trabajo de impresión (021): un ticket de un pedido confirmado para una estación (`TrabajoImpresion`; un original por pedido y estación). Estados `Pendiente`,
 `Enviado`, `Impreso` y `Fallido`; guarda `intentos`, el dispositivo que lo reclamó y la hora del reclamo. El teléfono lo ve en
 `GET api/r/{slug}/s/{sucursal}/impresion/trabajos` (`ImpresionController`, esquema de autenticación `Dispositivo` con la cabecera
 `X-Codigo-Dispositivo`) como `TrabajoImpresionDto { id, pedidoId, numeroOrden, estacion, estado, intentos }`, sólo los disponibles de sus estaciones
@@ -917,6 +917,11 @@ tiene vigente, ya se imprimió o ganó un reclamo simultáneo (concurrencia opti
 resultado se informa con `POST …/{id}/resultado` `{ "impreso": true|false }` (`Impreso` o `Fallido`); si el trabajo no está reclamado por ese
 teléfono, 409 "El trabajo no está reclamado por este dispositivo.". El dispositivo autenticado llega a Application por `IDispositivoActual` (id,
 estaciones y ancho, de los claims `dispositivo_id`, `estaciones` y `ancho` (ancho del papel, 022)).
+
+Reimpresión (030): un trabajo nuevo que repite el ticket de un pedido para una sola estación (`Mostrador` o `Cocina`), creado a pedido de un usuario con
+`TrabajoImpresion.CrearReimpresion`; nace `Pendiente` y sin intentos. `EsReimpresion` lo distingue del original y `SolicitadoPorUsuarioId` guarda quién lo
+pidió (nulo en el original). `EstaEsperando` es cierto en un trabajo `Pendiente` o `Enviado` (con el reclamo vigente o vencido) y falso en `Fallido`,
+`Impreso` y `Descartado`.
 
 ## Ticket / ESC/POS / Página de códigos / Trabajo descartado (GeneradorTicket, CodificadorEscPos, TrabajoReclamadoDto)
 
