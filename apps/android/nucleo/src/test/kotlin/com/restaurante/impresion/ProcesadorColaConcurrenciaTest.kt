@@ -130,12 +130,18 @@ class ProcesadorColaConcurrenciaTest {
         val impreso = CompletableDeferred<ByteArray>()
         var llamadas = 0
         val puertoFallon = object : ImpresoraPuerto {
-            override suspend fun imprimir(bytes: ByteArray) {
-                if (++llamadas == 1) {
-                    intento.complete(Unit)
-                    throw IllegalStateException("BYTES-DEL-TICKET SECRETO-43")
+            override suspend fun abrir(): ConexionImpresora = object : ConexionImpresora {
+                override suspend fun consultarPapel() = EstadoPapel.Desconocido
+
+                override suspend fun enviar(bytes: ByteArray) {
+                    if (++llamadas == 1) {
+                        intento.complete(Unit)
+                        throw IllegalStateException("BYTES-DEL-TICKET SECRETO-43")
+                    }
+                    impreso.complete(bytes)
                 }
-                impreso.complete(bytes)
+
+                override fun close() = Unit
             }
 
             override fun listarEmparejadas(): List<ImpresoraEmparejada> = emptyList()

@@ -48,6 +48,7 @@ class ServicioImpresoras(
         is ErrorImpresora.PermisoDenegado -> "Concede el permiso de Bluetooth"
         is ErrorImpresora.NoConectada,
         is ErrorImpresora.NoEmparejada,
+        is ErrorImpresora.BluetoothApagado,
         is ErrorImpresora.ErrorEnvio,
         -> MENSAJE_ENCENDER
     }

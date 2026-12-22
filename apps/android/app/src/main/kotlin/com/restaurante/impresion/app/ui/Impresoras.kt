@@ -99,6 +99,9 @@ fun Impresoras(app: AppImpresion, alVolver: () -> Unit) {
         // El aviso «Elige una impresora» se actualiza y se procesan los pendientes con la nueva Activa.
         app.estadoApp.refrescarImpresora()
         app.procesador.solicitarCiclo()
+        // Sin trabajos el ciclo no abre la impresora: se comprueba aparte para no mostrar el estado de la anterior.
+        // En el scope de la app, para que salir de la pantalla no la cancele.
+        app.scope.launch { app.procesador.comprobarImpresora() }
         recarga++
     }
 

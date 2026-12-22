@@ -29,6 +29,25 @@ class ProcesadorCola(
     /** Aviso para la interfaz; `null` si no hay ninguno. Sin impresora Activa pide elegir una (RF-15). */
     val aviso: StateFlow<String?> = _aviso
 
+    private val _disponibilidad = MutableStateFlow<DisponibilidadImpresora>(DisponibilidadImpresora.SinComprobar)
+
+    /** Lo último que se supo de la impresora (RF-08, RF-09). */
+    val disponibilidad: StateFlow<DisponibilidadImpresora> = _disponibilidad
+
+    private val _retenidos = MutableStateFlow(0)
+
+    /** Trabajos `Pendiente`/`Enviado` retenidos porque la impresora no abrió o no tiene papel; con ella lista, 0. */
+    val retenidos: StateFlow<Int> = _retenidos
+
+    // Son avisos puntuales: sin replay; con búfer y DROP_OLDEST emitir nunca suspende.
+    private val _fallosEnvio = MutableSharedFlow<String>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** Motivo de cada fallo al enviar un ticket a la impresora (RF-11). */
+    val fallosEnvio: SharedFlow<String> = _fallosEnvio
+
     // Conflado: mientras corre un ciclo, cualquier número de solicitudes se reduce a UNA pasada más (RF-14).
     private val solicitudes = Channel<Unit>(Channel.CONFLATED)
     private val cerrojo = Any()
@@ -88,33 +107,146 @@ class ProcesadorCola(
 
     /**
      * Una pasada: lista y procesa de uno en uno, en el orden del servidor, los trabajos `Pendiente` o `Enviado`
-     * (los `Fallido` nunca se reclaman: RF-18). Un 409/404 al reclamar salta el trabajo; un fallo de la impresora o
-     * un ticket inválido se informan como `impreso:false` y el ciclo sigue. Un 401 corta el ciclo (propaga
-     * `NoAutorizado`), igual que cualquier otro error de transporte al reclamar.
-     * Nunca se registran los bytes del ticket.
+     * (los `Fallido` nunca se reclaman: RF-18), con una sola conexión a la impresora. Antes de reclamar cada uno se
+     * consulta el papel. Si la impresora no abre o no tiene papel, los restantes no se reclaman ni se informan:
+     * quedan [retenidos] (RF-08, RF-09). Un 409/404 al reclamar salta el trabajo; un fallo al enviar o un ticket
+     * inválido se informan como `impreso:false` y el ciclo sigue, reabriendo la conexión tras un fallo de envío
+     * (RF-11). Un 401 corta el ciclo (propaga `NoAutorizado`), igual que cualquier otro error de transporte al
+     * reclamar. Nunca se registran los bytes del ticket.
      */
     internal suspend fun ciclo() {
         if (preferencias.leerActiva() == null) {
             // Sin impresora Activa no se reclama nada: reclamar sin poder imprimir dejaría el trabajo en limbo.
             _aviso.value = AVISO_SIN_ACTIVA
+            _retenidos.value = 0
+            _disponibilidad.value = DisponibilidadImpresora.SinComprobar
             return
         }
         _aviso.value = null
         val trabajos = api.listarTrabajos()
         reconstruirFallos(trabajos)
-        for (trabajo in trabajos) {
-            if (trabajo.estado != "Pendiente" && trabajo.estado != "Enviado") continue
-            intentar(trabajo)
+        val pendientes = trabajos.filter { it.estado == "Pendiente" || it.estado == "Enviado" }
+        if (pendientes.isEmpty()) {
+            _retenidos.value = 0
+            return
+        }
+        // Se apartan antes de esperar el turno: otro ciclo simultáneo no los vuelve a tomar.
+        val lote = synchronized(cerrojo) { pendientes.filter { enCurso.add(it.id) } }
+        if (lote.isEmpty()) return
+        val apartados = lote.mapTo(mutableSetOf()) { it.id }
+        try {
+            turno.withLock { procesarLote(lote, apartados) }
+        } finally {
+            synchronized(cerrojo) { enCurso.removeAll(apartados) }
         }
     }
 
-    /** Un mismo trabajo no se procesa dos veces a la vez, y nunca se imprime en paralelo con otro. */
+    /**
+     * Se llama con el turno tomado. Cada trabajo se libera (y sale de [apartados]) al terminarlo, para poder
+     * reintentarlo ya sin que el final del ciclo libere una reserva ajena.
+     */
+    private suspend fun procesarLote(lote: List<TrabajoImpresion>, apartados: MutableSet<String>) {
+        var conexion: ConexionImpresora? = null
+        try {
+            for ((i, trabajo) in lote.withIndex()) {
+                val abierta = conexion ?: abrirImpresora()?.also { conexion = it }
+                if (abierta == null || comprobarPapel(abierta) != null) {
+                    _retenidos.value = lote.size - i
+                    return
+                }
+                _disponibilidad.value = DisponibilidadImpresora.Lista
+                _retenidos.value = 0
+                if (!procesar(trabajo, abierta)) {
+                    // Tras un fallo de envío la conexión no es de fiar: se reabre antes del siguiente.
+                    abierta.close()
+                    conexion = null
+                }
+                synchronized(cerrojo) {
+                    enCurso.remove(trabajo.id)
+                    apartados.remove(trabajo.id)
+                }
+            }
+        } finally {
+            conexion?.close()
+        }
+    }
+
+    /** Si la impresora no abre, anota la indisponibilidad, avisa a [alFallar] con el motivo y devuelve `null`. */
+    private suspend fun abrirImpresora(alFallar: (String) -> Unit = {}): ConexionImpresora? = try {
+        impresora.abrir()
+    } catch (e: ErrorImpresora) {
+        anotarNoDisponible(e)
+        alFallar(e.motivo)
+        null
+    }
+
+    /** `null` si se puede imprimir; si no, anota la disponibilidad y devuelve el motivo. */
+    private suspend fun comprobarPapel(conexion: ConexionImpresora): String? {
+        val papel = try {
+            conexion.consultarPapel()
+        } catch (e: ErrorImpresora) {
+            anotarNoDisponible(e)
+            return e.motivo
+        }
+        if (papel != EstadoPapel.SinPapel) return null
+        registro.info("Impresora sin papel: no se reclama")
+        _disponibilidad.value = DisponibilidadImpresora.SinPapel
+        return MOTIVO_SIN_PAPEL
+    }
+
+    private fun anotarNoDisponible(e: ErrorImpresora) {
+        registro.info("Impresora no disponible: ${e.motivo}")
+        _disponibilidad.value = DisponibilidadImpresora.NoDisponible(e.motivo)
+    }
+
+    /**
+     * Reintento de un trabajo con su propia conexión. Un mismo trabajo no se procesa dos veces a la vez, y nunca se
+     * imprime en paralelo con otro. Si la impresora no está disponible no se reclama ni se informa: sólo se anota el
+     * motivo en su fila «Con fallo».
+     */
     private suspend fun intentar(trabajo: TrabajoImpresion) {
         if (!synchronized(cerrojo) { enCurso.add(trabajo.id) }) return
         try {
-            turno.withLock { procesar(trabajo) }
+            turno.withLock {
+                val conexion = abrirImpresora { anotarMotivo(trabajo.id, it) } ?: return@withLock
+                conexion.use {
+                    val impedimento = comprobarPapel(it)
+                    if (impedimento != null) {
+                        anotarMotivo(trabajo.id, impedimento)
+                    } else if (procesar(trabajo, it)) {
+                        _disponibilidad.value = DisponibilidadImpresora.Lista
+                    }
+                }
+            }
         } finally {
             synchronized(cerrojo) { enCurso.remove(trabajo.id) }
+        }
+    }
+
+    private fun anotarMotivo(id: String, motivo: String) {
+        synchronized(cerrojo) {
+            motivos[id] = motivo
+            _fallos.value = _fallos.value.map { if (it.trabajo.id == id) FilaFallo(it.trabajo, motivo) else it }
+        }
+    }
+
+    /**
+     * Abre la impresora Activa, consulta el papel y cierra, sólo para actualizar [disponibilidad] (RF-12): nunca
+     * reclama ni informa. Toma el turno para no cruzarse con una impresión. Sin impresora Activa no hace nada. Un
+     * error inesperado se registra (sólo el nombre de la clase) y no se propaga.
+     */
+    suspend fun comprobarImpresora() {
+        try {
+            turno.withLock {
+                if (preferencias.leerActiva() == null) return@withLock
+                abrirImpresora()?.use {
+                    if (comprobarPapel(it) == null) _disponibilidad.value = DisponibilidadImpresora.Lista
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            registro.error("Comprobación fallida: ${e::class.simpleName}", null)
         }
     }
 
@@ -169,6 +301,19 @@ class ProcesadorCola(
         }
     }
 
+    /**
+     * Descarta lo que se sabía de los trabajos (retenidos y «Con fallo») y de la disponibilidad de la impresora antes de
+     * otra vinculación: así no se vuelve a anotar un fallo viejo.
+     */
+    internal fun olvidarTrabajos() {
+        _disponibilidad.value = DisponibilidadImpresora.SinComprobar
+        synchronized(cerrojo) {
+            motivos.clear()
+            _fallos.value = emptyList()
+            _retenidos.value = 0
+        }
+    }
+
     private fun reconstruirFallos(trabajos: List<TrabajoImpresion>) {
         synchronized(cerrojo) {
             _fallos.value = trabajos.filter { it.estado == "Fallido" }.map { FilaFallo(it, motivos[it.id]) }
@@ -190,29 +335,32 @@ class ProcesadorCola(
         }
     }
 
-    private suspend fun procesar(trabajo: TrabajoImpresion) {
+    /** Reclama, envía e informa. Devuelve `false` sólo si falló el envío por [conexion]. */
+    private suspend fun procesar(trabajo: TrabajoImpresion, conexion: ConexionImpresora): Boolean {
         val reclamado = try {
             api.reclamar(trabajo.id)
         } catch (e: ErrorApi.Conflicto) {
             registro.info("Trabajo ${trabajo.id} no reclamado: lo tiene otro dispositivo o fue cancelado")
-            return
+            return true
         } catch (e: ErrorApi.NoEncontrado) {
             registro.info("Trabajo ${trabajo.id} no reclamado: no encontrado")
-            return
+            return true
         } catch (e: ErrorApi.TicketInvalido) {
             registro.info("Trabajo ${trabajo.id} con ticket inválido: no se imprime")
             informar(trabajo, impreso = false, motivo = MOTIVO_TICKET_INVALIDO)
-            return
+            return true
         }
         try {
-            impresora.imprimir(reclamado.ticket)
+            conexion.enviar(reclamado.ticket)
         } catch (e: ErrorImpresora) {
             registro.info("Trabajo ${trabajo.id} no impreso: ${e.motivo}")
+            _fallosEnvio.tryEmit(e.motivo)
             informar(trabajo, impreso = false, motivo = e.motivo)
-            return
+            return false
         }
         registro.info("Trabajo ${trabajo.id} impreso")
         informar(trabajo, impreso = true, motivo = null)
+        return true
     }
 
     /**

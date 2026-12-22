@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.restaurante.impresion.ResultadoVinculacion
 import com.restaurante.impresion.Vinculacion
 import com.restaurante.impresion.app.AppImpresion
+import com.restaurante.impresion.app.ServicioImpresion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -56,6 +58,7 @@ fun Vincular(
     var mensaje by remember { mutableStateOf<String?>(null) }
     var ocupado by remember { mutableStateOf(false) }
 
+    val contexto = LocalContext.current
     val portapapeles = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
@@ -77,6 +80,9 @@ fun Vincular(
                             codigo = ""
                             // El código es de un solo uso: no se deja copiado en el portapapeles.
                             portapapeles.setText(AnnotatedString(""))
+                            ServicioImpresion.iniciar(contexto)
+                            // Se pide una vez al terminar de vincular (029/RF-05); si se rechaza queda el aviso.
+                            if (!excluidaDeBateria(contexto)) pedirExclusionBateria(contexto)
                         }
                     }
                     is ResultadoVinculacion.Rechazada -> mensaje = r.mensaje

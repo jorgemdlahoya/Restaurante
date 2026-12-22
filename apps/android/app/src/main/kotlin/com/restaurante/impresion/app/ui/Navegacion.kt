@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
 import com.restaurante.impresion.app.AppImpresion
 
 /**
- * Navegación mínima: sin vinculación sólo existe «Vincular»; con ella, «Principal» e «Impresoras».
+ * Navegación mínima: sin vinculación sólo existe «Vincular»; con ella, «Principal», «Impresoras» y «Registro».
  * Cuando la sesión emite `Revincular` (401), la vinculación ya se borró y se vuelve a «Vincular» con el aviso.
  */
 @Composable
@@ -19,6 +19,7 @@ fun Navegacion(app: AppImpresion) {
     val vinculacion by app.sesion.actual.collectAsState()
     val vinculado = vinculacion != null
     var enImpresoras by rememberSaveable { mutableStateOf(false) }
+    var enRegistro by rememberSaveable { mutableStateOf(false) }
     var avisoRevincular by rememberSaveable { mutableStateOf<String?>(null) }
     var errorGuardado by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -30,10 +31,18 @@ fun Navegacion(app: AppImpresion) {
         }
     }
     LaunchedEffect(vinculado) {
-        if (vinculado) avisoRevincular = null else enImpresoras = false
+        if (vinculado) {
+            avisoRevincular = null
+        } else {
+            enImpresoras = false
+            enRegistro = false
+        }
     }
 
-    BackHandler(enabled = vinculado && enImpresoras) { enImpresoras = false }
+    BackHandler(enabled = vinculado && (enImpresoras || enRegistro)) {
+        enImpresoras = false
+        enRegistro = false
+    }
 
     when {
         !vinculado -> Vincular(
@@ -43,6 +52,11 @@ fun Navegacion(app: AppImpresion) {
             alCambiarErrorGuardado = { errorGuardado = it },
         )
         enImpresoras -> Impresoras(app = app, alVolver = { enImpresoras = false })
-        else -> Principal(app = app, alAbrirImpresoras = { enImpresoras = true })
+        enRegistro -> Registro(app = app, alVolver = { enRegistro = false })
+        else -> Principal(
+            app = app,
+            alAbrirImpresoras = { enImpresoras = true },
+            alAbrirRegistro = { enRegistro = true },
+        )
     }
 }

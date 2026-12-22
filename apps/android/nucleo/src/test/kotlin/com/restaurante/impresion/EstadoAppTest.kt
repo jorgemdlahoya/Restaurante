@@ -11,6 +11,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.runTest
@@ -19,6 +21,7 @@ import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -45,7 +48,12 @@ class EstadoAppTest {
         val app: EstadoApp,
     )
 
-    private fun montar(trabajos: List<TrabajoFalso>, falla: ErrorImpresora? = null): Montaje {
+    private fun montar(
+        trabajos: List<TrabajoFalso>,
+        falla: ErrorImpresora? = null,
+        alarma: StateFlow<EstadoAlarma>? = null,
+        alSilenciar: () -> Unit = {},
+    ): Montaje {
         val bitacora = mutableListOf<String>()
         val servidor = ServidorImpresionFalso(trabajos, bitacora)
         servidor.iniciar()
@@ -62,7 +70,13 @@ class EstadoAppTest {
         val preferencias = AlmacenPreferenciasEnMemoria(activa)
         val proc = ProcesadorCola(api, impresora, registro, EsperaInmediata(), preferencias, scope)
         val cliente = ClienteTiempoReal(ConexionHubFalsa(), EsperaInmediata(), registro, sesion)
-        val app = EstadoApp(proc, cliente, ServicioImpresoras(impresora, preferencias), scope)
+        val servicio = ServicioImpresoras(impresora, preferencias)
+        // Sin alarma se construye como en la 028, con los valores por defecto.
+        val app = if (alarma == null) {
+            EstadoApp(proc, cliente, servicio, scope)
+        } else {
+            EstadoApp(proc, cliente, servicio, scope, alarma = alarma, alSilenciar = alSilenciar)
+        }
         return Montaje(servidor, impresora, proc, app)
     }
 
@@ -178,8 +192,32 @@ class EstadoAppTest {
     }
 
     @Test
-    @DisplayName("028/RF-22: la pantalla principal pide mantener la pantalla encendida")
-    fun mantieneEncendida() {
-        assertTrue(PoliticaPantalla.MANTENER_ENCENDIDA_EN_PRINCIPAL)
+    @DisplayName("029/RF-07: la pantalla principal ya no pide mantener la pantalla encendida")
+    fun noMantieneEncendida() {
+        assertFalse(PoliticaPantalla.MANTENER_ENCENDIDA_EN_PRINCIPAL)
+    }
+
+    @Test
+    @DisplayName("029/RF-02: la pantalla expone retenidos, disponibilidad y alarma, y silenciar llega al motor")
+    fun exponeRetenidosDisponibilidadYAlarma() = runTest {
+        val alarma = MutableStateFlow(EstadoAlarma.EN_CALMA)
+        var silencios = 0
+        val m = montar(
+            listOf(TrabajoFalso("t1", "Cocina", "Pendiente", b64())),
+            alarma = alarma,
+            alSilenciar = { silencios++ },
+        )
+        m.impresora.fallaAlAbrir = ErrorImpresora.NoConectada()
+
+        m.proc.ciclo()
+        val sonando = EstadoAlarma(activa = true, sonando = true, motivos = listOf("1 ticket con fallo"))
+        alarma.value = sonando
+        m.app.silenciar()
+
+        val e = m.app.estado.value
+        assertEquals(1, e.retenidos)
+        assertEquals(DisponibilidadImpresora.NoDisponible("Impresora no conectada"), e.disponibilidad)
+        assertEquals(sonando, e.alarma)
+        assertEquals(1, silencios)
     }
 }

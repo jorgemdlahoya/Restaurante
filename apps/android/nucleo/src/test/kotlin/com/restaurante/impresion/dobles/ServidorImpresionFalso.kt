@@ -33,6 +33,9 @@ class ServidorImpresionFalso(
     /** Códigos HTTP que se devuelven, en orden, a las peticiones de resultado; agotados, responde 200. */
     val respuestasResultado = ArrayDeque<Int>()
 
+    /** Si es `true`, el listado responde 401 (código revocado). */
+    @Volatile var revocado = false
+
     fun iniciar() {
         servidor.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
@@ -42,7 +45,7 @@ class ServidorImpresionFalso(
                     request.method == "GET" && ruta.endsWith("/impresion/trabajos") -> {
                         listados.incrementAndGet()
                         listas.trySend(Unit)
-                        MockResponse().setBody(listaJson())
+                        if (revocado) MockResponse().setResponseCode(401) else MockResponse().setBody(listaJson())
                     }
                     request.method == "POST" && partes.last() == "reclamo" -> reclamar(partes[partes.size - 2])
                     request.method == "POST" && partes.last() == "resultado" -> {
