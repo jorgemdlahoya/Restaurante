@@ -89,3 +89,22 @@ test('030/RF-13: con un 409 en cola, Caja ve «Ya hay un ticket de Cocina espera
   await expect(pedido(page, 41).getByRole('alert')).toHaveText('Ya hay un ticket de Cocina esperando impresión');
   await expect(pedido(page, 42).getByRole('alert')).toHaveCount(0);
 });
+
+test('030/RF-17: Cocina reimprime con un toque y ve Reimpresión enviada a Cocina', async ({ page }) => {
+  const api = await simularTableroCaja(page, 'la-esquina', 'centro', {
+    pedidos: [pedidoCaja({ id: 'p41', numero: 41, estado: 'EnPreparacion', creadoEn: haceMinutos(6) })],
+    zonaHoraria: ZONA,
+  });
+  await simularHub(page, 'la-esquina', 'centro');
+  await entrar(page, 'cocinero');
+  await page.goto('/r/la-esquina/tablero/cocina');
+  await expect(page.getByRole('heading', { level: 1, name: 'Cocina' })).toBeVisible();
+
+  await pedido(page, 41).getByRole('button', { name: 'Reimprimir', exact: true }).click();
+
+  await expect(pedido(page, 41).getByRole('status')).toHaveText('Reimpresión enviada a Cocina');
+  await expect(page.getByText('¿Qué ticket reimprimir?')).toHaveCount(0);
+  expect(reimpresiones(api.peticiones)).toEqual([
+    { metodo: 'POST', ruta: 'p41/reimpresion', cuerpo: { estacion: 'Cocina' } },
+  ]);
+});
