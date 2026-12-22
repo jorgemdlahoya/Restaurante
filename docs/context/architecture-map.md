@@ -648,6 +648,8 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   reimprimir?» con Mostrador, Cocina y Cancelar; Escape cierra). `TableroCajaPagina` envía `reimprimir` (`apiTablero`) con una mutación propia que no
   recarga el tablero; el aviso «Reimpresión enviada a {estación}» (`role="status"`) y el error (`mensajeDeReimpresion`: el `detail` o «No se pudo
   reimprimir el ticket.») se muestran sólo en ese pedido y se limpian al empezar otra acción.
+- Frontend de Cocina (030): `TarjetaCocina` añade "Reimprimir" sin pregunta; `PedidosCocina` (`TableroCocinaPagina`) envía `reimprimir` con
+  estación `Cocina` y muestra aviso y error por pedido igual que Caja, sin recargar el tablero.
 
 ## Tiempo real del tablero (feature 017, T-04)
 

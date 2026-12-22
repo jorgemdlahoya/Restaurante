@@ -11,11 +11,15 @@ type Props = {
   ahora: number;
   ocupado: boolean;
   error?: string;
+  /** Reimpresión aceptada para este pedido (030/RF-12). */
+  aviso?: string;
   onAccion: (accion: AccionCocina) => void;
+  /** Reimprime la comanda de Cocina, sin preguntar la estación (030/RF-17). */
+  onReimprimir: () => void;
 };
 
-/** Tarjeta de un pedido en la vista Cocina (RF-04, RF-09). */
-export function TarjetaCocina({ pedido, zonaHoraria, ahora, ocupado, error, onAccion }: Props) {
+/** Tarjeta de un pedido en la vista Cocina (RF-04, RF-09; 030/RF-12, RF-14, RF-17). */
+export function TarjetaCocina({ pedido, zonaHoraria, ahora, ocupado, error, aviso, onAccion, onReimprimir }: Props) {
   const nuevo = pedido.estado === 'Confirmada';
   return (
     <article aria-label={`Pedido #${pedido.numero}`} className={`${estilos.tarjeta} ${nuevo ? estilos.nuevo : ''}`}>
@@ -46,6 +50,11 @@ export function TarjetaCocina({ pedido, zonaHoraria, ahora, ocupado, error, onAc
           </li>
         ))}
       </ul>
+      {aviso && (
+        <p role="status" className={estilos.aviso}>
+          {aviso}
+        </p>
+      )}
       {error && (
         <p role="alert" className={estilos.error}>
           {error}
@@ -61,6 +70,9 @@ export function TarjetaCocina({ pedido, zonaHoraria, ahora, ocupado, error, onAc
           Lista
         </button>
       )}
+      <button type="button" className={estilos.reimprimir} disabled={ocupado} onClick={onReimprimir}>
+        Reimprimir
+      </button>
     </article>
   );
 }

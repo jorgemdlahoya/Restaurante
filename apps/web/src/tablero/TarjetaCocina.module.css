@@ -80,6 +80,27 @@
   cursor: pointer;
 }
 
+/* Reimprimir la comanda (030/RF-17): acción secundaria bajo la principal. */
+.reimprimir {
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--color-principal);
+  border-radius: 0.5rem;
+  background: var(--color-fondo);
+  color: var(--color-principal);
+  cursor: pointer;
+}
+
+/* Reimpresión aceptada (030/RF-12). */
+.aviso {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-principal);
+}
+
+.reimprimir:disabled,
 .accion:disabled {
   opacity: 0.6;
   cursor: progress;
