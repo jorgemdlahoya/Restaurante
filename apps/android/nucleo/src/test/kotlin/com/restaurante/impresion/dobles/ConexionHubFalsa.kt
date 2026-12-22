@@ -1,6 +1,7 @@
 package com.restaurante.impresion.dobles
 
 import com.restaurante.impresion.ConexionHub
+import kotlinx.coroutines.CompletableDeferred
 
 /** Hub de prueba: falla las veces/errores que se le encolen y permite simular avisos y caídas. */
 class ConexionHubFalsa : ConexionHub {
@@ -17,7 +18,11 @@ class ConexionHubFalsa : ConexionHub {
         fallos.removeFirstOrNull()?.let { throw it }
     }
 
+    /** Si no es nulo, cada cierre espera a que se complete (para arrancar a mitad de una parada). */
+    var compuertaCierre: CompletableDeferred<Unit>? = null
+
     override suspend fun cerrar() {
+        compuertaCierre?.await()
         cierres++
     }
 

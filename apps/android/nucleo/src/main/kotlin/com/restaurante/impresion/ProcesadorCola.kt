@@ -301,6 +301,15 @@ class ProcesadorCola(
         }
     }
 
+    /** Descarta lo que se sabía de los trabajos (retenidos y «Con fallo») antes de otra vinculación. */
+    internal fun olvidarTrabajos() {
+        synchronized(cerrojo) {
+            motivos.clear()
+            _fallos.value = emptyList()
+            _retenidos.value = 0
+        }
+    }
+
     private fun reconstruirFallos(trabajos: List<TrabajoImpresion>) {
         synchronized(cerrojo) {
             _fallos.value = trabajos.filter { it.estado == "Fallido" }.map { FilaFallo(it, motivos[it.id]) }

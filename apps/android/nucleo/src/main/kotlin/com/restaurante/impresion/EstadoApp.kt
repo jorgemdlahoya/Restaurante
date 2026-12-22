@@ -19,6 +19,9 @@ data class EstadoPantalla(
     val aviso: String?,
     val resultados: List<ResultadoTrabajo>,
     val fallos: List<FilaFallo>,
+    val retenidos: Int = 0,
+    val disponibilidad: DisponibilidadImpresora = DisponibilidadImpresora.SinComprobar,
+    val alarma: EstadoAlarma = EstadoAlarma.EN_CALMA,
 )
 
 /**
@@ -31,6 +34,8 @@ class EstadoApp(
     private val impresoras: ServicioImpresoras,
     private val scope: CoroutineScope,
     private val registro: Registro? = null,
+    alarma: StateFlow<EstadoAlarma> = MutableStateFlow(EstadoAlarma.EN_CALMA),
+    private val alSilenciar: () -> Unit = {},
 ) {
     private val resultados = MutableStateFlow<List<ResultadoTrabajo>>(emptyList())
     private val activa = MutableStateFlow(impresoras.activa()?.nombre)
@@ -44,8 +49,11 @@ class EstadoApp(
                 resultados.value = (listOf(r) + resultados.value).take(MAXIMO_RESULTADOS)
             }
         }
-        estado = combine(cliente.estado, activa, procesador.aviso, resultados, procesador.fallos) { c, a, av, r, f ->
+        val cola = combine(cliente.estado, activa, procesador.aviso, resultados, procesador.fallos) { c, a, av, r, f ->
             EstadoPantalla(c, a, av, r, f)
+        }
+        estado = combine(cola, procesador.retenidos, procesador.disponibilidad, alarma) { e, n, impresora, al ->
+            e.copy(retenidos = n, disponibilidad = impresora, alarma = al)
         }.stateIn(
             scope,
             SharingStarted.Eagerly,
@@ -55,6 +63,9 @@ class EstadoApp(
                 procesador.aviso.value,
                 resultados.value,
                 procesador.fallos.value,
+                procesador.retenidos.value,
+                procesador.disponibilidad.value,
+                alarma.value,
             ),
         )
         // Al abrir: la lista «Con fallo» sale del servidor.
@@ -69,6 +80,9 @@ class EstadoApp(
     fun reintentar(id: String) = accion { procesador.reintentar(id) }
 
     fun reintentarTodos() = accion { procesador.reintentarTodos() }
+
+    /** Calla la alarma un rato sin quitar la alerta (RF-15); lo resuelve el motor. */
+    fun silenciar() = alSilenciar()
 
     private fun accion(bloque: suspend () -> Unit) {
         scope.launch {

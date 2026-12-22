@@ -12,7 +12,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** [activa] mientras haya [motivos]; [sonando] además exige que no esté silenciada. */
-data class EstadoAlarma(val activa: Boolean, val sonando: Boolean, val motivos: List<String>)
+data class EstadoAlarma(val activa: Boolean, val sonando: Boolean, val motivos: List<String>) {
+    companion object {
+        /** Sin alarma. */
+        val EN_CALMA = EstadoAlarma(activa = false, sonando = false, motivos = emptyList())
+    }
+}
 
 /**
  * Decide cuándo hay alarma: tickets retenidos, trabajos con fallo o 2 min seguidos sin conexión (RF-13, RF-14,
@@ -25,7 +30,7 @@ class PoliticaAlarma(
     private val conexion: StateFlow<EstadoConexion>,
     scope: CoroutineScope,
 ) {
-    private val _estado = MutableStateFlow(EN_CALMA)
+    private val _estado = MutableStateFlow(EstadoAlarma.EN_CALMA)
     val estado: StateFlow<EstadoAlarma> = _estado.asStateFlow()
 
     /** Marca del silencio en curso, `null` si no lo hay; cada marca nueva reinicia la espera. */
@@ -52,7 +57,7 @@ class PoliticaAlarma(
 
     fun detener() {
         observacion.cancel()
-        _estado.value = EN_CALMA
+        _estado.value = EstadoAlarma.EN_CALMA
     }
 
     private suspend fun vigilarConexion() {
@@ -90,6 +95,5 @@ class PoliticaAlarma(
     private companion object {
         const val UMBRAL_SIN_CONEXION_MS = 120_000L
         const val SILENCIO_MS = 300_000L
-        val EN_CALMA = EstadoAlarma(activa = false, sonando = false, motivos = emptyList())
     }
 }
