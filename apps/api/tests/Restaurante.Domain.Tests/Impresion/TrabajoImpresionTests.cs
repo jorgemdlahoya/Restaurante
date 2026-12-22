@@ -280,6 +280,25 @@ public class TrabajoImpresionTests
         Assert.Equal(Ahora, t.CreadoEn);
     }
 
+    [Fact(DisplayName = "030/RF-10: el original y la reimpresión del mismo pedido y estación se distinguen por EsReimpresion y empiezan Pendiente")]
+    public void OriginalYReimpresionSeDistinguen()
+    {
+        var pedido = UnPedido();
+
+        var original = TrabajoImpresion.Crear(pedido, EstacionImpresion.Cocina, Ahora);
+        var reimpresion = TrabajoImpresion.CrearReimpresion(pedido, EstacionImpresion.Cocina, Guid.NewGuid(), Ahora);
+
+        Assert.Equal(original.PedidoId, reimpresion.PedidoId);
+        Assert.Equal(original.Estacion, reimpresion.Estacion);
+        Assert.False(original.EsReimpresion);
+        Assert.True(reimpresion.EsReimpresion);
+        Assert.Equal(EstadoTrabajoImpresion.Pendiente, original.Estado);
+        Assert.Equal(EstadoTrabajoImpresion.Pendiente, reimpresion.Estado);
+        Assert.True(original.EstaEsperando());
+        Assert.True(reimpresion.EstaEsperando());
+        Assert.NotEqual(original.Id, reimpresion.Id);
+    }
+
     [Fact(DisplayName = "030/RF-20: CrearReimpresion marca EsReimpresion y guarda SolicitadoPorUsuarioId; Crear deja false y null")]
     public void ReimpresionGuardaQuienLaPidio()
     {
