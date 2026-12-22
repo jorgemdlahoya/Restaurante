@@ -34,7 +34,10 @@ android {
 }
 
 kotlin {
-    jvmToolchain(17)
+    // Igual que :nucleo: compila con el JDK disponible (17 o superior) y apunta a bytecode 17.
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }
 
 dependencies {
