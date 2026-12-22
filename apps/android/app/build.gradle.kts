@@ -45,6 +45,7 @@ dependencies {
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)
     implementation(libs.okhttp)
+    implementation(libs.serialization.json)
     implementation(libs.security.crypto)
     implementation(platform(libs.compose.bom))
     implementation("androidx.compose.ui:ui")

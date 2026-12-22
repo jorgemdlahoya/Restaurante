@@ -7,16 +7,21 @@ import com.restaurante.impresion.ClienteTiempoReal
 import com.restaurante.impresion.ConexionHubSignalR
 import com.restaurante.impresion.EstadoApp
 import com.restaurante.impresion.Espera
-import com.restaurante.impresion.Orquestador
+import com.restaurante.impresion.MotorImpresion
 import com.restaurante.impresion.ProcesadorCola
 import com.restaurante.impresion.Registro
+import com.restaurante.impresion.RegistroFallos
 import com.restaurante.impresion.RegistroSeguro
 import com.restaurante.impresion.ServicioImpresoras
 import com.restaurante.impresion.ServicioVinculacion
 import com.restaurante.impresion.SesionVinculacion
+import java.io.File
+import java.time.Clock
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
@@ -38,15 +43,19 @@ private class RegistroAndroid : Registro {
 }
 
 /**
- * Aplicación: construye el grafo de objetos una sola vez y mantiene vivo el `scope` (SupervisorJob + Default)
- * que usan el orquestador, el procesador de la cola y el estado de la pantalla principal.
+ * Aplicación: construye el grafo de objetos una sola vez y mantiene vivo el `scope` que usan el motor, el procesador
+ * de la cola y el estado de la pantalla principal. El motor lo arranca [ServicioImpresion].
  * Las pantallas lo consultan mediante `(application as AppImpresion)`.
  */
 class AppImpresion : Application() {
 
+    /** Un solo hilo a la vez: el orden de parada del motor depende de ello. La E/S bloqueante va a `IO`. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val despachador: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
+
     /** Vive tanto como el proceso de la app. */
     val scope: CoroutineScope = CoroutineScope(
-        SupervisorJob() + Dispatchers.Default +
+        SupervisorJob() + despachador +
             CoroutineExceptionHandler { _, e ->
                 // Red de seguridad: sólo el nombre de la clase, nunca el mensaje (Art. 1).
                 Log.w("Impresion", "Excepción no controlada: ${e::class.simpleName}")
@@ -65,7 +74,11 @@ class AppImpresion : Application() {
         private set
     lateinit var estadoApp: EstadoApp
         private set
-    lateinit var orquestador: Orquestador
+    lateinit var registroFallos: RegistroFallos
+        private set
+    lateinit var motor: MotorImpresion
+        private set
+    lateinit var sonidoAlarma: SonidoAlarma
         private set
 
     override fun onCreate() {
@@ -98,8 +111,13 @@ class AppImpresion : Application() {
         servicioImpresoras = impresoras
         procesador = procesadorCola
         servicioVinculacion = ServicioVinculacion({ s -> ClienteImpresionApi(s, http) }, sesionVinculacion)
-        estadoApp = EstadoApp(procesadorCola, cliente, impresoras, scope, registro)
-        orquestador = Orquestador(sesionVinculacion, cliente, procesadorCola)
-        orquestador.iniciar(scope)
+        registroFallos = RegistroFallos(
+            AlmacenEventosArchivo(File(filesDir, "registro-fallos.json")),
+            Clock.systemUTC(),
+            registro,
+        )
+        motor = MotorImpresion(sesionVinculacion, cliente, procesadorCola, registroFallos, scope)
+        sonidoAlarma = SonidoAlarma(this)
+        estadoApp = EstadoApp(procesadorCola, cliente, impresoras, scope, registro, motor.alarma, motor::silenciar)
     }
 }
