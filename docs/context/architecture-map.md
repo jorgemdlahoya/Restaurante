@@ -914,4 +914,13 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   conexión y en cada `NuevoPedidoGuardado`; el `ProcesadorCola` lista `trabajos`, reclama cada `Pendiente`/`Enviado`, manda los bytes ESC/POS tal cual a la impresora Activa e informa el `resultado`
   (hasta 3 intentos). Un 401 invalida la vinculación y la interfaz vuelve a «Vincular» con aviso.
 - Registros (Art. 1): nunca el código de vinculación ni los bytes del ticket (`RegistroSeguro` oculta el código).
-- Verificación manual con teléfono e impresora reales: `apps/android/README.md`. Segundo plano y alertas: 03b.
+- Verificación manual con teléfono e impresora reales: `apps/android/README.md`.
+
+### Segundo plano, retención y alarma (feature 029, PRN-03b)
+
+- `nucleo`: `MotorImpresion` une lo que vive mientras hay vinculación (`Orquestador`, `ProgramadorComprobaciones`, `PoliticaAlarma`, `ObservadorFallos`) y lo detiene al desvincular o con un 401; `iniciar()` es
+  idempotente. `ProcesadorCola` retiene (no reclama) si la impresora no está disponible o no tiene papel (`ConexionImpresora`, `EstadoPapel`). `RegistroFallos` persiste por el puerto `AlmacenEventos`.
+- `app`: `ServicioImpresion` (servicio `connectedDevice`: arranca el motor, notificaciones, bloqueos de CPU y wifi), `ReceptorArranque` (encendido y actualización), `SonidoAlarma`, `AlmacenEventosArchivo` y las
+  pantallas `ui/Principal` (avisos, alarma, retenidos) y `ui/Registro`; `ui/Sistema` reúne la exclusión de batería y el permiso de notificaciones.
+- El servicio lo arrancan `ui/Principal` (cada vez que vuelve al frente), `ui/Vincular` (tras vincular) y `ReceptorArranque`. `AppImpresion.despachador` es de un solo hilo y en él corre el motor.
+- Sin cambios en `apps/api` ni `apps/web`.

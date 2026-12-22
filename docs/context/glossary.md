@@ -419,7 +419,12 @@ fallo de una vuelta se registra y no lo detiene).
   (o «Tu carrito está vacío.» + categorías) y reinicia el cierre de la 025: el `Confirmar pedido` de un resumen anterior ya no está vigente. El resumen del carrito lleva `Agregar más` · `Editar carrito` · `Terminar pedido` y el
   final `Confirmar pedido` · `Agregar más` · `Editar carrito`.
 - **App de impresión** (028): app Android (`apps/android/`) del teléfono de la sucursal; escucha los pedidos nuevos, reclama los trabajos de impresión del servidor y manda los tickets a la impresora
-  Bluetooth. En 03a funciona sólo en primer plano.
+  Bluetooth. En 03a funcionaba sólo en primer plano; desde la 029 (03b) imprime desde el servicio de impresión.
+- **Servicio de impresión** (029): servicio en primer plano de la app (`ServicioImpresion`) que mantiene la conexión y la cola mientras hay vinculación, también con la pantalla apagada, la app cerrada o tras reiniciar el
+  teléfono. Muestra la notificación fija y la alarma.
+- **Ticket retenido** (029): trabajo que la app no reclama porque la impresora no está disponible o no tiene papel; sigue `Pendiente` en el servidor y se imprime solo al volver la impresora.
+- **Alarma de impresión** (029): aviso sonoro (volumen de alarma, en bucle) y visual cuando hay tickets retenidos, trabajos con fallo o más de 2 minutos sin conexión con el servidor. «Silenciar» calla el sonido 5 minutos.
+- **Registro de fallos** (029): últimos 200 eventos de impresora y conexión guardados en el teléfono y visibles en la pantalla «Registro». No se envía al servidor.
 - **Vinculación** (028): datos que enlazan el teléfono con una sucursal (servidor, restaurante, sucursal y código de 43 caracteres del backoffice, que se muestra una sola vez). Se guarda cifrada;
   un 401 del servidor la borra y la app vuelve a «Vincular» con un aviso. «Desvincular» la borra pero conserva la impresora Activa.
 - **Impresora Activa** (028): la impresora Bluetooth emparejada que eligió el usuario y a la que va toda la impresión. Sin ella la app muestra «Elige una impresora para imprimir» y no imprime.

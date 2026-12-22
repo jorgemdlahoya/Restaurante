@@ -1021,3 +1021,18 @@ pide confirmar («¿Quitar {platillo} de tu carrito?» con `Sí, quitar` (`sqt:{
 cada cambio el bot manda el aviso y el resumen del carrito; si queda vacío, «Tu carrito está vacío.» y las categorías. Un doble toque en `Quitar` / `Sí, quitar` responde «Esa línea ya no está en tu carrito.».
 Cualquier cambio reinicia el cierre de la 025: si venía del resumen final, el cliente vuelve a tocar `Terminar pedido` y se le pide el nombre, y el `Confirmar pedido` del resumen anterior responde «Ese resumen
 ya no está vigente.». Los registros nunca llevan el teléfono, el texto del cliente ni el contenido del carrito: sólo ids.
+
+## App de impresión en segundo plano (DisponibilidadImpresora, EstadoAlarma, TipoEvento, EventoFallo, Textos, AvisosSistema)
+
+Tipos y constantes de la feature 029, en `apps/android/nucleo` (paquete `com.restaurante.impresion`).
+
+- `DisponibilidadImpresora`: lo último que se supo de la impresora Activa; `texto` es lo que ve el usuario. Valores: `SinComprobar` («Sin comprobar»), `Lista` («Lista»), `NoDisponible(motivo)` («No disponible»;
+  `motivo` es el de `ErrorImpresora`) y `SinPapel` («Sin papel»).
+- `EstadoAlarma { activa, sonando, motivos }`: `activa` mientras haya `motivos`; `sonando` además exige que no esté silenciada. `EstadoAlarma.EN_CALMA` es el estado sin alarma (`PoliticaAlarma`: umbral sin conexión
+  120 000 ms, silencio 300 000 ms).
+- `TipoEvento`: `ImpresoraNoDisponible`, `SinPapel`, `ImpresoraLista`, `ErrorEnvio`, `ConexionPerdida` y `ConexionRestablecida`.
+- `EventoFallo { instante, tipo, motivo }`: apunte del registro de fallos; `instante` en ISO-8601. Sin código, ticket ni datos de clientes. `RegistroFallos` conserva los últimos 200, el más reciente primero.
+- `Textos.kt`: `MOTIVO_SIN_CONEXION` («Sin conexión con el servidor»), `MOTIVO_SIN_PAPEL` («Impresora sin papel»), `MOTIVO_IMPRESORA_LISTA` («Impresora lista»), `MOTIVO_CONEXION_PERDIDA` («Conexión con el servidor
+  perdida»), `MOTIVO_CONEXION_RESTABLECIDA` («Conexión con el servidor restablecida»), `ticketsRetenidos(n)` («1 ticket retenido» / «N tickets retenidos»), `ticketsConFallo(n)` («1 ticket con fallo» / «N tickets con
+  fallo»), `motivoImpresoraNoDisponible(n)` («Impresora no disponible: {retenidos}») y `motivoImpresoraSinPapel(n)` («Impresora sin papel: {retenidos}»).
+- `AvisosSistema`: `BATERIA` («Android puede pausar la impresión: excluye la app de la optimización de batería») y `NOTIFICACIONES` («Sin permiso de notificaciones no verás el estado ni la alarma fuera de la app»).
