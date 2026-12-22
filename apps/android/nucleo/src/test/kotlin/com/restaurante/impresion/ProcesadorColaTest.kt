@@ -72,7 +72,7 @@ class ProcesadorColaTest {
         assertEquals(listOf("t1" to "{\"impreso\":true}", "t2" to "{\"impreso\":true}"), m.servidor.resultados)
         assertEquals(
             listOf("reclamo:t1", "imprimir", "resultado:t1", "reclamo:t2", "imprimir", "resultado:t2"),
-            m.servidor.bitacora,
+            m.servidor.bitacora.filterNot { it == "abrir" || it == "papel" || it == "cerrar" },
         )
     }
 

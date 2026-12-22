@@ -1,14 +1,17 @@
 package com.restaurante.impresion.dobles
 
+import com.restaurante.impresion.ConexionImpresora
 import com.restaurante.impresion.ErrorImpresora
+import com.restaurante.impresion.EstadoPapel
 import com.restaurante.impresion.ImpresoraEmparejada
 import com.restaurante.impresion.ImpresoraPuerto
 import kotlinx.coroutines.CompletableDeferred
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Impresora de prueba: guarda los bytes recibidos y anota cada impresión en la bitácora común.
- * Si `falla` no es nulo, lanza ese error en cada intento (sin guardar nada).
+ * Impresora de prueba: guarda los bytes recibidos y anota en la bitácora común `abrir`, `papel`, `imprimir` y
+ * `cerrar`. Si `fallaAlAbrir` no es nulo, `abrir()` lanza ese error; si `falla` no es nulo, cada envío lo lanza (sin
+ * guardar nada).
  */
 class ImpresoraFalsa(
     private val bitacora: MutableList<String> = mutableListOf(),
@@ -29,7 +32,35 @@ class ImpresoraFalsa(
     /** Máximo de impresiones simultáneas observadas. */
     val maximoSimultaneas = AtomicInteger(0)
 
-    override suspend fun imprimir(bytes: ByteArray) {
+    var fallaAlAbrir: ErrorImpresora? = null
+    var papel: EstadoPapel = EstadoPapel.Desconocido
+
+    /** Llamadas a `abrir()`, hayan fallado o no. */
+    var aperturas = 0
+        private set
+    var consultas = 0
+        private set
+
+    override suspend fun abrir(): ConexionImpresora {
+        aperturas++
+        bitacora += "abrir"
+        fallaAlAbrir?.let { throw it }
+        return object : ConexionImpresora {
+            override suspend fun consultarPapel(): EstadoPapel {
+                consultas++
+                bitacora += "papel"
+                return papel
+            }
+
+            override suspend fun enviar(bytes: ByteArray) = recibir(bytes)
+
+            override fun close() {
+                bitacora += "cerrar"
+            }
+        }
+    }
+
+    private suspend fun recibir(bytes: ByteArray) {
         intentos++
         val ahora = enCurso.incrementAndGet()
         maximoSimultaneas.updateAndGet { maxOf(it, ahora) }
