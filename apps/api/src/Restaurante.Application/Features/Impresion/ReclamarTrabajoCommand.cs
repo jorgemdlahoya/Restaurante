@@ -21,6 +21,7 @@ public sealed record ReclamarTrabajoCommand(Guid Id) : IRequest<TrabajoReclamado
 /// lanza <see cref="PedidoCanceladoException"/> (409, RF-12, RF-13), antes de cualquier otra comprobación. Si no, el
 /// ticket se arma y codifica con el ancho del dispositivo ANTES de reclamar y guardar: si armarlo falla, el trabajo no
 /// queda <c>Enviado</c> sin que el teléfono tenga su ticket (RF-01, RF-02). Sólo se registran ids (RNF-02).
+/// 030: el ticket de una reimpresión lleva la leyenda con la hora en que se pidió; el original, no (RF-18, RF-19).
 /// </remarks>
 public sealed class ReclamarTrabajoHandler(
     ITrabajoImpresionRepository trabajos, IPedidoRepository pedidos, IDispositivoActual dispositivo, IReloj reloj)
@@ -40,7 +41,9 @@ public sealed class ReclamarTrabajoHandler(
 
         var sucursal = await pedidos.ObtenerDatosTicketSucursalAsync(ct);
         var ticket = CodificadorEscPos.Codificar(
-            GeneradorTicket.Armar(pedido, sucursal, trabajo.Estacion, dispositivo.Ancho));
+            GeneradorTicket.Armar(
+                pedido, sucursal, trabajo.Estacion, dispositivo.Ancho,
+                trabajo.EsReimpresion ? trabajo.CreadoEn : null));
 
         if (trabajo.Reclamar(dispositivo.Id, reloj.Ahora))
         {

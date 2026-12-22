@@ -932,11 +932,13 @@ guardado choca con el índice de espera (dos peticiones a la vez).
 
 ## Ticket / ESC/POS / Página de códigos / Trabajo descartado (GeneradorTicket, CodificadorEscPos, TrabajoReclamadoDto)
 
-Ticket (022): el comprobante impreso de un trabajo de impresión para una estación. `GeneradorTicket.Armar(pedido, sucursal, estacion, ancho)` lo arma como
+Ticket (022): el comprobante impreso de un trabajo de impresión para una estación. `GeneradorTicket.Armar(pedido, sucursal, estacion, ancho, reimpresionEn)` lo arma como
 `Ticket` (renglones con alineación y estilo) y `ComoTexto()` lo muestra como texto. El de `Mostrador` lleva precios, `TOTAL`, `IVA incluido: $X` (IVA =
 total × 16/116 redondeado a 2 decimales, `TasaIva`) y `Pago al recoger en caja`; el de `Cocina` no lleva `$` ni totales. Cabecera con sucursal, estación y
 `ORDEN #<número>`, canal (`Web`/`WhatsApp`) y fecha local de la sucursal `dd/MM/yyyy HH:mm`, y `Cliente: <nombre>`. Ancho de 32 columnas en 58 mm y 48 en
 80 mm; los textos largos continúan con sangría de 2 espacios. Sólo se genera al reclamar el trabajo: no se guarda ni se escribe en logs (Art. 1.5).
+En una reimpresión (030), el reclamo pasa en `reimpresionEn` el `CreadoEn` del trabajo y el ticket lleva, centrada justo bajo la estación, la línea
+`REIMPRESIÓN dd/MM/yyyy HH:mm` en la zona de la sucursal; con `reimpresionEn` nulo (el original) no la lleva.
 
 ESC/POS: protocolo de comandos de las impresoras térmicas de tickets. `CodificadorEscPos.Codificar(ticket)` produce los bytes que el teléfono envía tal
 cual: inicio `1B 40` (inicializar) y `1B 74 13` (página CP858), alineación `1B 61`, doble tamaño `1D 21`, cada renglón terminado en `0A` y corte final

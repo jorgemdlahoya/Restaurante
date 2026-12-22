@@ -12,7 +12,13 @@ public static class GeneradorTicket
     private const int AnchoPrecioMinimo = 8;
     private const string Separador = " · ";
 
-    public static Ticket Armar(Pedido pedido, DatosTicketSucursal sucursal, EstacionImpresion estacion, AnchoPapel ancho)
+    /// <remarks>
+    /// Con <paramref name="reimpresionEn"/> añade «REIMPRESIÓN dd/MM/yyyy HH:mm», en la hora de la sucursal, bajo la
+    /// estación (030/RF-18); sin él, el ticket es el original (030/RF-19).
+    /// </remarks>
+    public static Ticket Armar(
+        Pedido pedido, DatosTicketSucursal sucursal, EstacionImpresion estacion, AnchoPapel ancho,
+        DateTimeOffset? reimpresionEn = null)
     {
         ArgumentNullException.ThrowIfNull(pedido);
         ArgumentNullException.ThrowIfNull(sucursal);
@@ -47,6 +53,8 @@ public static class GeneradorTicket
         foreach (var parte in MaquetadorColumnas.Envolver(TextoImprimible.Sanear(sucursal.Nombre), columnas))
             renglones.Add(new RenglonTicket(parte.Trim(), AlineacionRenglon.Centro));
         renglones.Add(new RenglonTicket(conPrecios ? "MOSTRADOR" : "COCINA", AlineacionRenglon.Centro));
+        if (reimpresionEn is { } instante)
+            renglones.Add(new RenglonTicket("REIMPRESIÓN " + FechaLocal(instante, sucursal), AlineacionRenglon.Centro));
         renglones.Add(new RenglonTicket(
             "ORDEN #" + pedido.Numero.ToString(CultureInfo.InvariantCulture),
             AlineacionRenglon.Centro, EstiloRenglon.DobleTamano));
@@ -93,8 +101,13 @@ public static class GeneradorTicket
     private static string CanalYFecha(Pedido pedido, DatosTicketSucursal sucursal)
     {
         var canal = pedido.Canal == CanalPedido.WhatsAppBot ? "WhatsApp" : "Web";
+        return canal + Separador + FechaLocal(pedido.CreadoEn, sucursal);
+    }
+
+    private static string FechaLocal(DateTimeOffset instante, DatosTicketSucursal sucursal)
+    {
         var zona = TimeZoneInfo.FindSystemTimeZoneById(sucursal.ZonaHoraria);
-        var local = TimeZoneInfo.ConvertTime(pedido.CreadoEn, zona);
-        return canal + Separador + local.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+        var local = TimeZoneInfo.ConvertTime(instante, zona);
+        return local.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
     }
 }

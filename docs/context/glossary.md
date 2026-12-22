@@ -391,7 +391,8 @@ fallo de una vuelta se registra y no lo detiene).
   `ix_trabajos_impresion_pedido_estacion_esperando`; el choque con este último es `TrabajoEsperandoException`).
 - **Ticket** (022/RF-01 a RF-10): comprobante de un trabajo de impresión para una estación, armado por `GeneradorTicket` al reclamar (no se guarda ni se
   registra, Art. 1.5). Mostrador: cuenta con precios, `TOTAL`, `IVA incluido: $X` (total × 16/116, 2 decimales) y `Pago al recoger en caja`; Cocina: sin `$`.
-  Cabecera con sucursal, estación, `ORDEN #N`, canal, fecha local `dd/MM/yyyy HH:mm` y `Cliente: <nombre>`. 32 columnas en 58 mm, 48 en 80 mm.
+  Cabecera con sucursal, estación, `ORDEN #N`, canal, fecha local `dd/MM/yyyy HH:mm` y `Cliente: <nombre>`. En una reimpresión (030/RF-18) lleva además, centrada justo bajo la
+  estación, `REIMPRESIÓN dd/MM/yyyy HH:mm` (hora en que se pidió, en la zona de la sucursal). 32 columnas en 58 mm, 48 en 80 mm.
 - **ESC/POS**: comandos de las impresoras térmicas. `CodificadorEscPos` emite `1B 40` + `1B 74 13` al inicio, `0A` por renglón y `1D 56 42 03` al final;
   el reclamo los devuelve en `TrabajoReclamadoDto.ticket` (base64 estándar).
 - **Página de códigos**: tabla byte → carácter de la impresora; el ticket usa CP858 (igual que ASCII en 0x20–0x7E). Lo no representable sale como un `?`
