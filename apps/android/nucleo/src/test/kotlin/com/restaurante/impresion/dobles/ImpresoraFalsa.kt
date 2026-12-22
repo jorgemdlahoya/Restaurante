@@ -35,6 +35,12 @@ class ImpresoraFalsa(
     var fallaAlAbrir: ErrorImpresora? = null
     var papel: EstadoPapel = EstadoPapel.Desconocido
 
+    /** Si no es nulo, cada consulta de papel lo lanza. */
+    var fallaAlConsultar: ErrorImpresora? = null
+
+    /** Se llama al entrar cada envío con su número (desde 1), para cambiar el estado a mitad de un ciclo. */
+    var alEnviar: ((Int) -> Unit)? = null
+
     /** Llamadas a `abrir()`, hayan fallado o no. */
     var aperturas = 0
         private set
@@ -49,6 +55,7 @@ class ImpresoraFalsa(
             override suspend fun consultarPapel(): EstadoPapel {
                 consultas++
                 bitacora += "papel"
+                fallaAlConsultar?.let { throw it }
                 return papel
             }
 
@@ -62,6 +69,7 @@ class ImpresoraFalsa(
 
     private suspend fun recibir(bytes: ByteArray) {
         intentos++
+        alEnviar?.invoke(intentos)
         val ahora = enCurso.incrementAndGet()
         maximoSimultaneas.updateAndGet { maxOf(it, ahora) }
         try {
