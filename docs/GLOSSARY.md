@@ -930,6 +930,15 @@ trabajo sin terminar, sea original o reimpresión). `ITrabajoImpresionRepository
 los trabajos de ese pedido y estación en la sucursal del contexto. `TrabajoEsperandoException` (Application): `GuardarCambiosAsync` la lanza cuando el
 guardado choca con el índice de espera (dos peticiones a la vez).
 
+Comando de reimpresión (030, `Features/Tablero/Reimpresion`): `ReimprimirTicketCommand(PedidoId, Estacion)` → `ReimpresionDto(TrabajoId, PedidoId,
+Estacion)`. `ReimprimirTicketValidator` exige una estación, sólo `Mostrador` o sólo `Cocina` (400 en `estacion`). `ReimprimirTicketHandler` comprueba en
+orden: pedido del contexto (404), rol (un cocinero sólo `Cocina`, 403), estado `Confirmada`, `EnPreparacion` o `ListaParaEntrega`, impresora activa que
+atienda la estación, trabajo `Fallido` y trabajo esperando (409 los tres); luego crea, guarda, registra «Reimpresión solicitada» (sólo ids) y avisa a los
+teléfonos (un fallo del aviso no cambia la respuesta). Textos en `MensajesReimpresion`: `NoReimprimible` («Este pedido ya no se puede reimprimir»),
+`Esperando` («Ya hay un ticket de {estación} esperando impresión», también si dos peticiones chocan al guardar), `Fallido` («El ticket de {estación} falló:
+reintenta desde el teléfono de impresión») y `SinImpresora` («No hay una impresora activa para {estación} en esta sucursal»).
+`ReimpresionNoPermitidaException` (Application): pedido en un estado no reimprimible (400).
+
 ## Ticket / ESC/POS / Página de códigos / Trabajo descartado (GeneradorTicket, CodificadorEscPos, TrabajoReclamadoDto)
 
 Ticket (022): el comprobante impreso de un trabajo de impresión para una estación. `GeneradorTicket.Armar(pedido, sucursal, estacion, ancho, reimpresionEn)` lo arma como

@@ -19,10 +19,16 @@ public sealed class TrabajosImpresionEnMemoria : ITrabajoImpresionRepository
     public Task<TrabajoImpresion?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
         Task.FromResult(Trabajos.FirstOrDefault(t => t.Id == id));
 
+    /// <summary>Veces que se leyeron los trabajos de un pedido.</summary>
+    public int ConsultasPorPedido { get; private set; }
+
     public Task<IReadOnlyList<TrabajoImpresion>> ListarPorPedidoAsync(
-        Guid pedidoId, EstacionImpresion estacion, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<TrabajoImpresion>>(
+        Guid pedidoId, EstacionImpresion estacion, CancellationToken ct)
+    {
+        ConsultasPorPedido++;
+        return Task.FromResult<IReadOnlyList<TrabajoImpresion>>(
             [.. Trabajos.Where(t => t.PedidoId == pedidoId && t.Estacion == estacion)]);
+    }
 
     public void Agregar(TrabajoImpresion trabajo) => Trabajos.Add(trabajo);
 
