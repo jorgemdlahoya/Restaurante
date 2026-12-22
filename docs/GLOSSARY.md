@@ -937,7 +937,11 @@ atienda la estación, trabajo `Fallido` y trabajo esperando (409 los tres); lueg
 teléfonos (un fallo del aviso no cambia la respuesta). Textos en `MensajesReimpresion`: `NoReimprimible` («Este pedido ya no se puede reimprimir»),
 `Esperando` («Ya hay un ticket de {estación} esperando impresión», también si dos peticiones chocan al guardar), `Fallido` («El ticket de {estación} falló:
 reintenta desde el teléfono de impresión») y `SinImpresora` («No hay una impresora activa para {estación} en esta sucursal»).
-`ReimpresionNoPermitidaException` (Application): pedido en un estado no reimprimible (400).
+`ReimpresionNoPermitidaException` (Application): pedido en un estado no reimprimible (400, «Solicitud inválida» en `FiltroExcepciones`).
+
+`ReimpresionPeticion(Estacion)` (WebApi, `TableroController`): cuerpo de `POST …/tablero/pedidos/{id}/reimpresion`. `Estacion` llega como texto y
+`EstacionComoEnum()` lo traduce: ausente o vacío → nulo; `Mostrador` o `Cocina` exactos → esa estación; cualquier otro → valor fuera del enum que el
+validador rechaza con 400 en `estacion`.
 
 ## Ticket / ESC/POS / Página de códigos / Trabajo descartado (GeneradorTicket, CodificadorEscPos, TrabajoReclamadoDto)
 

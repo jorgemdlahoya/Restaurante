@@ -102,3 +102,20 @@ Content-Type: application/json
   "motivo": "Otro",
   "detalle": "Se acabó el gas"
 }
+
+### Reimprimir un ticket (030/RF-01 a RF-07, RF-15, RF-16).
+# Roles: administrador general, administrador de sucursal, cajero y cocinero (el cocinero sólo "Cocina"; con
+# "Mostrador" recibe 403); sin sesión 401. Cuerpo { "estacion": "Mostrador" | "Cocina" }. Crea un trabajo de impresión
+# nuevo, marcado como reimpresión, avisa a los teléfonos y responde 200 { trabajoId, pedidoId, estacion }.
+# 400 de validación (errors.estacion) si la estación falta o no es exactamente "Mostrador" o "Cocina". 400 "Solicitud
+# inválida" "Este pedido ya no se puede reimprimir" si el pedido no está Confirmada, EnPreparacion ni ListaParaEntrega.
+# 404 "Pedido no encontrado." si el pedido no es de esta sucursal y restaurante (sucursal sin acceso: 404 "Sucursal no
+# disponible"). 409 "Conflicto" con "No hay una impresora activa para {estación} en esta sucursal", "El ticket de
+# {estación} falló: reintenta desde el teléfono de impresión" o "Ya hay un ticket de {estación} esperando impresión".
+POST {{baseUrl}}/api/r/{{slug}}/s/{{sucursal}}/tablero/pedidos/{{pedidoId}}/reimpresion
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "estacion": "Cocina"
+}

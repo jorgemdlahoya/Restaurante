@@ -640,6 +640,10 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   suma `ListaParaEntrega`. Los DTO de Cocina no llevan cliente ni importes; los de Caja no llevan líneas. `Canal`/`Estado` salen con `ToString()`.
 - `TableroController` (`api/r/{slug}/s/{sucursal}/tablero`): `GET cocina` (`RequiereRol` administradores y cocinero) y `GET caja` (administradores
   y cajero). El aislamiento por restaurante y sucursal lo dan los middlewares (404) y los filtros globales del repositorio.
+- `Application/Features/Tablero/Reimpresion` (030): `ReimprimirTicketCommand` + validador + handler + `ReimpresionDto`. Con él el tablero también
+  crea trabajos de impresión: `TableroController` expone `POST pedidos/{id:guid}/reimpresion` (`RequiereRol` administradores, cajero y cocinero; el
+  handler limita al cocinero a `Cocina`), recibe `ReimpresionPeticion(Estacion)` como texto y el handler guarda el `TrabajoImpresion` y avisa a los
+  teléfonos por `INotificadorImpresion`. `FiltroExcepciones` traduce `ReimpresionNoPermitidaException` a 400.
 
 ## Tiempo real del tablero (feature 017, T-04)
 

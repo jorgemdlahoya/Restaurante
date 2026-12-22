@@ -34,6 +34,7 @@ public sealed class FiltroExcepciones(ILogger<FiltroExcepciones> logger) : IExce
             TransicionInvalidaException e => Problema(StatusCodes.Status400BadRequest, "Solicitud inválida", e.Message),
             PedidoSinPagarException e => Problema(StatusCodes.Status400BadRequest, "Solicitud inválida", e.Message),
             PedidoNoCobrableException e => Problema(StatusCodes.Status400BadRequest, "Solicitud inválida", e.Message),
+            ReimpresionNoPermitidaException e => Problema(StatusCodes.Status400BadRequest, "Solicitud inválida", e.Message),
             ConflictoException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             TrabajoNoDisponibleException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),
             PedidoCanceladoException e => Problema(StatusCodes.Status409Conflict, "Conflicto", e.Message),

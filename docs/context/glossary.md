@@ -390,6 +390,10 @@ fallo de una vuelta se registra y no lo detiene).
   `es_reimpresion` y `solicitado_por_usuario_id`; índices parciales `ix_trabajos_impresion_pedido_estacion` e
   `ix_trabajos_impresion_pedido_estacion_esperando`; el choque con este último es `TrabajoEsperandoException`).
   Sólo se pide de un pedido `Confirmada`, `EnPreparacion` o `ListaParaEntrega`, con una impresora activa para la estación; el cocinero sólo la de Cocina.
+  API: `POST …/tablero/pedidos/{id}/reimpresion` `{ "estacion": "Mostrador" | "Cocina" }` (administradores, cajero y cocinero; sin token 401) →
+  `{ trabajoId, pedidoId, estacion }`. Errores: 400 en `estacion` (ausente o desconocida); 400 `Este pedido ya no se puede reimprimir`; 403 cocinero
+  pidiendo `Mostrador`; 404 `Pedido no encontrado.`; 409 `No hay una impresora activa para {estación} en esta sucursal`, `El ticket de {estación} falló:
+  reintenta desde el teléfono de impresión` o `Ya hay un ticket de {estación} esperando impresión`.
 - **Ticket** (022/RF-01 a RF-10): comprobante de un trabajo de impresión para una estación, armado por `GeneradorTicket` al reclamar (no se guarda ni se
   registra, Art. 1.5). Mostrador: cuenta con precios, `TOTAL`, `IVA incluido: $X` (total × 16/116, 2 decimales) y `Pago al recoger en caja`; Cocina: sin `$`.
   Cabecera con sucursal, estación, `ORDEN #N`, canal, fecha local `dd/MM/yyyy HH:mm` y `Cliente: <nombre>`. En una reimpresión (030/RF-18) lleva además, centrada justo bajo la
