@@ -174,7 +174,7 @@ public sealed class ReimpresionTableroTests : IDisposable
         foreach (var id in new[] { deNorte.Id, ajeno.Id, Guid.NewGuid() })
         {
             await AfirmarProblemaAsync(await ReimprimirAsync(cajero, id), HttpStatusCode.NotFound,
-                "No encontrado", "Pedido no encontrado.");
+                "No encontrado", "Pedido no encontrado");
         }
 
         // Sucursal no asignada y restaurante ajeno al token: la ruta misma no existe para el usuario.

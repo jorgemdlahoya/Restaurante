@@ -378,7 +378,7 @@ fallo de una vuelta se registra y no lo detiene).
   Se devuelve en claro (`ImpresoraConCodigoDto.codigoVinculacion`) sólo al crear y al regenerar; `GET` y `PUT` nunca lo incluyen; nunca en logs.
 - **Trabajo de impresión** (021/RF-10 a RF-18): ticket de un pedido confirmado para una estación (`TrabajoImpresion`, un original por pedido y estación; además puede haber
   reimpresiones (030)):
-  `Pendiente` → `Enviado` → `Impreso` o `Fallido` (vuelve a estar disponible), con `intentos`. El teléfono lista los disponibles de sus estaciones en
+  `Pendiente` → `Enviado` → `Impreso` o `Fallido` (vuelve a estar disponible), o `Descartado` (pedido cancelado), con `intentos`. El teléfono lista los disponibles de sus estaciones en
   `GET api/r/{slug}/s/{sucursal}/impresion/trabajos` (`TrabajoImpresionDto { id, pedidoId, numeroOrden, estacion, estado, intentos }`), autenticado sólo con
   la cabecera `X-Codigo-Dispositivo` (esquema `Dispositivo`; si no, 401 "Dispositivo no autorizado"); trabajo de otra sucursal o estación ajena → 404.
 - **Reclamo**: `POST …/trabajos/{id}/reclamo` deja el trabajo `Enviado` a nombre del teléfono durante `VigenciaReclamo` (2 min) y suma un intento;
@@ -392,7 +392,7 @@ fallo de una vuelta se registra y no lo detiene).
   Sólo se pide de un pedido `Confirmada`, `EnPreparacion` o `ListaParaEntrega`, con una impresora activa para la estación; el cocinero sólo la de Cocina.
   API: `POST …/tablero/pedidos/{id}/reimpresion` `{ "estacion": "Mostrador" | "Cocina" }` (administradores, cajero y cocinero; sin token 401) →
   `{ trabajoId, pedidoId, estacion }`. Errores: 400 en `estacion` (ausente o desconocida); 400 `Este pedido ya no se puede reimprimir`; 403 cocinero
-  pidiendo `Mostrador`; 404 `Pedido no encontrado.`; 409 `No hay una impresora activa para {estación} en esta sucursal`, `El ticket de {estación} falló:
+  pidiendo `Mostrador`; 404 `Pedido no encontrado`; 409 `No hay una impresora activa para {estación} en esta sucursal`, `El ticket de {estación} falló:
   reintenta desde el teléfono de impresión` o `Ya hay un ticket de {estación} esperando impresión`.
 - **Ticket** (022/RF-01 a RF-10): comprobante de un trabajo de impresión para una estación, armado por `GeneradorTicket` al reclamar (no se guarda ni se
   registra, Art. 1.5). Mostrador: cuenta con precios, `TOTAL`, `IVA incluido: $X` (total × 16/116, 2 decimales) y `Pago al recoger en caja`; Cocina: sin `$`.

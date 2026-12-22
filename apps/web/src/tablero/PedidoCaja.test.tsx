@@ -98,6 +98,34 @@ describe('PedidoCaja: reimpresión (030)', () => {
     dibujar(pedido(), { ocupado: true });
     expect(screen.getByRole('button', { name: 'Reimprimir' })).toBeDisabled();
   });
+
+  // `ocupado` puede llegar en el mismo render que cierra el diálogo o en uno posterior (react-query avisa después).
+  it.each(['en el mismo render', 'en un render posterior'])(
+    '030/RF-14: al elegir estación y quedar ocupado %s, el foco pasa a la tarjeta y no cae en body',
+    async (momento) => {
+      const elemento = (ocupado: boolean, onReimprimir: () => void) => (
+        <PedidoCaja
+          pedido={pedido()}
+          zonaHoraria="America/Mexico_City"
+          ocupado={ocupado}
+          onCobrar={vi.fn()}
+          onEntregar={vi.fn()}
+          onCancelar={vi.fn()}
+          onReimprimir={onReimprimir}
+        />
+      );
+      const ocupar = () => rerender(elemento(true, vi.fn()));
+      const { rerender } = render(elemento(false, momento === 'en el mismo render' ? ocupar : vi.fn()));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Reimprimir' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Cocina' }));
+      if (momento === 'en un render posterior') ocupar();
+
+      expect(screen.getByRole('button', { name: 'Reimprimir' })).toBeDisabled();
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(screen.getByRole('article', { name: 'Pedido #41' }));
+    },
+  );
 });
 
 describe('PedidoCaja', () => {

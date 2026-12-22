@@ -63,11 +63,14 @@ export function PedidosCocina({ slugRestaurante, sucursal }: { slugRestaurante: 
     onError: (e, { id }) => setErrorAccion({ id, mensaje: mensajeDeReimpresion(e) }),
   });
 
-  // Si el pedido con error desaparece del tablero, el mensaje deja de tener sentido.
+  // Si el pedido con error o aviso desaparece del tablero, el mensaje deja de tener sentido.
   const pedidos = tablero.data?.pedidos;
   useEffect(() => {
     if (errorAccion && pedidos && !pedidos.some((p) => p.id === errorAccion.id)) setErrorAccion(null);
   }, [pedidos, errorAccion]);
+  useEffect(() => {
+    if (avisoAccion && pedidos && !pedidos.some((p) => p.id === avisoAccion.id)) setAvisoAccion(null);
+  }, [pedidos, avisoAccion]);
 
   if (tablero.isPending) return <p>Cargando…</p>;
   if (tablero.isError) return <p role="alert">{mensajeDeError(tablero.error, 'No se pudo cargar el tablero.')}</p>;

@@ -9,9 +9,19 @@ type Props = {
   onCerrar: () => void;
 };
 
+/** Si el abridor ya no puede tener el foco, va a su tarjeta (o al encabezado de la página) y no cae en body. */
+export function enfocarTarjeta(abridor: Element) {
+  const tarjeta = abridor.closest<HTMLElement>('article');
+  const destino = tarjeta?.isConnected ? tarjeta : document.querySelector<HTMLElement>('h1');
+  if (!destino) return;
+  if (!destino.hasAttribute('tabindex')) destino.tabIndex = -1;
+  destino.focus();
+}
+
 /**
  * Pregunta qué ticket reimprimir desde Caja (030/RF-11). Escape y «Cancelar» cierran sin enviar nada. Al abrir, el
- * foco va a la primera estación; al cerrar vuelve al botón que abrió el diálogo, si todavía existe.
+ * foco va a la primera estación; al cerrar vuelve al botón que abrió el diálogo y, si éste ya no puede tenerlo
+ * (deshabilitado o fuera de la página), a su tarjeta (030/RF-14).
  */
 export function DialogoReimpresion({ onElegir, onCerrar }: Props) {
   const idTitulo = useId();
@@ -22,7 +32,9 @@ export function DialogoReimpresion({ onElegir, onCerrar }: Props) {
     const abridor = document.activeElement;
     primero.current?.focus();
     return () => {
-      if (abridor instanceof HTMLElement && abridor.isConnected) abridor.focus();
+      if (!(abridor instanceof HTMLElement)) return;
+      if (abridor.isConnected) abridor.focus();
+      if (document.activeElement !== abridor) enfocarTarjeta(abridor);
     };
   }, []);
 

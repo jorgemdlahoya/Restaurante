@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.Pedidos.Verificacion;
 using Restaurante.Domain.Impresion;
 using Restaurante.Domain.Pedidos;
 using Restaurante.Domain.Usuarios;
@@ -30,7 +31,7 @@ public sealed class ReimprimirTicketHandler(
     {
         var estacion = request.Estacion!.Value;
         var pedido = await pedidos.ObtenerPorIdAsync(request.PedidoId, cancellationToken)
-            ?? throw new NoEncontradoException("Pedido no encontrado.");
+            ?? throw new NoEncontradoException(MensajesVerificacion.PedidoNoEncontrado);
 
         if (usuario.Rol == Rol.Cocinero && estacion != EstacionImpresion.Cocina)
         {

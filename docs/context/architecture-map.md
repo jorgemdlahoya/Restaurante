@@ -738,8 +738,8 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - Dominio (`Domain/Impresion`): `DispositivoImpresion` (impresora de una sucursal: nombre, `AnchoPapel` 58/80, `EstacionImpresion` como `[Flags]`
   Mostrador/Cocina, huella SHA-256 del código, `EliminadaEn` para el borrado lógico; `Crear`, `Editar`, `CambiarCodigo`, `DarDeBaja`) y
   `TrabajoImpresion` (un original por pedido y estación; además puede haber reimpresiones (030);
-  `EstadoTrabajoImpresion` Pendiente/Enviado/Impreso/Fallido; `Reclamar`, `MarcarImpreso`,
-  `MarcarFallido`; `VigenciaReclamo` = 2 min). `TrabajoNoDisponibleException` y `TrabajoNoReclamadoException` son los errores de reclamo y resultado.
+  `EstadoTrabajoImpresion` Pendiente/Enviado/Impreso/Fallido/Descartado; `Reclamar`, `InformarResultado`,
+  `Descartar`; `VigenciaReclamo` = 2 min). `TrabajoNoDisponibleException` y `TrabajoNoReclamadoException` son los errores de reclamo y resultado.
 - Persistencia (T-02, migración `AgregarColaImpresion`): tablas `dispositivos_impresion` y `trabajos_impresion` (ambas `IEntidadDeSucursal`, con los filtros
   globales de restaurante y sucursal; la primera, además, por `eliminada_en`). Sólo se guarda la huella en `huella_codigo` (`char(64)`): el código en claro no
   tiene columna. `xmin` es el token de concurrencia de ambas. Índices: `huella_codigo` único; `(pedido_id, estacion)` único sólo entre originales

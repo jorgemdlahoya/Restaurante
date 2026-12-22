@@ -74,6 +74,15 @@ public sealed class SwaggerTests
         Assert.False(documento.RootElement.GetProperty("paths").TryGetProperty("/api/r/{slug}/usuarios/{id}/rol", out _));
     }
 
+    [Fact(DisplayName = "030/RNF-02: Swagger documenta las respuestas de la reimpresión")]
+    public async Task Swagger_documenta_la_reimpresion()
+    {
+        var operacion = await LeerOperacionAsync(
+            "/api/r/{slug}/s/{sucursal}/tablero/pedidos/{id}/reimpresion", "post");
+
+        Assert.Equal(["200", "400", "401", "403", "404", "409"], Codigos(operacion));
+    }
+
     [Fact(DisplayName = "001/RF-25: Swagger no disponible en Production")]
     public async Task Swagger_no_disponible_en_production()
     {

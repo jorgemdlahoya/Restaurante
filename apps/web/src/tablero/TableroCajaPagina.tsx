@@ -122,6 +122,10 @@ export function PedidosCaja({ slugRestaurante, sucursal }: { slugRestaurante: st
     if (idPorCancelar !== null && pedidos && !pedidos.some((p) => p.id === idPorCancelar)) setIdPorCancelar(null);
   }, [pedidos, idPorCancelar]);
 
+  useEffect(() => {
+    if (avisoAccion && pedidos && !pedidos.some((p) => p.id === avisoAccion.id)) setAvisoAccion(null);
+  }, [pedidos, avisoAccion]);
+
   const avisoCancelacion = aviso && (
     <div role="status" className={estilos.avisoCancelacion}>
       <span>{textoAvisoCancelacion(aviso)}</span>

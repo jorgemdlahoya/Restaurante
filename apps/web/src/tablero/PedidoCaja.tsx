@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { formatearPrecio } from '../menu/precio';
 import type { EstacionReimpresion, PedidoCaja as Pedido } from './apiTablero';
-import { DialogoReimpresion } from './DialogoReimpresion';
+import { DialogoReimpresion, enfocarTarjeta } from './DialogoReimpresion';
 import estilos from './PedidoCaja.module.css';
 import { horaEnZona, NOMBRES_CANAL, NOMBRES_ESTADO } from './presentacion';
 
@@ -38,6 +38,13 @@ export function PedidoCaja({
 }: Props) {
   const [preguntando, setPreguntando] = useState(false);
   const cerrarPregunta = useCallback(() => setPreguntando(false), []);
+  // `ocupado` llega después de cerrar el diálogo: si el foco ya volvió a «Reimprimir», al deshabilitarse pasa a la
+  // tarjeta (030/RF-14).
+  const botonReimprimir = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const boton = botonReimprimir.current;
+    if (ocupado && boton && document.activeElement === boton) enfocarTarjeta(boton);
+  }, [ocupado]);
   const lista = pedido.estado === 'ListaParaEntrega';
   const cancelable = pedido.estado === 'Confirmada' || pedido.estado === 'EnPreparacion';
   const idAviso = `cobra-antes-${pedido.id}`;
@@ -94,7 +101,13 @@ export function PedidoCaja({
             Cancelar
           </button>
         )}
-        <button type="button" className={estilos.reimprimir} disabled={ocupado} onClick={() => setPreguntando(true)}>
+        <button
+          ref={botonReimprimir}
+          type="button"
+          className={estilos.reimprimir}
+          disabled={ocupado}
+          onClick={() => setPreguntando(true)}
+        >
           Reimprimir
         </button>
       </div>

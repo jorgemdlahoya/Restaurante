@@ -62,6 +62,6 @@ export const avisoReimpresion = (estacion: string) => `Reimpresión enviada a ${
 
 /** Mensaje de una reimpresión fallida: el `detail` del servidor o el genérico (030/RF-13). */
 export function mensajeDeReimpresion(error: unknown): string {
-  if (error instanceof ErrorApi && error.estado !== 403) return error.detalle ?? error.titulo;
+  if (error instanceof ErrorApi && error.estado !== 403) return error.detalle || ERROR_REIMPRESION;
   return mensajeDeError(error, ERROR_REIMPRESION);
 }

@@ -212,4 +212,19 @@ describe('PedidosCaja: reimpresión (030)', () => {
     await within(tarjeta(41)).findByRole('status');
     expect(obtenerCaja).toHaveBeenCalledTimes(1);
   });
+
+  it('030/RF-12: el aviso se descarta cuando su pedido sale del tablero y no reaparece si vuelve', async () => {
+    obtenerCaja.mockResolvedValue(tablero(PEDIDO, OTRO));
+    reimprimir.mockResolvedValueOnce({ trabajoId: 't1', pedidoId: 'p-1', estacion: 'Cocina' });
+    const cliente = montar();
+    await reimprimirCocina(41);
+    await within(tarjeta(41)).findByRole('status');
+
+    await refrescar(cliente, tablero(OTRO));
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Pedido #41' })).toBeNull());
+    await refrescar(cliente, tablero(PEDIDO, OTRO));
+    await screen.findByRole('article', { name: 'Pedido #41' });
+
+    expect(within(tarjeta(41)).queryByRole('status')).toBeNull();
+  });
 });
