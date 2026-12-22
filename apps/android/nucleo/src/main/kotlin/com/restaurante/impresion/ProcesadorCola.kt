@@ -36,7 +36,7 @@ class ProcesadorCola(
 
     private val _retenidos = MutableStateFlow(0)
 
-    /** Trabajos `Pendiente`/`Enviado` del último ciclo aún sin intentar; se actualiza según avanza el ciclo. */
+    /** Trabajos `Pendiente`/`Enviado` retenidos porque la impresora no abrió o no tiene papel; con ella lista, 0. */
     val retenidos: StateFlow<Int> = _retenidos
 
     // Son avisos puntuales: sin replay; con búfer y DROP_OLDEST emitir nunca suspende.
@@ -155,19 +155,12 @@ class ProcesadorCola(
                     return
                 }
                 _disponibilidad.value = DisponibilidadImpresora.Lista
-                val enviado = try {
-                    procesar(trabajo, abierta)
-                } catch (e: ErrorApi.ErrorRed) {
-                    // Falló el reclamo: éste y los siguientes siguen sin intentarse.
-                    _retenidos.value = lote.size - i
-                    throw e
-                }
-                if (!enviado) {
+                _retenidos.value = 0
+                if (!procesar(trabajo, abierta)) {
                     // Tras un fallo de envío la conexión no es de fiar: se reabre antes del siguiente.
                     abierta.close()
                     conexion = null
                 }
-                _retenidos.value = lote.size - i - 1
                 synchronized(cerrojo) {
                     enCurso.remove(trabajo.id)
                     apartados.remove(trabajo.id)

@@ -5,6 +5,7 @@ import com.restaurante.impresion.dobles.EsperaInmediata
 import com.restaurante.impresion.dobles.ImpresoraFalsa
 import com.restaurante.impresion.dobles.ServidorImpresionFalso
 import com.restaurante.impresion.dobles.TrabajoFalso
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -242,22 +243,43 @@ class ProcesadorColaRetencionTest {
     }
 
     @Test
-    @DisplayName("029/RF-10: un corte a mitad del ciclo deja Lista y como retenidos sólo los no intentados")
-    fun corteAMitadDelCicloNoDejaDatosViejos() = runTest {
-        val cortado = TrabajoFalso("t2", "Cocina", "Pendiente", Base64.getEncoder().encodeToString(ticket), reclamo = 500)
-        val m = montar(trabajo("t1"), cortado, trabajo("t3"))
+    @DisplayName("029/RF-10: con la impresora lista no hay retenidos mientras se imprime el lote")
+    fun loteSanoNoCuentaRetenidos() = runTest {
+        val m = montar(trabajo("t1"), trabajo("t2"), trabajo("t3"))
         m.impresora.fallaAlAbrir = ErrorImpresora.NoConectada()
         m.proc.ciclo()
         assertEquals(3, m.proc.retenidos.value)
 
         m.impresora.fallaAlAbrir = null
-        val alImprimir = mutableListOf<DisponibilidadImpresora>()
-        m.impresora.alEnviar = { alImprimir += m.proc.disponibilidad.value }
+        val segundo = CompletableDeferred<Unit>()
+        val compuerta = CompletableDeferred<Unit>()
+        m.impresora.alEnviar = { intento ->
+            if (intento == 2) {
+                m.impresora.compuerta = compuerta
+                segundo.complete(Unit)
+            }
+        }
+        val ciclo = launch { m.proc.ciclo() }
+        segundo.await()
+
+        assertEquals(0, m.proc.retenidos.value)
+        assertEquals(DisponibilidadImpresora.Lista, m.proc.disponibilidad.value)
+
+        compuerta.complete(Unit)
+        ciclo.join()
+        assertEquals(0, m.proc.retenidos.value)
+    }
+
+    @Test
+    @DisplayName("029/RF-10: un error de red a mitad de un lote sano no cuenta retenidos")
+    fun errorDeRedAMitadNoRetiene() = runTest {
+        val cortado = TrabajoFalso("t2", "Cocina", "Pendiente", Base64.getEncoder().encodeToString(ticket), reclamo = 500)
+        val m = montar(trabajo("t1"), cortado, trabajo("t3"))
+
         assertThrows(ErrorApi.ErrorRed::class.java) { runBlocking { m.proc.ciclo() } }
 
-        assertEquals(listOf<DisponibilidadImpresora>(DisponibilidadImpresora.Lista), alImprimir)
+        assertEquals(0, m.proc.retenidos.value)
         assertEquals(DisponibilidadImpresora.Lista, m.proc.disponibilidad.value)
-        assertEquals(2, m.proc.retenidos.value)
     }
 
     @Test
