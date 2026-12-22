@@ -376,13 +376,17 @@ fallo de una vuelta se registra y no lo detiene).
 - **Estación**: `Mostrador` o `Cocina` (`EstacionImpresion`); una impresora atiende una o ambas y el JSON las lista siempre en ese orden.
 - **Código de vinculación**: 32 bytes aleatorios en base64url sin relleno (43 caracteres); sólo se guarda su huella SHA-256 hexadecimal minúscula (64).
   Se devuelve en claro (`ImpresoraConCodigoDto.codigoVinculacion`) sólo al crear y al regenerar; `GET` y `PUT` nunca lo incluyen; nunca en logs.
-- **Trabajo de impresión** (021/RF-10 a RF-18): ticket de un pedido confirmado para una estación (`TrabajoImpresion`, uno por pedido y estación):
+- **Trabajo de impresión** (021/RF-10 a RF-18): ticket de un pedido confirmado para una estación (`TrabajoImpresion`, un original por pedido y estación; además puede haber
+  reimpresiones (030)):
   `Pendiente` → `Enviado` → `Impreso` o `Fallido` (vuelve a estar disponible), con `intentos`. El teléfono lista los disponibles de sus estaciones en
   `GET api/r/{slug}/s/{sucursal}/impresion/trabajos` (`TrabajoImpresionDto { id, pedidoId, numeroOrden, estacion, estado, intentos }`), autenticado sólo con
   la cabecera `X-Codigo-Dispositivo` (esquema `Dispositivo`; si no, 401 "Dispositivo no autorizado"); trabajo de otra sucursal o estación ajena → 404.
 - **Reclamo**: `POST …/trabajos/{id}/reclamo` deja el trabajo `Enviado` a nombre del teléfono durante `VigenciaReclamo` (2 min) y suma un intento;
   repetido → igual; de otro vigente, impreso o perdido por concurrencia → 409 "El trabajo ya lo tomó otro dispositivo.". `POST …/{id}/resultado`
   `{ impreso }` → `Impreso`/`Fallido`; sin reclamo propio → 409 "El trabajo no está reclamado por este dispositivo.".
+- **Reimpresión** (030): un trabajo de impresión nuevo que repite el ticket de un pedido para una sola estación, marcado `EsReimpresion` y con
+  `SolicitadoPorUsuarioId` (quién la pidió). `EstaEsperando` es cierto en `Pendiente` o `Enviado` (reclamo vigente o vencido) y falso en `Fallido`,
+  `Impreso` y `Descartado`.
 - **Ticket** (022/RF-01 a RF-10): comprobante de un trabajo de impresión para una estación, armado por `GeneradorTicket` al reclamar (no se guarda ni se
   registra, Art. 1.5). Mostrador: cuenta con precios, `TOTAL`, `IVA incluido: $X` (total × 16/116, 2 decimales) y `Pago al recoger en caja`; Cocina: sin `$`.
   Cabecera con sucursal, estación, `ORDEN #N`, canal, fecha local `dd/MM/yyyy HH:mm` y `Cliente: <nombre>`. 32 columnas en 58 mm, 48 en 80 mm.
