@@ -439,6 +439,8 @@ así que se aplaza a una actualización planificada de Vitest. Mientras tanto, n
 
 - Peticiones de ejemplo (`.http`): [`context/http/`](context/http/)
   (`health.http`, `auth.http`, `usuarios.http`, `restaurantes.http`).
+- App Android de impresión (compilar, vincular, segundo plano y verificación manual):
+  [`../apps/android/README.md`](../apps/android/README.md).
 - Mapa de arquitectura: [`context/architecture-map.md`](context/architecture-map.md).
 - Glosario de dominio: [`context/glossary.md`](context/glossary.md) y de código
   [`GLOSSARY.md`](GLOSSARY.md).

@@ -1022,7 +1022,7 @@ cada cambio el bot manda el aviso y el resumen del carrito; si queda vacío, «T
 Cualquier cambio reinicia el cierre de la 025: si venía del resumen final, el cliente vuelve a tocar `Terminar pedido` y se le pide el nombre, y el `Confirmar pedido` del resumen anterior responde «Ese resumen
 ya no está vigente.». Los registros nunca llevan el teléfono, el texto del cliente ni el contenido del carrito: sólo ids.
 
-## App de impresión en segundo plano (DisponibilidadImpresora, EstadoAlarma, TipoEvento, EventoFallo, Textos, AvisosSistema)
+## App de impresión en segundo plano (MotorImpresion, PoliticaAlarma, RegistroFallos, DisponibilidadImpresora, EstadoPapel, TextoNotificacion)
 
 Tipos y constantes de la feature 029, en `apps/android/nucleo` (paquete `com.restaurante.impresion`).
 
@@ -1036,3 +1036,17 @@ Tipos y constantes de la feature 029, en `apps/android/nucleo` (paquete `com.res
   perdida»), `MOTIVO_CONEXION_RESTABLECIDA` («Conexión con el servidor restablecida»), `ticketsRetenidos(n)` («1 ticket retenido» / «N tickets retenidos»), `ticketsConFallo(n)` («1 ticket con fallo» / «N tickets con
   fallo»), `motivoImpresoraNoDisponible(n)` («Impresora no disponible: {retenidos}») y `motivoImpresoraSinPapel(n)` («Impresora sin papel: {retenidos}»).
 - `AvisosSistema`: `BATERIA` («Android puede pausar la impresión: excluye la app de la optimización de batería») y `NOTIFICACIONES` («Sin permiso de notificaciones no verás el estado ni la alarma fuera de la app»).
+  `avisos(excluidaDeBateria, requierePermisoNotificaciones, tienePermisoNotificaciones)` devuelve los que aplican.
+- `EstadoPapel`: `ConPapel`, `SinPapel` y `Desconocido`. `EstadoPapel.CONSULTA` son los bytes `10 04 04` (DLE EOT 4), que van en su propia escritura; `desdeRespuesta(byte)` da `Desconocido` si no hay respuesta o los bits fijos
+  no cuadran (`MASCARA_FIJOS` = `0x93`, `VALOR_FIJOS` = `0x12`) y `SinPapel` con `BITS_SIN_PAPEL` = `0x60`.
+- `ConexionImpresora`: conexión abierta con la impresora (`consultarPapel()`, `enviar(bytes)`, `close()`), que devuelve `ImpresoraPuerto.abrir()`. La consulta espera como máximo 1 000 ms. `ErrorImpresora.BluetoothApagado`
+  («Bluetooth apagado») es su motivo nuevo.
+- `AlmacenEventos`: puerto `leer()` / `guardar(eventos)` que conserva el registro de fallos entre arranques (en `app`, `AlmacenEventosArchivo`).
+- `RegistroFallos`: registro en memoria, el más reciente primero, sobre `AlmacenEventos`; `anotar(tipo, motivo)` y `eventos`. `MAXIMO_EVENTOS` = 200. Si el almacén falla, sigue en memoria.
+- `ObservadorFallos`: anota en `RegistroFallos` sólo los cambios de impresora y de conexión, y cada fallo de envío.
+- `ProgramadorComprobaciones`: con tickets retenidos pide un ciclo cada `REINTENTO_CON_RETENIDOS_MS` = 10 000 ms; sin ellos comprueba la impresora cada `COMPROBACION_SIN_TRABAJOS_MS` = 60 000 ms.
+- `PoliticaAlarma`: decide `EstadoAlarma` a partir de retenidos, disponibilidad, fallos y conexión; `silenciar()` y `detener()`. `UMBRAL_SIN_CONEXION_MS` = 120 000 ms y `SILENCIO_MS` = 300 000 ms.
+- `MotorImpresion`: une el orquestador, el programador, la alarma y el observador mientras hay vinculación; `iniciar()` (idempotente), `silenciar()`, `debeArrancarAlEncender()`, `activo` y `alarma`.
+- `TextoNotificacion { titulo, texto }`: notificación fija del servicio. Título «Impresión · {Conectado | Reconectando… | Sin conexión}»; texto «{impresora}: {disponibilidad}», con « · {retenidos}» si hay, o «Sin impresora Activa».
+- `PoliticaPantalla.MANTENER_ENCENDIDA_EN_PRINCIPAL` pasa a `false`: la pantalla principal ya no se fuerza encendida.
+- `ServicioImpresion.ACCION_SILENCIAR` (módulo `app`) = `com.restaurante.impresion.SILENCIAR`: acción «Silenciar» de la notificación de alarma.
