@@ -732,8 +732,11 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   `MarcarFallido`; `VigenciaReclamo` = 2 min). `TrabajoNoDisponibleException` y `TrabajoNoReclamadoException` son los errores de reclamo y resultado.
 - Persistencia (T-02, migración `AgregarColaImpresion`): tablas `dispositivos_impresion` y `trabajos_impresion` (ambas `IEntidadDeSucursal`, con los filtros
   globales de restaurante y sucursal; la primera, además, por `eliminada_en`). Sólo se guarda la huella en `huella_codigo` (`char(64)`): el código en claro no
-  tiene columna. `xmin` es el token de concurrencia de ambas. Índices: `huella_codigo` único, `(pedido_id, estacion)` único
-  (`TrabajoImpresionConfiguration.IndicePedidoEstacion`) y `(sucursal_id, estado, creado_en)`. `trabajos_impresion.dispositivo_id` no tiene FK, así que dar
+  tiene columna. `xmin` es el token de concurrencia de ambas. Índices: `huella_codigo` único; `(pedido_id, estacion)` único sólo entre originales
+  (`TrabajoImpresionConfiguration.IndicePedidoEstacion`) y único entre trabajos `Pendiente`, `Enviado` o `Fallido`
+  (`IndicePedidoEstacionEsperando`, 030, migración `ReimpresionTickets`, que añade `es_reimpresion` y `solicitado_por_usuario_id`); y
+  `(sucursal_id, estado, creado_en)`. `ListarPorPedidoAsync` lista los trabajos de un pedido y estación, y el choque con el índice de espera sale como
+  `TrabajoEsperandoException`. `trabajos_impresion.dispositivo_id` no tiene FK, así que dar
   de baja una impresora no rompe trabajos ya reclamados. Repositorios `DispositivoImpresionRepository` y `TrabajoImpresionRepository`:
   `GuardarCambiosAsync` traduce `DbUpdateConcurrencyException` a `ConflictoConcurrenciaException`.
 - `Infrastructure/Seguridad/GeneradorCodigoVinculacion` (`IGeneradorCodigoVinculacion`): código de 32 bytes de `RandomNumberGenerator` en base64url sin

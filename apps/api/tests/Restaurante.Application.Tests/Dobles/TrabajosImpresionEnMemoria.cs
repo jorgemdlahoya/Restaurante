@@ -1,4 +1,5 @@
 using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Domain.Impresion;
 
 namespace Restaurante.Application.Tests.Dobles;
@@ -8,6 +9,9 @@ public sealed class TrabajosImpresionEnMemoria : ITrabajoImpresionRepository
 {
     public List<TrabajoImpresion> Trabajos { get; } = new();
 
+    /// <summary>Simula la carrera de 030/RF-09: el siguiente guardado choca con el índice de espera, una sola vez.</summary>
+    public bool ChocarAlGuardar { get; set; }
+
     public Task<IReadOnlyList<TrabajoImpresion>> ListarPorEstacionesAsync(EstacionImpresion estaciones, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<TrabajoImpresion>>(
             [.. Trabajos.Where(t => t.Estado != EstadoTrabajoImpresion.Impreso && (t.Estacion & estaciones) != EstacionImpresion.Ninguna)]);
@@ -15,9 +19,23 @@ public sealed class TrabajosImpresionEnMemoria : ITrabajoImpresionRepository
     public Task<TrabajoImpresion?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
         Task.FromResult(Trabajos.FirstOrDefault(t => t.Id == id));
 
+    public Task<IReadOnlyList<TrabajoImpresion>> ListarPorPedidoAsync(
+        Guid pedidoId, EstacionImpresion estacion, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<TrabajoImpresion>>(
+            [.. Trabajos.Where(t => t.PedidoId == pedidoId && t.Estacion == estacion)]);
+
     public void Agregar(TrabajoImpresion trabajo) => Trabajos.Add(trabajo);
 
-    public Task GuardarCambiosAsync(CancellationToken ct) => Task.CompletedTask;
+    public Task GuardarCambiosAsync(CancellationToken ct)
+    {
+        if (ChocarAlGuardar)
+        {
+            ChocarAlGuardar = false;
+            return Task.FromException(new TrabajoEsperandoException());
+        }
+
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>Creador de trabajos sin impresoras: para las pruebas que no tratan de la impresión.</summary>

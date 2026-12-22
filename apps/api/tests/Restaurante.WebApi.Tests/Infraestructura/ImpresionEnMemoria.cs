@@ -76,6 +76,14 @@ public sealed class TrabajoImpresionRepositoryEnMemoria(
     public Task<TrabajoImpresion?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
         Task.FromResult(Visibles.FirstOrDefault(t => t.Id == id));
 
+    public Task<IReadOnlyList<TrabajoImpresion>> ListarPorPedidoAsync(
+        Guid pedidoId, EstacionImpresion estacion, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<TrabajoImpresion>>(
+            [.. Visibles
+                .Where(t => t.PedidoId == pedidoId && t.Estacion == estacion)
+                .OrderBy(t => t.CreadoEn)
+                .ThenBy(t => t.Id)]);
+
     public void Agregar(TrabajoImpresion trabajo) => almacen.Trabajos.Add(trabajo);
 
     public Task GuardarCambiosAsync(CancellationToken ct) => Task.CompletedTask;

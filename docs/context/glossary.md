@@ -386,7 +386,9 @@ fallo de una vuelta se registra y no lo detiene).
   `{ impreso }` → `Impreso`/`Fallido`; sin reclamo propio → 409 "El trabajo no está reclamado por este dispositivo.".
 - **Reimpresión** (030): un trabajo de impresión nuevo que repite el ticket de un pedido para una sola estación, marcado `EsReimpresion` y con
   `SolicitadoPorUsuarioId` (quién la pidió). `EstaEsperando` es cierto en `Pendiente` o `Enviado` (reclamo vigente o vencido) y falso en `Fallido`,
-  `Impreso` y `Descartado`.
+  `Impreso` y `Descartado`. La base admite un solo original y un solo trabajo `Pendiente`, `Enviado` o `Fallido` por pedido y estación (columnas
+  `es_reimpresion` y `solicitado_por_usuario_id`; índices parciales `ix_trabajos_impresion_pedido_estacion` e
+  `ix_trabajos_impresion_pedido_estacion_esperando`; el choque con este último es `TrabajoEsperandoException`).
 - **Ticket** (022/RF-01 a RF-10): comprobante de un trabajo de impresión para una estación, armado por `GeneradorTicket` al reclamar (no se guarda ni se
   registra, Art. 1.5). Mostrador: cuenta con precios, `TOTAL`, `IVA incluido: $X` (total × 16/116, 2 decimales) y `Pago al recoger en caja`; Cocina: sin `$`.
   Cabecera con sucursal, estación, `ORDEN #N`, canal, fecha local `dd/MM/yyyy HH:mm` y `Cliente: <nombre>`. 32 columnas en 58 mm, 48 en 80 mm.

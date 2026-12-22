@@ -923,6 +923,13 @@ Reimpresión (030): un trabajo nuevo que repite el ticket de un pedido para una 
 pidió (nulo en el original). `EstaEsperando` es cierto en un trabajo `Pendiente` o `Enviado` (con el reclamo vigente o vencido) y falso en `Fallido`,
 `Impreso` y `Descartado`.
 
+Persistencia (030, migración `ReimpresionTickets`): `trabajos_impresion` gana `es_reimpresion` (`false` por omisión) y `solicitado_por_usuario_id` (nulo
+en el original; sin clave foránea). Dos índices únicos parciales sobre `(pedido_id, estacion)`: `ix_trabajos_impresion_pedido_estacion`
+(`es_reimpresion = false`: un solo original) e `ix_trabajos_impresion_pedido_estacion_esperando` (`estado IN ('Pendiente','Enviado','Fallido')`: un solo
+trabajo sin terminar, sea original o reimpresión). `ITrabajoImpresionRepository.ListarPorPedidoAsync(pedidoId, estacion)` devuelve, con seguimiento, todos
+los trabajos de ese pedido y estación en la sucursal del contexto. `TrabajoEsperandoException` (Application): `GuardarCambiosAsync` la lanza cuando el
+guardado choca con el índice de espera (dos peticiones a la vez).
+
 ## Ticket / ESC/POS / Página de códigos / Trabajo descartado (GeneradorTicket, CodificadorEscPos, TrabajoReclamadoDto)
 
 Ticket (022): el comprobante impreso de un trabajo de impresión para una estación. `GeneradorTicket.Armar(pedido, sucursal, estacion, ancho)` lo arma como

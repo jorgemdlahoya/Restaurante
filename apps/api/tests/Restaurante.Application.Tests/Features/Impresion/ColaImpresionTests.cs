@@ -283,6 +283,10 @@ public class ColaImpresionTests
 
         public Task<TrabajoImpresion?> ObtenerPorIdAsync(Guid id, CancellationToken ct) => interno.ObtenerPorIdAsync(id, ct);
 
+        public Task<IReadOnlyList<TrabajoImpresion>> ListarPorPedidoAsync(
+            Guid pedidoId, EstacionImpresion estacion, CancellationToken ct) =>
+            interno.ListarPorPedidoAsync(pedidoId, estacion, ct);
+
         public void Agregar(TrabajoImpresion trabajo) => interno.Agregar(trabajo);
 
         public Task GuardarCambiosAsync(CancellationToken ct) =>
