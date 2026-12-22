@@ -36,7 +36,7 @@ class ProcesadorCola(
 
     private val _retenidos = MutableStateFlow(0)
 
-    /** Trabajos `Pendiente`/`Enviado` del último ciclo que no se intentaron por no estar lista la impresora. */
+    /** Trabajos `Pendiente`/`Enviado` del último ciclo aún sin intentar; se actualiza según avanza el ciclo. */
     val retenidos: StateFlow<Int> = _retenidos
 
     // Son avisos puntuales: sin replay; con búfer y DROP_OLDEST emitir nunca suspende.
@@ -118,6 +118,8 @@ class ProcesadorCola(
         if (preferencias.leerActiva() == null) {
             // Sin impresora Activa no se reclama nada: reclamar sin poder imprimir dejaría el trabajo en limbo.
             _aviso.value = AVISO_SIN_ACTIVA
+            _retenidos.value = 0
+            _disponibilidad.value = DisponibilidadImpresora.SinComprobar
             return
         }
         _aviso.value = null
@@ -152,18 +154,25 @@ class ProcesadorCola(
                     _retenidos.value = lote.size - i
                     return
                 }
-                if (!procesar(trabajo, abierta)) {
+                _disponibilidad.value = DisponibilidadImpresora.Lista
+                val enviado = try {
+                    procesar(trabajo, abierta)
+                } catch (e: ErrorApi.ErrorRed) {
+                    // Falló el reclamo: éste y los siguientes siguen sin intentarse.
+                    _retenidos.value = lote.size - i
+                    throw e
+                }
+                if (!enviado) {
                     // Tras un fallo de envío la conexión no es de fiar: se reabre antes del siguiente.
                     abierta.close()
                     conexion = null
                 }
+                _retenidos.value = lote.size - i - 1
                 synchronized(cerrojo) {
                     enCurso.remove(trabajo.id)
                     apartados.remove(trabajo.id)
                 }
             }
-            _disponibilidad.value = DisponibilidadImpresora.Lista
-            _retenidos.value = 0
         } finally {
             conexion?.close()
         }
@@ -225,6 +234,26 @@ class ProcesadorCola(
         synchronized(cerrojo) {
             motivos[id] = motivo
             _fallos.value = _fallos.value.map { if (it.trabajo.id == id) FilaFallo(it.trabajo, motivo) else it }
+        }
+    }
+
+    /**
+     * Abre la impresora Activa, consulta el papel y cierra, sólo para actualizar [disponibilidad] (RF-12): nunca
+     * reclama ni informa. Toma el turno para no cruzarse con una impresión. Sin impresora Activa no hace nada. Un
+     * error inesperado se registra (sólo el nombre de la clase) y no se propaga.
+     */
+    suspend fun comprobarImpresora() {
+        try {
+            turno.withLock {
+                if (preferencias.leerActiva() == null) return@withLock
+                abrirImpresora()?.use {
+                    if (comprobarPapel(it) == null) _disponibilidad.value = DisponibilidadImpresora.Lista
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            registro.error("Comprobación fallida: ${e::class.simpleName}", null)
         }
     }
 

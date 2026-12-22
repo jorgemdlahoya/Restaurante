@@ -1,6 +1,5 @@
 package com.restaurante.impresion
 
-import com.restaurante.impresion.dobles.AlmacenPreferenciasEnMemoria
 import com.restaurante.impresion.dobles.AlmacenVinculacionEnMemoria
 import com.restaurante.impresion.dobles.EsperaInmediata
 import com.restaurante.impresion.dobles.ImpresoraFalsa
@@ -10,12 +9,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -36,7 +37,16 @@ class ProcesadorColaRetencionTest {
         val impresora: ImpresoraFalsa,
         val proc: ProcesadorCola,
         val bitacora: MutableList<String>,
+        val preferencias: PreferenciasBorrables,
     )
+
+    private class PreferenciasBorrables(var activa: ImpresoraEmparejada?) : AlmacenPreferencias {
+        override fun leerActiva() = activa
+
+        override fun guardarActiva(i: ImpresoraEmparejada) {
+            activa = i
+        }
+    }
 
     private fun trabajo(id: String, estado: String = "Pendiente") =
         TrabajoFalso(id, "Cocina", estado, Base64.getEncoder().encodeToString(ticket))
@@ -54,9 +64,9 @@ class ProcesadorColaRetencionTest {
 
             override fun error(mensaje: String, causa: Throwable?) = Unit
         }
-        val preferencias = AlmacenPreferenciasEnMemoria(ImpresoraEmparejada("Térmica", "AA:BB"))
+        val preferencias = PreferenciasBorrables(ImpresoraEmparejada("Térmica", "AA:BB"))
         val proc = ProcesadorCola(api, impresora, registro, EsperaInmediata(), preferencias, CoroutineScope(Job()))
-        return Montaje(servidor, impresora, proc, bitacora)
+        return Montaje(servidor, impresora, proc, bitacora, preferencias)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -229,5 +239,40 @@ class ProcesadorColaRetencionTest {
         assertEquals(listOf("t1", "t2"), m.servidor.reclamos)
         assertTrue(m.proc.fallos.value.isEmpty())
         assertEquals(DisponibilidadImpresora.Lista, m.proc.disponibilidad.value)
+    }
+
+    @Test
+    @DisplayName("029/RF-10: un corte a mitad del ciclo deja Lista y como retenidos sólo los no intentados")
+    fun corteAMitadDelCicloNoDejaDatosViejos() = runTest {
+        val cortado = TrabajoFalso("t2", "Cocina", "Pendiente", Base64.getEncoder().encodeToString(ticket), reclamo = 500)
+        val m = montar(trabajo("t1"), cortado, trabajo("t3"))
+        m.impresora.fallaAlAbrir = ErrorImpresora.NoConectada()
+        m.proc.ciclo()
+        assertEquals(3, m.proc.retenidos.value)
+
+        m.impresora.fallaAlAbrir = null
+        val alImprimir = mutableListOf<DisponibilidadImpresora>()
+        m.impresora.alEnviar = { alImprimir += m.proc.disponibilidad.value }
+        assertThrows(ErrorApi.ErrorRed::class.java) { runBlocking { m.proc.ciclo() } }
+
+        assertEquals(listOf<DisponibilidadImpresora>(DisponibilidadImpresora.Lista), alImprimir)
+        assertEquals(DisponibilidadImpresora.Lista, m.proc.disponibilidad.value)
+        assertEquals(2, m.proc.retenidos.value)
+    }
+
+    @Test
+    @DisplayName("029/RF-08: sin impresora Activa el ciclo no deja retenidos ni disponibilidad anteriores")
+    fun sinActivaReiniciaRetenidosYDisponibilidad() = runTest {
+        val m = montar(trabajo("t1"))
+        m.impresora.fallaAlAbrir = ErrorImpresora.NoConectada()
+        m.proc.ciclo()
+        assertEquals(1, m.proc.retenidos.value)
+
+        m.preferencias.activa = null
+        m.proc.ciclo()
+
+        assertEquals(0, m.proc.retenidos.value)
+        assertEquals(DisponibilidadImpresora.SinComprobar, m.proc.disponibilidad.value)
+        assertEquals("Elige una impresora para imprimir", m.proc.aviso.value)
     }
 }
