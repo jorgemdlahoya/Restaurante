@@ -29,7 +29,7 @@ Repite por cada sucursal:
 2. Verifica el número con el código que Meta envía.
 3. Copia el **identificador del número de teléfono** (`Phone number ID`). Es un número largo que Meta asigna; **no** es el
    teléfono.
-4. En el sistema, edita la sucursal y pega ese valor en el campo del `PhoneNumberId` de WhatsApp. Guarda.
+4. En el sistema, edita la sucursal y pega ese valor en el campo **`phone_number_id (opcional)`**. Guarda.
 
 Una sucursal sin `PhoneNumberId` no envía nada: el aviso queda como no enviado y Caja debe vocear al cliente.
 
@@ -43,6 +43,8 @@ Una sucursal sin `PhoneNumberId` no envía nada: el aviso queda como no enviado 
    - **Token de verificación**: el mismo valor de `WHATSAPP_VERIFY_TOKEN`
 3. Suscríbelo al campo **`messages`**.
 4. Comprueba que la WABA quede suscrita a tu app (ver la documentación oficial); sin eso no llegan los mensajes.
+5. Según la documentación de Meta, la app debe pasar al modo **activo (publicada)** para recibir webhooks reales y
+   escribir a números reales fuera del número de pruebas; verifícalo en <https://developers.facebook.com>.
 
 ## 4. Las tres plantillas
 
@@ -93,8 +95,8 @@ La app incluye un **número de pruebas** que sólo envía a teléfonos que agreg
 3. Las plantillas propias pertenecen a una WABA: el número de pruebas usa la WABA de pruebas, así que para probar los tres
    avisos créalas también ahí, o prueba los avisos con el número real.
 4. Escribe al número desde tu teléfono y comprueba que el bot responde.
-5. Haz un pedido web de prueba con tu teléfono y comprueba que llega el código; márcalo como listo en Caja y verifica el
-   aviso.
+5. Haz un pedido web de prueba con tu teléfono y comprueba que llega el código; márcalo como **Lista** en Cocina y
+   verifica el aviso. Si no sale, el aviso de «vocear al cliente» aparece en Caja.
 6. Si algo no llega, revisa el log del API: cada fallo deja la sucursal, el teléfono enmascarado, el tipo de mensaje y el
    **código de error** de Meta. Búscalo en la documentación oficial.
 
