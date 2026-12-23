@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
@@ -16,11 +15,6 @@ public sealed class EnviadorWhatsAppCloud(ClienteCloudApiWhatsApp cliente, ILogg
     : IEnviadorWhatsApp
 {
     private const string Idioma = "es_MX";
-
-    private static readonly JsonWriterOptions OpcionesEscritura = new()
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
 
     public async Task<bool> EnviarAsync(
         OrigenWhatsApp origen, string telefonoCliente, AvisoWhatsApp aviso, CancellationToken ct)
@@ -60,7 +54,7 @@ public sealed class EnviadorWhatsAppCloud(ClienteCloudApiWhatsApp cliente, ILogg
     private static string Serializar(string telefonoCliente, string plantilla, AvisoWhatsApp aviso)
     {
         using var flujo = new MemoryStream();
-        using (var json = new Utf8JsonWriter(flujo, OpcionesEscritura))
+        using (var json = new Utf8JsonWriter(flujo, SerializadorMensajeWhatsApp.OpcionesEscritura))
         {
             json.WriteStartObject();
             json.WriteString("messaging_product", "whatsapp");

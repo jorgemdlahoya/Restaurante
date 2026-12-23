@@ -845,10 +845,6 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 
 ## Menú por WhatsApp: webhook, configuración y buzón (feature 023, T-09)
 
-- `Infrastructure/WhatsApp/ClienteCloudApiWhatsApp` (031, excepción del Art. 8): único punto que llama a `graph.facebook.com`; `CrearHttpClient()` (10 s,
-  TLS por defecto) y `EnviarAsync(phoneNumberId, cuerpoJson, ct) → ResultadoEnvioCloud`. Pruebas con `ManejadorHttpFalso`.
-- `Infrastructure/WhatsApp/EnviadorWhatsAppCloud` (031): `IEnviadorWhatsApp` real; arma las plantillas `codigo_pedido`, `orden_lista` y `pedido_cancelado`
-  y las manda con `ClienteCloudApiWhatsApp`; el fallo queda en el log (`Warning`) sin datos sensibles.
 - `Application/Abstracciones/IVerificadorFirmaWhatsApp` + `Infrastructure/WhatsApp/VerificadorFirmaWhatsApp` (singleton): HMAC-SHA256 del cuerpo exacto con
   `WHATSAPP_APP_SECRET`, `FixedTimeEquals`. `Application/Features/WhatsApp/Recepcion/OpcionesWebhookWhatsApp(TokenVerificacion, SecretoApp)` (`Habilitado`).
 - `WebApi/Controllers/WebhookWhatsAppController` (`api/whatsapp/webhook`, `[EndpointAnonimo]`): sin restaurante ni sucursal en la ruta, así que
@@ -942,3 +938,13 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   pantallas `ui/Principal` (avisos, alarma, retenidos) y `ui/Registro`; `ui/Sistema` reúne la exclusión de batería y el permiso de notificaciones.
 - El servicio lo arrancan `ui/Principal` (cada vez que vuelve al frente), `ui/Vincular` (tras vincular) y `ReceptorArranque`. `AppImpresion.despachador` es de un solo hilo y en él corre el motor.
 - Sin cambios en `apps/api` ni `apps/web`.
+
+## Envío real por la Cloud API de WhatsApp (feature 031)
+
+- `Infrastructure/WhatsApp/ClienteCloudApiWhatsApp` (excepción del Art. 8): único punto que llama a `graph.facebook.com`; `CrearHttpClient()` (10 s,
+  TLS por defecto) y `EnviarAsync(phoneNumberId, cuerpoJson, ct) → ResultadoEnvioCloud`. Pruebas con `ManejadorHttpFalso`.
+- `Infrastructure/WhatsApp/EnviadorWhatsAppCloud`: `IEnviadorWhatsApp` real; arma las plantillas `codigo_pedido`, `orden_lista` y `pedido_cancelado`
+  y las manda con `ClienteCloudApiWhatsApp`; el fallo queda en el log (`Warning`) sin datos sensibles.
+- `Infrastructure/WhatsApp/SerializadorMensajeWhatsApp`: JSON de `/messages` de las respuestas del bot (`Tipo`, `Serializar`).
+- `Infrastructure/WhatsApp/MensajeroWhatsAppCloud`: `IMensajeroWhatsApp` real; lee la sucursal (`ISucursalRepository`), envía con el cliente y no
+  escribe en el buzón ni propaga errores (salvo cancelación pedida).

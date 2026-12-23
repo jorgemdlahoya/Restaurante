@@ -328,6 +328,9 @@ menú público → `MenuOfrecido`); `PedidoCambiadoException(Cambios, Total)` �
 `EnviadorWhatsAppCloud` (Infrastructure, `IEnviadorWhatsApp`): plantillas de Meta `es_MX` `codigo_pedido` (código en `body` y botón `url` 0),
 `orden_lista` (nombre, número) y `pedido_cancelado` (número, motivo), con los textos limpiados (`LimpiadorParametrosPlantilla`). Sin `PhoneNumberId`
 o con fallo → `false` y log `Warning` (sucursal, teléfono enmascarado, plantilla, código de Meta).
+`MensajeroWhatsAppCloud` (Infrastructure, `IMensajeroWhatsApp`): respuestas del bot por la Cloud API con el JSON de
+`SerializadorMensajeWhatsApp`, sin buzón; no propaga errores (salvo cancelación pedida) y el log `Warning` lleva sucursal, teléfono
+enmascarado, tipo (`text`/`list`/`button`) y código de Meta.
 
 ## Código de confirmación / Modo de pruebas
 016. Código de confirmación (RF-01): 4 dígitos criptográficos (`CodigoVerificacion`); sólo su hash con sal vive en `VerificacionPedido` (vence a los

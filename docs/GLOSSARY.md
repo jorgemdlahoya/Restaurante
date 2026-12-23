@@ -990,6 +990,9 @@ Cloud API de WhatsApp (031): `ClienteCloudApiWhatsApp` (Infrastructure/WhatsApp)
 éxito sólo con 2xx y `messages[0].id` no vacío; `CodigoErrorMeta` es el `error.code` numérico de una respuesta no 2xx.
 `EnviadorWhatsAppCloud` (031, `IEnviadorWhatsApp`): envía cada `AvisoWhatsApp` como plantilla de Meta en `es_MX` (`codigo_pedido`, `orden_lista`,
 `pedido_cancelado`); sin `PhoneNumberId` o si Meta falla devuelve `false` y registra sólo sucursal, teléfono enmascarado, plantilla y código de Meta.
+`SerializadorMensajeWhatsApp` (031): `Tipo(mensaje)` (`text` | `list` | `button`) y `Serializar(telefono, mensaje)` arman el JSON de `/messages` de
+las respuestas del bot. `MensajeroWhatsAppCloud` (031, `IMensajeroWhatsApp`): envía ese JSON por la Cloud API desde el `PhoneNumberId` de la
+sucursal, sin guardarlo en el buzón; un fallo no se propaga y registra sólo sucursal, teléfono enmascarado, tipo de mensaje y código de Meta.
 
 Conversación: contexto vigente (< 30 min desde `UltimaActividad`) de un cliente con una sucursal (`ConversacionWhatsApp`). Baja de avisos
 (`BajaAvisosWhatsApp`): el cliente que escribe `BAJA` deja de recibir avisos de esa sucursal hasta que vuelva a hacer un pedido.
