@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Features.WhatsApp.Avisos;
 
 namespace Restaurante.Infrastructure.WhatsApp;
 
@@ -11,11 +12,11 @@ public sealed class EnviadorWhatsAppRegistro(ILogger<EnviadorWhatsAppRegistro> l
 {
     private const string Prefijo = "•••";
 
-    public Task<bool> EnviarAsync(string numeroSucursal, string telefonoCliente, string texto, CancellationToken ct)
+    public Task<bool> EnviarAsync(OrigenWhatsApp origen, string telefonoCliente, AvisoWhatsApp aviso, CancellationToken ct)
     {
         logger.LogInformation(
             "WhatsApp desde {NumeroSucursal} a {TelefonoEnmascarado} ({Longitud} caracteres)",
-            numeroSucursal, EnmascararTelefono(telefonoCliente), texto.Length);
+            origen.NumeroVisible, EnmascararTelefono(telefonoCliente), aviso.TextoSimulado().Length);
         return Task.FromResult(true);
     }
 

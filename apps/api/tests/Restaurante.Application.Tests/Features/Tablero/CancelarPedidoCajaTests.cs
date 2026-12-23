@@ -3,6 +3,7 @@ using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Application.Features.Tablero.Acciones;
 using Restaurante.Application.Features.Tablero.Cancelacion;
+using Restaurante.Application.Features.WhatsApp.Avisos;
 using Restaurante.Application.Tests.Comun;
 using Restaurante.Application.Tests.Dobles;
 using Restaurante.Domain.Pedidos;
@@ -119,6 +120,30 @@ public sealed class CancelarPedidoCajaTests
             (WhatsAppSucursal, TelefonoCliente, "Tu pedido #7 fue cancelado. Motivo: Se agotó un ingrediente."),
             mensaje);
         Assert.Empty(_log.Entradas);
+    }
+
+    [Fact(DisplayName = "031/RF-03: el aviso de cancelación es PedidoCancelado(número, motivo) con el origen de la sucursal")]
+    public async Task Cancelar_envia_el_aviso_tipado()
+    {
+        var pedido = Sembrar(EstadoPedido.Confirmada);
+
+        await Cancelar(pedido.Id, MotivoCancelacion.Otro, "  Se fue la luz  ");
+
+        var (origen, telefono, aviso) = Assert.Single(_enviador.Avisos);
+        Assert.Equal(new OrigenWhatsApp(_sucursalId, WhatsAppSucursal, null), origen);
+        Assert.Equal(TelefonoCliente, telefono);
+        Assert.Equal(new AvisoWhatsApp.PedidoCancelado(7, "Se fue la luz"), aviso);
+    }
+
+    [Fact(DisplayName = "031/RF-07: con baja de avisos, cancelar desde Caja no llama al enviador")]
+    public async Task Con_baja_de_avisos_no_se_llama_al_enviador()
+    {
+        var pedido = Sembrar(EstadoPedido.Confirmada);
+        await _bajas.DarDeBajaAsync(_restauranteId, _sucursalId, TelefonoCliente, Creado, CancellationToken.None);
+
+        await Cancelar(pedido.Id, MotivoCancelacion.IngredienteAgotado);
+
+        Assert.Empty(_enviador.Avisos);
     }
 
     [Fact(DisplayName = "023/RF-22: con baja activa, cancelar desde Caja no envía y responde AvisoEnviado = false")]

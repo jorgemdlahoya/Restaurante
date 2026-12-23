@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.WhatsApp.Avisos;
 using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.Application.Features.Pedidos.Verificacion;
@@ -13,7 +14,6 @@ public sealed class ServicioCodigoPedido(
     IEnviadorWhatsApp enviador,
     IVerificacionPedidoRepository verificaciones,
     ISucursalRepository sucursales,
-    IRestauranteRepository restaurantes,
     IReloj reloj,
     ILogger<ServicioCodigoPedido> logger)
 {
@@ -66,10 +66,8 @@ public sealed class ServicioCodigoPedido(
         {
             var sucursal = await sucursales.ObtenerPorIdAsync(pedido.SucursalId, ct)
                 ?? throw new InvalidOperationException("Sucursal del pedido no encontrada.");
-            var restaurante = await restaurantes.ObtenerPorIdAsync(pedido.RestauranteId, ct)
-                ?? throw new InvalidOperationException("Restaurante del pedido no encontrado.");
-            var texto = MensajeCodigo.Texto(pedido.Numero, restaurante.Nombre, codigo);
-            if (await enviador.EnviarAsync(sucursal.WhatsApp, pedido.TelefonoCliente, texto, ct))
+            if (await enviador.EnviarAsync(
+                    OrigenWhatsApp.De(sucursal), pedido.TelefonoCliente, new AvisoWhatsApp.CodigoPedido(codigo), ct))
             {
                 return true;
             }

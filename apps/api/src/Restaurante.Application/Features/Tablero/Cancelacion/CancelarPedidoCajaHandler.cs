@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Features.Tablero.Acciones;
+using Restaurante.Application.Features.WhatsApp.Avisos;
 using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.Application.Features.Tablero.Cancelacion;
@@ -49,8 +50,8 @@ public sealed class CancelarPedidoCajaHandler(
             if (sucursal is not null
                 && !await bajas.EstaDadoDeBajaAsync(sucursal.Id, pedido.TelefonoCliente, CancellationToken.None)
                 && await enviador.EnviarAsync(
-                    sucursal.WhatsApp, pedido.TelefonoCliente,
-                    TextosMotivoCancelacion.Mensaje(pedido.Numero, motivo), CancellationToken.None))
+                    OrigenWhatsApp.De(sucursal), pedido.TelefonoCliente,
+                    new AvisoWhatsApp.PedidoCancelado(pedido.Numero, motivo), CancellationToken.None))
             {
                 return true;
             }
