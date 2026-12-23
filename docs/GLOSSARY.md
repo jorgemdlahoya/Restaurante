@@ -988,6 +988,8 @@ contenido }]` (`contenido` es un objeto JSON), por fecha ascendente; el teléfon
 Cloud API de WhatsApp (031): `ClienteCloudApiWhatsApp` (Infrastructure/WhatsApp) hace `POST https://graph.facebook.com/{Version}/{phoneNumberId}/messages`
 (`Version` = `v23.0`) con `Authorization: Bearer {token}` y 10 s de espera máxima; no registra nada. Devuelve `ResultadoEnvioCloud(Exito, CodigoErrorMeta)`:
 éxito sólo con 2xx y `messages[0].id` no vacío; `CodigoErrorMeta` es el `error.code` numérico de una respuesta no 2xx.
+`EnviadorWhatsAppCloud` (031, `IEnviadorWhatsApp`): envía cada `AvisoWhatsApp` como plantilla de Meta en `es_MX` (`codigo_pedido`, `orden_lista`,
+`pedido_cancelado`); sin `PhoneNumberId` o si Meta falla devuelve `false` y registra sólo sucursal, teléfono enmascarado, plantilla y código de Meta.
 
 Conversación: contexto vigente (< 30 min desde `UltimaActividad`) de un cliente con una sucursal (`ConversacionWhatsApp`). Baja de avisos
 (`BajaAvisosWhatsApp`): el cliente que escribe `BAJA` deja de recibir avisos de esa sucursal hasta que vuelva a hacer un pedido.

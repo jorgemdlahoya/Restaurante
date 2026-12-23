@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Restaurante.Application.Features.WhatsApp.Avisos;
 using Restaurante.Infrastructure.WhatsApp;
@@ -9,24 +8,6 @@ public sealed class EnviadorWhatsAppRegistroTests
 {
     private const string Sucursal = "+52 55 0000 1111";
     private const string Cliente = "+52 55 1234 4567";
-
-    private sealed record Entrada(LogLevel Nivel, string Mensaje, IReadOnlyList<KeyValuePair<string, object?>> Estado);
-
-    private sealed class RegistroLogs<T> : ILogger<T>
-    {
-        public ConcurrentQueue<Entrada> Entradas { get; } = new();
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            var pares = state as IReadOnlyList<KeyValuePair<string, object?>> ?? [];
-            Entradas.Enqueue(new Entrada(logLevel, formatter(state, exception), pares));
-        }
-    }
 
     private static readonly OrigenWhatsApp Origen = new(Guid.NewGuid(), Sucursal, null);
 

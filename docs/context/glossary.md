@@ -324,6 +324,11 @@ aviso 409 → límite por teléfono 429 (016) → `ValidadorPedido` 409 → tran
 `PedidoDuplicadoException` → pedido existente, como la repetición); `ConstructorMenuOfrecido` (lecturas fijas del
 menú público → `MenuOfrecido`); `PedidoCambiadoException(Cambios, Total)` → 409 `El pedido cambió` con `cambios` y `total`; `MensajesPedido`. `totalVisto` se ignora.
 
+## Envío real por WhatsApp (feature 031)
+`EnviadorWhatsAppCloud` (Infrastructure, `IEnviadorWhatsApp`): plantillas de Meta `es_MX` `codigo_pedido` (código en `body` y botón `url` 0),
+`orden_lista` (nombre, número) y `pedido_cancelado` (número, motivo), con los textos limpiados (`LimpiadorParametrosPlantilla`). Sin `PhoneNumberId`
+o con fallo → `false` y log `Warning` (sucursal, teléfono enmascarado, plantilla, código de Meta).
+
 ## Código de confirmación / Modo de pruebas
 016. Código de confirmación (RF-01): 4 dígitos criptográficos (`CodigoVerificacion`); sólo su hash con sal vive en `VerificacionPedido` (vence a los
 10 min, nunca después de `Pedido.LimiteConfirmacion`). Se crea en la transacción del registro y se envía después, desde `Sucursal.WhatsApp`, con

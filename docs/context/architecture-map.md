@@ -847,6 +847,8 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 
 - `Infrastructure/WhatsApp/ClienteCloudApiWhatsApp` (031, excepción del Art. 8): único punto que llama a `graph.facebook.com`; `CrearHttpClient()` (10 s,
   TLS por defecto) y `EnviarAsync(phoneNumberId, cuerpoJson, ct) → ResultadoEnvioCloud`. Pruebas con `ManejadorHttpFalso`.
+- `Infrastructure/WhatsApp/EnviadorWhatsAppCloud` (031): `IEnviadorWhatsApp` real; arma las plantillas `codigo_pedido`, `orden_lista` y `pedido_cancelado`
+  y las manda con `ClienteCloudApiWhatsApp`; el fallo queda en el log (`Warning`) sin datos sensibles.
 - `Application/Abstracciones/IVerificadorFirmaWhatsApp` + `Infrastructure/WhatsApp/VerificadorFirmaWhatsApp` (singleton): HMAC-SHA256 del cuerpo exacto con
   `WHATSAPP_APP_SECRET`, `FixedTimeEquals`. `Application/Features/WhatsApp/Recepcion/OpcionesWebhookWhatsApp(TokenVerificacion, SecretoApp)` (`Habilitado`).
 - `WebApi/Controllers/WebhookWhatsAppController` (`api/whatsapp/webhook`, `[EndpointAnonimo]`): sin restaurante ni sucursal en la ruta, así que
