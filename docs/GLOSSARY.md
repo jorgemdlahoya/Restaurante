@@ -985,6 +985,10 @@ guarda y se purgan a las 24 h. `GET /api/pruebas/whatsapp/mensajes?telefono=` (`
 contenido }]` (`contenido` es un objeto JSON), por fecha ascendente; el teléfono debe ser `+52` + 10 dígitos (400) y el endpoint sólo existe con
 `WHATSAPP_MODO_PRUEBAS=true` (404).
 
+Cloud API de WhatsApp (031): `ClienteCloudApiWhatsApp` (Infrastructure/WhatsApp) hace `POST https://graph.facebook.com/{Version}/{phoneNumberId}/messages`
+(`Version` = `v23.0`) con `Authorization: Bearer {token}` y 10 s de espera máxima; no registra nada. Devuelve `ResultadoEnvioCloud(Exito, CodigoErrorMeta)`:
+éxito sólo con 2xx y `messages[0].id` no vacío; `CodigoErrorMeta` es el `error.code` numérico de una respuesta no 2xx.
+
 Conversación: contexto vigente (< 30 min desde `UltimaActividad`) de un cliente con una sucursal (`ConversacionWhatsApp`). Baja de avisos
 (`BajaAvisosWhatsApp`): el cliente que escribe `BAJA` deja de recibir avisos de esa sucursal hasta que vuelva a hacer un pedido.
 
