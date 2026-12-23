@@ -17,6 +17,10 @@ public sealed class LimpiadorParametrosPlantillaTests
     [InlineData("Se fue la luz.", "Se fue la luz")]
     [InlineData("Cerramos...\n", "Cerramos")]
     [InlineData("Sin gas", "Sin gas")]
+    [InlineData("x. .", "x")]
+    [InlineData("Sin luz . . \n.", "Sin luz")]
+    [InlineData("...", "Sin detalle")]
+    [InlineData(" . .\n", "Sin detalle")]
     public void LimpiarMotivo_quita_puntos_finales(string entrada, string esperado)
     {
         Assert.Equal(esperado, LimpiadorParametrosPlantilla.LimpiarMotivo(entrada));

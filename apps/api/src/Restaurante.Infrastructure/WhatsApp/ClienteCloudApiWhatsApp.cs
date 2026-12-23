@@ -14,8 +14,15 @@ public sealed class ClienteCloudApiWhatsApp(HttpClient http, string token)
 
     private static readonly ResultadoEnvioCloud FalloSinCodigo = new(false, null);
 
-    /// <summary>El <see cref="HttpClient"/> de producción: 10 segundos de espera y validación TLS por defecto.</summary>
-    public static HttpClient CrearHttpClient() => new() { Timeout = TimeSpan.FromSeconds(10) };
+    /// <summary>
+    /// El <see cref="HttpClient"/> de producción: 10 segundos de espera, validación TLS por defecto y conexiones
+    /// renovadas cada 5 minutos para que la instancia única vea los cambios de DNS.
+    /// </summary>
+    public static HttpClient CrearHttpClient() =>
+        new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+        {
+            Timeout = TimeSpan.FromSeconds(10),
+        };
 
     /// <summary>
     /// Envía el mensaje ya serializado. Un rechazo, un error de red o el tiempo agotado son un resultado fallido; sólo

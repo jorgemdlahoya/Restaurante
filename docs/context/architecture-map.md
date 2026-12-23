@@ -942,7 +942,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 ## Envío real por la Cloud API de WhatsApp (feature 031)
 
 - `Infrastructure/WhatsApp/ClienteCloudApiWhatsApp` (excepción del Art. 8): único punto que llama a `graph.facebook.com`; `CrearHttpClient()` (10 s,
-  TLS por defecto) y `EnviarAsync(phoneNumberId, cuerpoJson, ct) → ResultadoEnvioCloud`. Pruebas con `ManejadorHttpFalso`.
+  TLS por defecto, conexiones renovadas cada 5 min) y `EnviarAsync(phoneNumberId, cuerpoJson, ct) → ResultadoEnvioCloud`. Pruebas con `ManejadorHttpFalso`.
 - `Infrastructure/WhatsApp/EnviadorWhatsAppCloud`: `IEnviadorWhatsApp` real; arma las plantillas `codigo_pedido`, `orden_lista` y `pedido_cancelado`
   y las manda con `ClienteCloudApiWhatsApp`; el fallo queda en el log (`Warning`) sin datos sensibles.
 - `Infrastructure/WhatsApp/SerializadorMensajeWhatsApp`: JSON de `/messages` de las respuestas del bot (`Tipo`, `Serializar`).

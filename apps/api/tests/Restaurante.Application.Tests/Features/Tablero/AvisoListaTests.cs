@@ -83,7 +83,7 @@ public sealed class AvisoListaTests
         Assert.Equal(new AvisoWhatsApp.OrdenLista("Ana", 7), aviso);
     }
 
-    [Fact(DisplayName = "031/RF-01: el origen lleva el PhoneNumberId de la sucursal")]
+    [Fact(DisplayName = "031/RF-02: el origen lleva el PhoneNumberId de la sucursal")]
     public async Task El_origen_lleva_el_phone_number_id_de_la_sucursal()
     {
         var sucursal = SucursalesDePrueba.Crear(
