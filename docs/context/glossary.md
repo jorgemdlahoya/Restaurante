@@ -327,8 +327,9 @@ menú público → `MenuOfrecido`); `PedidoCambiadoException(Cambios, Total)` �
 ## Código de confirmación / Modo de pruebas
 016. Código de confirmación (RF-01): 4 dígitos criptográficos (`CodigoVerificacion`); sólo su hash con sal vive en `VerificacionPedido` (vence a los
 10 min, nunca después de `Pedido.LimiteConfirmacion`). Se crea en la transacción del registro y se envía después, desde `Sucursal.WhatsApp`, con
-`MensajeCodigo.Texto(numero, restaurante, codigo)` = `Tu código para confirmar el pedido #{numero} en {Restaurante.Nombre} es {codigo}. Vence en 10 minutos.`
-`IEnviadorWhatsApp.EnviarAsync(numeroSucursal, telefonoCliente, texto) → bool` (Application; puede lanzar); `EnviadorWhatsAppRegistro` (Infrastructure,
+el aviso `AvisoWhatsApp.CodigoPedido(codigo)`; texto simulado: `{codigo} es tu código de verificación. Este código caduca en 10 minutos.` (031).
+`IEnviadorWhatsApp.EnviarAsync(origen, telefonoCliente, aviso, ct) → bool` (Application; puede lanzar), con `OrigenWhatsApp(SucursalId, NumeroVisible, PhoneNumberId)` (`De(sucursal)`)
+y `AvisoWhatsApp` = `CodigoPedido` | `OrdenLista(nombre, numero)` | `PedidoCancelado(numero, motivo)` (`Features/WhatsApp/Avisos/`); `EnviadorWhatsAppRegistro` (Infrastructure,
 provisional hasta HT-WA): log `Information` con sucursal, teléfono enmascarado (`•••` + 4 últimos dígitos) y longitud del texto, nunca el texto ni el código (019), devuelve `true`; con `WHATSAPP_MODO_PRUEBAS` apagado el código no se puede leer en ningún sitio hasta HT-WA. `ServicioCodigoPedido` (`Features/Pedidos/Verificacion/`):
 `EnviarAsync(pedido, codigo, verificacion)` (excepción → `false`; log de error sin el código; anota `EnvioCodigo` y `RegistrarEnvio(exito)` en un
 guardado aparte; `ConflictoConcurrenciaException` → log y se ignora) y `ComprobarLimiteAsync(telefono, ahora)` (RF-11: `LimiteEnvios` = 5 envíos con

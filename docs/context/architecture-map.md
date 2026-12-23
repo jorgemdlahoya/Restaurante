@@ -436,8 +436,8 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   `ServicioCodigoPedido.EnviarAsync` tras guardar. La respuesta lleva `CodigoEnviado` y, con
   `OpcionesVerificacion.ModoPruebas`, `CodigoPrueba`; la repetida (y la carrera con `PedidoDuplicadoException`) lleva
   `CodigoEnviado = !UltimoEnvioFallido` (o `false` sin verificación) y nunca `CodigoPrueba`.
-- `ServicioCodigoPedido` (Application, scoped): lee sucursal (`WhatsApp`) y restaurante (`Nombre`), compone
-  `MensajeCodigo.Texto`, llama a `IEnviadorWhatsApp` (excepción → `false`, log de error con pedido, sucursal y tipo de
+- `ServicioCodigoPedido` (Application, scoped): lee la sucursal y llama a `IEnviadorWhatsApp` con
+  `OrigenWhatsApp.De(sucursal)` y `AvisoWhatsApp.CodigoPedido(codigo)` (`Features/WhatsApp/Avisos/`, 031; excepción → `false`, log de error con pedido, sucursal y tipo de
   excepción, sin el código), agrega `EnvioCodigo`, `RegistrarEnvio(exito)` y guarda con
   `IVerificacionPedidoRepository.GuardarCambiosAsync` (conflicto → log `Warning` y se ignora).
 - `IEnviadorWhatsApp` → `EnviadorWhatsAppRegistro` (Infrastructure/WhatsApp, singleton; log `Information` con sucursal, teléfono enmascarado `•••` + 4 últimos dígitos y longitud del texto; nunca el texto ni el código; 019).
@@ -724,7 +724,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `Pedido.AvisoListaFallido` (Domain, `MarcarAvisoListaFallido()`) con la columna `aviso_lista_fallido` (migración `AgregarAvisoListaFallido`,
   falso por defecto).
 - `MarcarListaHandler` (`Application/Features/Tablero/Acciones`): tras `AccionTablero.AplicarAsync` y sólo si hubo cambio, envía por
-  `IEnviadorWhatsApp` el texto de `MensajeLista.Texto(nombre, numero)` desde el número de la sucursal; si devuelve `false`, lanza o no se encuentra la sucursal, registra
+  `IEnviadorWhatsApp` el aviso `AvisoWhatsApp.OrdenLista(nombre, numero)` (texto simulado: `MensajeLista.Texto`) desde `OrigenWhatsApp.De(sucursal)`; si devuelve `false`, lanza o no se encuentra la sucursal, registra
   sólo el id del pedido y llama a `AccionTablero.MarcarAsync`. La respuesta (`AccionTableroDto`) se toma antes y no cambia (017).
 - `AccionTablero.MarcarAsync(id, marca)`: marca sin cambiar estado ni pago, con un reintento por `xmin`, aviso `actualizado` y sin lanzar.
 - `ObtenerTableroCajaHandler` mapea `PedidoCajaDto.AvisoListaFallido` → JSON `avisoListaFallido` en `GET …/tablero/caja`.

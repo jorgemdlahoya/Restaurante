@@ -810,9 +810,11 @@ consentimiento en una transacción reejecutable. `PedidoCambiadoException` (`El 
 
 Código de confirmación (016/RF-01): código de 4 dígitos (`CodigoVerificacion.Generar`, criptográfico, `0000`–`9999`) que el cliente escribe
 para confirmar su pedido web; sólo se guarda su hash con sal en la `VerificacionPedido` del pedido, que vence a los 10 minutos (sin pasar de
-15 desde el registro). Se envía por WhatsApp desde el número de la sucursal (`Sucursal.WhatsApp`) con el texto exacto de `MensajeCodigo.Texto`:
-`Tu código para confirmar el pedido #{numero} en {Restaurante.Nombre} es {codigo}. Vence en 10 minutos.`. `IEnviadorWhatsApp`
-(`EnviarAsync(numeroSucursal, telefonoCliente, texto) → bool`, puede lanzar) es la abstracción del envío; `EnviadorWhatsAppRegistro`
+15 desde el registro). Se envía por WhatsApp desde el número de la sucursal (`Sucursal.WhatsApp`) como aviso `AvisoWhatsApp.CodigoPedido(codigo)`, cuyo texto simulado es
+`{codigo} es tu código de verificación. Este código caduca en 10 minutos.` (031). `IEnviadorWhatsApp`
+(`EnviarAsync(origen, telefonoCliente, aviso, ct) → bool`, puede lanzar) es la abstracción del envío: `origen` es `OrigenWhatsApp(SucursalId, NumeroVisible, PhoneNumberId)`
+(`OrigenWhatsApp.De(sucursal)`) y `aviso` es un `AvisoWhatsApp` (`CodigoPedido`, `OrdenLista(nombre, numero)` o `PedidoCancelado(numero, motivo)`, cada uno con `TextoSimulado()`;
+`Application/Features/WhatsApp/Avisos/`); `EnviadorWhatsAppRegistro`
 (Infrastructure) es el enviador provisional hasta HT-WA: deja en el log (`Information`) sólo la sucursal, el teléfono enmascarado (`•••` + 4 últimos dígitos) y la longitud del texto, nunca el texto ni el código (019, Art. 1.5), y devuelve `true`. Con `WHATSAPP_MODO_PRUEBAS` apagado el código no se puede leer en ningún sitio hasta HT-WA. `ServicioCodigoPedido`
 (`Application/Features/Pedidos/Verificacion/`): `EnviarAsync(pedido, codigo, verificacion)` envía, convierte una excepción en `false`, registra
 el fallo en el log sin el código, anota un `EnvioCodigo` y `VerificacionPedido.RegistrarEnvio(exito)` en un guardado aparte (un

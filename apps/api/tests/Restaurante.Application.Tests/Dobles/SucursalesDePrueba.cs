@@ -13,10 +13,11 @@ public static class SucursalesDePrueba
     public static IReadOnlyCollection<Guid> Para(Rol rol) =>
         Usuario.CardinalidadValida(rol, 0) ? [] : [Guid.NewGuid()];
 
-    public static Sucursal Crear(Guid restauranteId, string slug, string nombre, string prefijo, string whatsApp) =>
+    public static Sucursal Crear(
+        Guid restauranteId, string slug, string nombre, string prefijo, string whatsApp, string? phoneNumberId = null) =>
         Sucursal.Crear(
             restauranteId,
             slug,
-            new DatosSucursal(nombre, "Calle 1", "+525500000000", whatsApp, null, prefijo, ZonasHorarias.PorDefecto),
+            new DatosSucursal(nombre, "Calle 1", "+525500000000", whatsApp, phoneNumberId, prefijo, ZonasHorarias.PorDefecto),
             new RelojFijo().Ahora);
 }

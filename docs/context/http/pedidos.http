@@ -7,7 +7,7 @@
 ### Registrar un pedido web (015/RF-01..RF-12). Sin token.
 # 201 { "id": "<guid>", "numero": 1, "estado": "PendienteConfirmacion", "total": 300.00, "codigoEnviado": true }
 #     (sin cabecera Location). Tras guardar, envía por WhatsApp desde el número de la sucursal el código de 4 dígitos
-#     (016/RF-01): "Tu código para confirmar el pedido #1 en {restaurante} es 4821. Vence en 10 minutos.".
+#     (016/RF-01, 031/RF-01): "4821 es tu código de verificación. Este código caduca en 10 minutos.".
 #     codigoEnviado es false si el envío falló (el pedido queda registrado, 016/RF-03).
 #     Con WHATSAPP_MODO_PRUEBAS=true añade "codigoPrueba": "4821" (016/RF-04); con el modo apagado el campo no aparece.
 # 200 con el mismo pedido si la claveIdempotencia ya registró el pedido (doble clic o reintento): no genera ni envía

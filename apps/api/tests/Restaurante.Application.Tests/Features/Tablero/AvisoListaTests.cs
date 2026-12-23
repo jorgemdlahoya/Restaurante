@@ -83,6 +83,20 @@ public sealed class AvisoListaTests
         Assert.Equal(new AvisoWhatsApp.OrdenLista("Ana", 7), aviso);
     }
 
+    [Fact(DisplayName = "031/RF-01: el origen lleva el PhoneNumberId de la sucursal")]
+    public async Task El_origen_lleva_el_phone_number_id_de_la_sucursal()
+    {
+        var sucursal = SucursalesDePrueba.Crear(
+            _restauranteId, "norte", "Norte", "NOR", "+525588880000", "109876543210987");
+        _sucursales.Sucursales.Add(sucursal);
+        var pedido = Sembrar(EstadoPedido.EnPreparacion, sucursalId: sucursal.Id);
+
+        await Lista(pedido.Id);
+
+        var (origen, _, _) = Assert.Single(_enviador.Avisos);
+        Assert.Equal(new OrigenWhatsApp(sucursal.Id, "+525588880000", "109876543210987"), origen);
+    }
+
     [Fact(DisplayName = "031/RF-07: con baja de avisos, marcar lista no llama al enviador")]
     public async Task Con_baja_de_avisos_no_se_llama_al_enviador()
     {
