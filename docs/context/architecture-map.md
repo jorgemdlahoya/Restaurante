@@ -948,3 +948,9 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `Infrastructure/WhatsApp/SerializadorMensajeWhatsApp`: JSON de `/messages` de las respuestas del bot (`Tipo`, `Serializar`).
 - `Infrastructure/WhatsApp/MensajeroWhatsAppCloud`: `IMensajeroWhatsApp` real; lee la sucursal (`ISucursalRepository`), envía con el cliente y no
   escribe en el buzón ni propaga errores (salvo cancelación pedida).
+- Selección (T-06): `ConfiguracionEntorno` lee `WHATSAPP_ACCESS_TOKEN` (recortado; vacío = ausente) → `ResultadoConfiguracion.TokenAccesoWhatsApp`
+  → `AddInfrastructureServices(..., tokenWhatsApp)`. Con token: `ClienteCloudApiWhatsApp` (singleton), `EnviadorWhatsAppCloud` y
+  `MensajeroWhatsAppCloud`; sin él: `EnviadorWhatsAppRegistro` y `MensajeroWhatsAppBuzon`. `Program.cs` registra al arrancar el modo (sin el token).
+- Con la Cloud API enviar no guarda nada: `AtenderMensajeWhatsAppHandler` confirma el estado en su guardado final (el buzón, en cada envío).
+- Configuración: `.env.example`, `docker-compose.yml` (`${WHATSAPP_ACCESS_TOKEN:-}`); trámite con Meta en `docs/guias/whatsapp-meta.md`.
+- Pruebas de la selección: `Restaurante.Infrastructure.Tests/WhatsApp/SeleccionEnviadorWhatsAppTests` y `ConfiguracionEntornoTests`.

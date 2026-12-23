@@ -36,11 +36,16 @@ public sealed class AtenderMensajeWhatsAppHandler(
         await bot.AtenderAsync(mensaje, ct);
 
         mensaje.MarcarProcesado(reloj.Ahora);
-        // Conversación, carrito, baja y mensaje comparten el contexto de la operación, pero no hay un único guardado:
-        // cada envío del buzón hace SaveChanges sobre ese mismo contexto, y con el primero se confirman la baja,
-        // Terminar() y el cambio del carrito (con su último mensaje aplicado, que evita sumar dos veces en un reintento,
-        // 024/RNF-03). Estos guardados finales confirman el resto; con el contexto compartido el segundo no tiene nada
-        // pendiente, y si los repositorios no lo compartieran cada uno guardaría lo suyo.
+        // Conversación, carrito, baja y mensaje comparten el contexto de la operación; cuándo se confirman depende del
+        // mensajero (031/RF-10):
+        // - Buzón simulado: cada envío hace SaveChanges sobre ese contexto, así que con el primero ya se confirman la
+        //   baja, Terminar() y el cambio del carrito (con su último mensaje aplicado, que evita sumar dos veces en un
+        //   reintento, 024/RNF-03); estos guardados finales confirman el resto.
+        // - Cloud API: enviar no guarda nada; todo se confirma de una vez aquí (salvo lo que ya guarda el cierre del
+        //   pedido). Si este guardado fallara, el reintento reharía el mensaje completo y podría repetir la respuesta
+        //   (riesgo aceptado: es raro y el estado no queda a medias).
+        // Con el contexto compartido el segundo guardado no tiene nada pendiente; si los repositorios no lo
+        // compartieran, cada uno guardaría lo suyo.
         await conversaciones.GuardarCambiosAsync(ct);
         await carritos.GuardarCambiosAsync(ct);
     }

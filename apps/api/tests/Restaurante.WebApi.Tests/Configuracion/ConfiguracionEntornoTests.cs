@@ -200,6 +200,25 @@ public class ConfiguracionEntornoTests
         Assert.Null(con.SecretoAppWhatsApp);
     }
 
+    [Fact(DisplayName = "031/RF-10: ConfiguracionEntorno lee WHATSAPP_ACCESS_TOKEN y lo deja en null si falta")]
+    public void Token_de_acceso_de_whatsapp_es_opcional()
+    {
+        var sin = ConfiguracionEntorno.Cargar(EntornoValido());
+        var entorno = EntornoValido();
+        entorno["WHATSAPP_ACCESS_TOKEN"] = "  token-de-acceso\n";
+        var con = ConfiguracionEntorno.Cargar(entorno);
+        entorno["WHATSAPP_ACCESS_TOKEN"] = "   ";
+        var vacio = ConfiguracionEntorno.Cargar(entorno);
+
+        Assert.True(sin.EsValida);
+        Assert.Null(sin.TokenAccesoWhatsApp);
+        Assert.True(con.EsValida);
+        Assert.Equal("token-de-acceso", con.TokenAccesoWhatsApp);
+        Assert.True(vacio.EsValida);
+        Assert.Null(vacio.TokenAccesoWhatsApp);
+        Assert.Equal("WHATSAPP_ACCESS_TOKEN", ConfiguracionEntorno.VariableTokenAccesoWhatsApp);
+    }
+
     [Fact(DisplayName = "023/RF-08: los nombres de las variables del webhook son los documentados")]
     public void Nombres_de_las_variables_del_webhook()
     {

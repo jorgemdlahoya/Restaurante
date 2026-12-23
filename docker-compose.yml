@@ -37,6 +37,8 @@ services:
       # 023: webhook de WhatsApp. Sin token y secreto el webhook responde 404 (cadena vacía = no definida).
       WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
       WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      # 031: token de acceso de la Cloud API; vacío = envío de WhatsApp simulado.
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
       # 023: URL pública de la web para el aviso de privacidad del bot; vacía = primer origen de CORS_ALLOWED_ORIGINS.
       WEB_PUBLIC_URL: ${WEB_PUBLIC_URL:-}
     volumes:

@@ -113,10 +113,11 @@ sólo lectura y define `AVISOS_PRIVACIDAD_DIR=/app/avisos`; fuera de compose la 
 ## Código de confirmación por WhatsApp y modo de pruebas
 
 Al registrar un pedido web la API genera un código de confirmación de 4 dígitos y lo "envía" por WhatsApp desde el
-número de la sucursal (016). Hasta que llegue el enviador real de la Cloud API (HT-WA), el envío es
+número de la sucursal (016). Con `WHATSAPP_ACCESS_TOKEN` se envía de verdad por la Cloud API (031, ver
+[la guía de Meta](guias/whatsapp-meta.md)). Sin él (lo normal en local) el envío es simulado con
 `EnviadorWhatsAppRegistro`: deja en el log (`Information`) sólo la sucursal, el teléfono enmascarado (`•••` + 4 últimos
-dígitos) y la longitud del texto, nunca el texto ni el código (019), y lo da por enviado. Con `WHATSAPP_MODO_PRUEBAS`
-apagado el código no se puede leer en ningún sitio hasta HT-WA. La respuesta del registro lleva `codigoEnviado`.
+dígitos) y la longitud del texto, nunca el texto ni el código (019), y lo da por enviado; con `WHATSAPP_MODO_PRUEBAS`
+apagado el código no se puede leer en ningún sitio. La respuesta del registro lleva `codigoEnviado`.
 
 - `WHATSAPP_MODO_PRUEBAS` (opcional, `false` por defecto): con `true` (sin distinguir mayúsculas), el registro y el
   reenvío devuelven además `codigoPrueba` con el código en claro y la página lo muestra; cualquier otro valor o su
@@ -130,8 +131,9 @@ apagado el código no se puede leer en ningún sitio hasta HT-WA. La respuesta d
 El cliente escribe al número de WhatsApp de una sucursal y el bot (023) le responde con la bienvenida, las categorías,
 los platillos y su detalle, o atiende la baja de avisos (`BAJA`). Meta avisa de cada mensaje al webhook
 `POST /api/whatsapp/webhook`; la API lo guarda en la **bandeja de entrada**, responde 200 al instante y un proceso en
-segundo plano (cada 2 s) lo atiende. Mientras no llegue el envío real de la Cloud API (HT-WA), las respuestas se guardan en
-el **buzón simulado** (24 h) con el mismo JSON que se mandaría a `/messages`.
+segundo plano (cada 2 s) lo atiende. Con `WHATSAPP_ACCESS_TOKEN` (secreto, opcional; 031) las respuestas salen por la Cloud
+API; sin él se guardan en el **buzón simulado** (24 h) con el mismo JSON que se mandaría a `/messages`. No definas el token en
+local ni en QA: enviaría mensajes reales. Trámite con Meta: [guía](guias/whatsapp-meta.md).
 
 Variables de entorno (todas opcionales; compose las toma de `.env`, ver `.env.example`):
 
@@ -192,7 +194,7 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
 ### Probar el tablero de Caja y Cocina en local (017)
 
 1. Levanta la base de datos y la API (compose o `dotnet run`, ver arriba) con `WHATSAPP_MODO_PRUEBAS=true`
-   para poder confirmar pedidos (es la única forma de ver el código hasta HT-WA), y `npm run dev` en `apps/web`.
+   para poder confirmar pedidos (sin token de WhatsApp es la única forma de ver el código), y `npm run dev` en `apps/web`.
 2. Como administrador de plataforma crea un restaurante; entra como su administrador, crea una sucursal con
    horario abierto, categorías y platillos.
 3. Abre en dos pestañas `http://localhost:5173/r/<slug>/tablero/cocina` y `.../tablero/caja` (con una sola

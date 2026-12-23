@@ -270,6 +270,8 @@ public sealed class FabricaApi :WebApplicationFactory<Program>
         // Explícitas (023): el webhook sólo se habilita con AjustarWebhookWhatsApp; ausentes → 404.
         ["WHATSAPP_VERIFY_TOKEN"] = null,
         ["WHATSAPP_APP_SECRET"] = null,
+        // Explícita (031): las pruebas nunca deben llamar a Meta aunque el desarrollador tenga el token exportado.
+        ["WHATSAPP_ACCESS_TOKEN"] = null,
         ["WEB_PUBLIC_URL"] = null,
     };
 

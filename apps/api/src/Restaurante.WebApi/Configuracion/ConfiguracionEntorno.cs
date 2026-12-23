@@ -10,6 +10,7 @@ public static class ConfiguracionEntorno
     public const string VariableModoPruebasWhatsApp = "WHATSAPP_MODO_PRUEBAS";
     public const string VariableTokenVerificacionWhatsApp = "WHATSAPP_VERIFY_TOKEN";
     public const string VariableSecretoAppWhatsApp = "WHATSAPP_APP_SECRET";
+    public const string VariableTokenAccesoWhatsApp = "WHATSAPP_ACCESS_TOKEN";
     public const string VariableUrlWebPublica = "WEB_PUBLIC_URL";
     public const int LongitudMinimaClaveJwt = 32;
 
@@ -66,9 +67,13 @@ public static class ConfiguracionEntorno
         var token = Opcional(entorno, VariableTokenVerificacionWhatsApp);
         var secreto = Opcional(entorno, VariableSecretoAppWhatsApp);
 
+        // Opcional y secreto (031/RF-10): con valor el envío de WhatsApp es real; recortado para que un salto de línea
+        // no rompa el encabezado Authorization. Nunca se registra.
+        var tokenAcceso = Opcional(entorno, VariableTokenAccesoWhatsApp);
+
         return ResultadoConfiguracion.Valida(
             cadenaConexion!, claveJwt!, listaOrigenes, aplicarMigraciones, carpeta, modoPruebasWhatsApp,
-            token, secreto, urlWebPublica?.TrimEnd('/'));
+            token, secreto, urlWebPublica?.TrimEnd('/'), tokenAcceso);
     }
 
     private static string? Opcional(IReadOnlyDictionary<string, string?> entorno, string nombre) =>
