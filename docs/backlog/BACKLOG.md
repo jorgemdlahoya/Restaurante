@@ -1,6 +1,6 @@
 # Backlog — Plataforma de Menú y Pedidos
 
-> **Última actualización:** 2026-11-10
+> **Última actualización:** 2026-12-22
 > **Estimación:** Story Points (Fibonacci: 1, 2, 3, 5, 8, 13)
 > **Priorización:** MoSCoW (Must / Should / Could / Won't)
 > **Estados:** ⬜ Pendiente · 🔄 En progreso · 👀 En revisión · ✅ Hecho · ⛔ Bloqueado
@@ -39,36 +39,39 @@
 
 ## Tablero de control
 
-| ID | Historia | Épica | Prioridad | SP | Depende de | Sprint | Estado |
-|---|---|---|---|---|---|---|---|
-| HT-0 | Base del dominio, persistencia y aislamiento por sucursal | E1 | Must | 8 | — | 1 | ⬜ |
-| SUC-01 | Gestión de Sucursales y Horarios | E1 | Must | 8 | HT-0 | 1 | ⬜ |
-| AUTH-01 | Inicio de sesión, usuarios y roles | E1 | Must | 5 | SUC-01 | 1 | ⬜ |
-| HU-1 | Gestión de Categorías del Menú | E1 | Must | 5 | AUTH-01 | 2 | ⬜ |
-| HU-2 | Gestión de Platillos Base e Ingredientes | E1 | Must | 8 | HU-1 | 2 | ⬜ |
-| HU-3 | Variantes de Platillos y Precios Base | E1 | Must | 5 | HU-2 | 2 | ⬜ |
-| WEB-00 | Directorio de Sucursales Activas | E3 | Must | 3 | SUC-01 | 2 | ⬜ |
-| HU-4 | Grupos de Modificadores reutilizables | E1 | Must | 8 | HU-2, HU-3 | 3 | ⬜ |
-| HU-6 | Marcar Platillo/Variante como Agotado por sucursal | E1 | Must | 3 | HU-2, HU-3, AUTH-01 | 3 | ⬜ |
-| HT-WA | Integración base WhatsApp Business | E2 | Must | 8 | SUC-01 | 3 | ⬜ |
-| HU-5 | Opciones de Modificadores y Costos Extra | E1 | Must | 5 | HU-4 | 4 | ⬜ |
-| US-01 | Consultar el Menú por WhatsApp | E2 | Must | 8 | HT-WA, HU-3, HU-6 | 4 | ⬜ |
-| WEB-05 | Tablero de Caja y Cocina en tiempo real | E3 | Must | 8 | AUTH-01 | 4 | ⬜ |
-| US-02a | Agregar artículos y cantidades al carrito | E2 | Must | 5 | US-01 | 5 | ⬜ |
-| US-02b | Variantes y modificadores en el chat | E2 | Must | 8 | US-02a, HU-5 | 5 | ⬜ |
-| WEB-01 | Catálogo de Platillos y Cotizador Dinámico | E3 | Must | 5 | WEB-00, HU-3, HU-6 | 5 | ⬜ |
-| HT-PRN | Cola de impresión y registro de dispositivos | E4 | Must | 5 | SUC-01 | 5 | ⬜ |
-| US-03 | Cierre, Totalización e Identificación | E2 | Must | 8 | US-02b, WEB-05 | 6 | ⬜ |
-| WEB-01b | Variantes y modificadores en la web | E3 | Must | 8 | WEB-01, HU-5 | 6 | ⬜ |
-| PRN-01 | Generación del Formato de Ticket | E4 | Must | 5 | HT-PRN | 6 | ⬜ |
-| WEB-02 | Captura de Datos, Consentimiento y Registro | E3 | Must | 8 | WEB-01b | 7 | ⬜ |
-| WEB-03 | Validación de Código por WhatsApp | E3 | Must | 8 | WEB-02, HT-WA, WEB-05 | 7 | ⬜ |
-| WEB-04 | Notificación de Orden Lista para Entrega | E3 | Must | 5 | WEB-05, HT-WA | 7 | ⬜ |
-| WEB-06 | Cancelación de Pedidos | E3 | Must | 3 | WEB-05, HT-WA | 8 | ⬜ |
-| PRN-03a | App Android: impresora Bluetooth e impresión | E4 | Must | 8 | PRN-01 | 8 | ⬜ |
-| PRN-03b | App Android: segundo plano, retención y alertas | E4 | Must | 8 | PRN-03a | 8 | ⬜ |
-| US-04 | Ver y editar el carrito en el chatbot | E2 | Should | 3 | US-02b | 9 | ⬜ |
-| PRN-04 | Reimpresión de tickets | E4 | Should | 2 | PRN-03a, WEB-05 | 9 | ⬜ |
+| ID | Historia | Épica | Prioridad | SP | Depende de | Sprint | Estado | Feature (`specs/`) |
+|---|---|---|---|---|---|---|---|---|
+| HT-0 | Base del dominio, persistencia y aislamiento por sucursal | E1 | Must | 8 | — | 1 | ✅ | 001, 002, 003 (sucursal); menú en 005–010 |
+| SUC-01 | Gestión de Sucursales y Horarios | E1 | Must | 8 | HT-0 | 1 | ✅ | 003 |
+| AUTH-01 | Inicio de sesión, usuarios y roles | E1 | Must | 5 | SUC-01 | 1 | ✅ | 004 |
+| HU-1 | Gestión de Categorías del Menú | E1 | Must | 5 | AUTH-01 | 2 | ✅ | 005 |
+| HU-2 | Gestión de Platillos Base e Ingredientes | E1 | Must | 8 | HU-1 | 2 | ✅ | 006 |
+| HU-3 | Variantes de Platillos y Precios Base | E1 | Must | 5 | HU-2 | 2 | ✅ | 007 |
+| WEB-00 | Directorio de Sucursales Activas | E3 | Must | 3 | SUC-01 | 2 | ✅ | 008 |
+| HU-4 | Grupos de Modificadores reutilizables | E1 | Must | 8 | HU-2, HU-3 | 3 | ✅ | 009 |
+| HU-6 | Marcar Platillo/Variante como Agotado por sucursal | E1 | Must | 3 | HU-2, HU-3, AUTH-01 | 3 | ✅ | 010 |
+| HT-WA | Integración base WhatsApp Business | E2 | Must | 8 | SUC-01 | 3 | 🔄 | 023 (recepción: webhook, firma, ruteo, sesión); 016/019 (enviador simulado). **Falta:** envío real por la Cloud API, números por sucursal y plantillas aprobadas por Meta |
+| HU-5 | Opciones de Modificadores y Costos Extra | E1 | Must | 5 | HU-4 | 4 | ✅ | 011 |
+| US-01 | Consultar el Menú por WhatsApp | E2 | Must | 8 | HT-WA, HU-3, HU-6 | 4 | ✅ | 023 |
+| WEB-05 | Tablero de Caja y Cocina en tiempo real | E3 | Must | 8 | AUTH-01 | 4 | ✅ | 017 |
+| US-02a | Agregar artículos y cantidades al carrito | E2 | Must | 5 | US-01 | 5 | ✅ | 024 |
+| US-02b | Variantes y modificadores en el chat | E2 | Must | 8 | US-02a, HU-5 | 5 | ✅ | 026 |
+| WEB-01 | Catálogo de Platillos y Cotizador Dinámico | E3 | Must | 5 | WEB-00, HU-3, HU-6 | 5 | ✅ | 012 |
+| HT-PRN | Cola de impresión y registro de dispositivos | E4 | Must | 5 | SUC-01 | 5 | ✅ | 021 |
+| US-03 | Cierre, Totalización e Identificación | E2 | Must | 8 | US-02b, WEB-05 | 6 | ✅ | 025 |
+| WEB-01b | Variantes y modificadores en la web | E3 | Must | 8 | WEB-01, HU-5 | 6 | ✅ | 013 |
+| PRN-01 | Generación del Formato de Ticket | E4 | Must | 5 | HT-PRN | 6 | ✅ | 022 |
+| WEB-02 | Captura de Datos, Consentimiento y Registro | E3 | Must | 8 | WEB-01b | 7 | ✅ | 014 (aviso de privacidad), 015 |
+| WEB-03 | Validación de Código por WhatsApp | E3 | Must | 8 | WEB-02, HT-WA, WEB-05 | 7 | ✅ | 016 (envío simulado hasta HT-WA) |
+| WEB-04 | Notificación de Orden Lista para Entrega | E3 | Must | 5 | WEB-05, HT-WA | 7 | ✅ | 019, 020 (envío simulado hasta HT-WA) |
+| WEB-06 | Cancelación de Pedidos | E3 | Must | 3 | WEB-05, HT-WA | 8 | ✅ | 018 |
+| PRN-03a | App Android: impresora Bluetooth e impresión | E4 | Must | 8 | PRN-01 | 8 | ✅ | 028 |
+| PRN-03b | App Android: segundo plano, retención y alertas | E4 | Must | 8 | PRN-03a | 8 | ✅ | 029 |
+| US-04 | Ver y editar el carrito en el chatbot | E2 | Should | 3 | US-02b | 9 | ✅ | 027 |
+| PRN-04 | Reimpresión de tickets | E4 | Should | 2 | PRN-03a, WEB-05 | 9 | ✅ | 030 |
+
+> ✅ = feature implementada y con todas sus HU aceptadas en el harness SDD. Las casillas `[ ]` de los criterios de cada
+> historia no se marcaron una por una: el detalle de lo entregado está en el `requerimiento.md` de cada feature.
 
 ### Fuera de alcance
 
@@ -163,7 +166,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ## E1 · Administración del Menú (Backoffice)
 
-### HT-0 · Base del dominio, persistencia y aislamiento por sucursal — 8 SP · Must · ⬜
+### HT-0 · Base del dominio, persistencia y aislamiento por sucursal — 8 SP · Must · ✅
 *Habilitador técnico. Subió de 5 a 8 SP por el requisito multi-sucursal.*
 
 - [ ] Entidades C#: `Branch`, `Category`, `MenuItem`, `Ingredient`, `ItemVariant`, `ModifierGroup`, `ModifierOption` y tablas de vínculo (platillo↔grupo, variante↔grupo).
@@ -175,7 +178,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### SUC-01 · Gestión de Sucursales y Horarios — 8 SP · Must · ⬜
+### SUC-01 · Gestión de Sucursales y Horarios — 8 SP · Must · ✅
 *Subió de 5 a 8 SP por el horario de atención (P-26).*
 *Historia agregada por el requisito multi-sucursal (P-02).*
 
@@ -205,7 +208,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### AUTH-01 · Inicio de sesión, usuarios y roles — 5 SP · Must · ⬜
+### AUTH-01 · Inicio de sesión, usuarios y roles — 5 SP · Must · ✅
 *Historia agregada por P-24 y P-39.*
 
 **Como** administrador general, **quiero** dar de alta usuarios con un rol y asignarlos a sucursales, **para** que cada persona acceda solo a las funciones y sucursales que le corresponden.
@@ -240,7 +243,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### HU-1 · Gestión de Categorías del Menú — 5 SP · Must · ⬜
+### HU-1 · Gestión de Categorías del Menú — 5 SP · Must · ✅
 
 **Como** administrador del restaurante, **quiero** crear, consultar, modificar y eliminar las categorías del menú (ej. Pozoles, Chilaquiles, Bebidas), **para** organizar la oferta gastronómica y facilitar la navegación del cliente.
 
@@ -269,7 +272,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### HU-2 · Gestión de Platillos Base e Ingredientes — 8 SP · Must · ⬜
+### HU-2 · Gestión de Platillos Base e Ingredientes — 8 SP · Must · ✅
 
 **Como** administrador del restaurante, **quiero** registrar y administrar los platillos base asignándolos a una categoría, definiendo su descripción y los ingredientes que incluye por defecto, **para** informar al cliente qué contiene su comida antes de cualquier modificación.
 
@@ -304,7 +307,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### HU-3 · Configuración de Variantes de Platillos y Precios Base — 5 SP · Must · ⬜
+### HU-3 · Configuración de Variantes de Platillos y Precios Base — 5 SP · Must · ✅
 
 **Como** administrador del restaurante, **quiero** definir múltiples variantes de venta para un platillo (ej. Tamaño: 1/2 Litro vs 1 Litro, o Proteína: Sencillo vs Suadero vs Combinado) con un precio para cada una, **para** cobrar correctamente según la versión que elija el cliente.
 
@@ -330,7 +333,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### HU-4 · Configuración de Grupos de Modificadores (Reglas de Selección) — 8 SP · Must · ⬜
+### HU-4 · Configuración de Grupos de Modificadores (Reglas de Selección) — 8 SP · Must · ✅
 
 **Como** administrador del restaurante, **quiero** crear grupos de modificadores con reglas de selección mínima y máxima (ej. "Preparación", "Adicionales", "Elige 2 guisos"), **para** controlar cómo el cliente personaliza su pedido.
 
@@ -357,7 +360,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### HU-5 · Configuración de Opciones de Modificadores y Costos Extra — 5 SP · Must · ⬜
+### HU-5 · Configuración de Opciones de Modificadores y Costos Extra — 5 SP · Must · ✅
 
 **Como** administrador del restaurante, **quiero** agregar opciones dentro de un grupo de modificadores y definir si tienen costo extra, **para** cobrar los ingredientes adicionales (ej. "Huevo Extra $10.00").
 
@@ -380,7 +383,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### HU-6 · Marcar Platillo/Variante como Agotado por sucursal — 3 SP · Must · ⬜
+### HU-6 · Marcar Platillo/Variante como Agotado por sucursal — 3 SP · Must · ✅
 *Historia agregada para cubrir la regla de "Agotado" de US-01. Ajustada por P-38: el menú es común, la disponibilidad es por sucursal (P-42 ✅ confirmada).*
 
 **Como** administrador de sucursal o personal de cocina, **quiero** marcar un platillo o variante como agotado en mi sucursal, **para** que no se ofrezca a los clientes de esa sucursal en ningún canal, sin afectar a las demás.
@@ -396,7 +399,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ## E2 · Pedidos por Chatbot de WhatsApp
 
-### HT-WA · Integración base WhatsApp Business — 8 SP · Must · ⬜
+### HT-WA · Integración base WhatsApp Business — 8 SP · Must · 🔄 (falta el envío real por la Cloud API)
 *Habilitador técnico, compartido con E3.*
 
 - [ ] **Una sola cuenta de WhatsApp Business (WABA)** en la Cloud API para todo el negocio (P-40 ✅), con **un número por sucursal** (registro, verificación y nombre visible aprobado por Meta para cada uno) y un número de pruebas.
@@ -419,7 +422,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### US-01 · Consultar el Menú por WhatsApp — 8 SP · Must · ⬜
+### US-01 · Consultar el Menú por WhatsApp — 8 SP · Must · ✅
 
 **Como** cliente, **quiero** consultar el menú del restaurante a través de WhatsApp **para** conocer los platillos disponibles y sus precios actualizados.
 
@@ -459,7 +462,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### US-02a · Agregar artículos y cantidades al carrito — 5 SP · Must · ⬜
+### US-02a · Agregar artículos y cantidades al carrito — 5 SP · Must · ✅
 *Parte 1 de la US-02 original.*
 
 **Como** cliente, **quiero** agregar platillos a mi carrito o flujo de chat en WhatsApp **para** conformar mi pedido.
@@ -482,7 +485,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### US-02b · Variantes y modificadores en el chat — 8 SP · Must · ⬜
+### US-02b · Variantes y modificadores en el chat — 8 SP · Must · ✅
 *Parte 2 de la US-02 original.*
 
 **Reglas de negocio**
@@ -498,7 +501,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### US-03 · Cierre de Pedido, Totalización e Identificación — 8 SP · Must · ⬜
+### US-03 · Cierre de Pedido, Totalización e Identificación — 8 SP · Must · ✅
 
 **Como** cliente, **requiero** conocer el total exacto de mi cuenta, proporcionar mi nombre y recibir un número de orden **para** confirmar mi pedido.
 
@@ -525,7 +528,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### US-04 · Ver y editar el carrito en el chatbot — 3 SP · Should · ⬜
+### US-04 · Ver y editar el carrito en el chatbot — 3 SP · Should · ✅
 *Historia agregada por P-10. En la web esto lo cubre WEB-01b (CA6).*
 
 **Como** cliente en WhatsApp, **quiero** ver mi carrito y corregirlo antes de cerrar el pedido, **para** no tener que empezar de nuevo si me equivoqué.
@@ -545,7 +548,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ## E3 · Pedidos Web y Notificaciones por WhatsApp
 
-### WEB-00 · Directorio de Sucursales Activas — 3 SP · Must · ⬜
+### WEB-00 · Directorio de Sucursales Activas — 3 SP · Must · ✅
 *Historia agregada por P-25b.*
 
 **Como** cliente, **quiero** ver en la web las sucursales activas con su número de WhatsApp, **para** elegir a cuál hacer mi pedido, ya sea en la web o por WhatsApp.
@@ -569,7 +572,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### WEB-01 (HU-01) · Catálogo de Platillos y Cotizador Dinámico — 5 SP · Must · ⬜
+### WEB-01 (HU-01) · Catálogo de Platillos y Cotizador Dinámico — 5 SP · Must · ✅
 
 **Como** cliente, **quiero** visualizar el menú con descripciones y precios, y seleccionar la cantidad de cada platillo, **para** armar mi pedido y conocer el total en tiempo real.
 
@@ -594,7 +597,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### WEB-01b · Variantes y modificadores en la web — 8 SP · Must · ⬜
+### WEB-01b · Variantes y modificadores en la web — 8 SP · Must · ✅
 *Historia agregada por P-15. Equivalente web de US-02b, para mantener la paridad entre canales (P-13) con carrito por líneas (P-28).*
 
 **Como** cliente en la web, **quiero** elegir la variante y los modificadores de un platillo, **para** pedir exactamente lo que quiero, igual que por WhatsApp.
@@ -622,7 +625,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### WEB-02 (HU-02) · Captura de Datos del Cliente, Consentimiento y Registro de Pedido — 8 SP · Must · ⬜
+### WEB-02 (HU-02) · Captura de Datos del Cliente, Consentimiento y Registro de Pedido — 8 SP · Must · ✅
 *Subió de 5 a 8 SP por el aviso de privacidad y el consentimiento (P-27).*
 
 **Como** cliente con un pedido armado, **quiero** ingresar mi nombre y mi número de WhatsApp **para** que el restaurante identifique mi orden, la guarde y me contacte.
@@ -703,7 +706,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### WEB-03 (HU-03) · Validación de Código por WhatsApp y Generación de Orden — 8 SP · Must · ⬜
+### WEB-03 (HU-03) · Validación de Código por WhatsApp y Generación de Orden — 8 SP · Must · ✅
 
 **Como** sistema, **quiero** enviar un código único al WhatsApp del cliente y validar su captura, **para** confirmar la autenticidad del pedido y enviarlo a caja y cocina.
 
@@ -733,7 +736,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### WEB-05 · Tablero de Caja y Cocina en tiempo real — 8 SP · Must · ⬜
+### WEB-05 · Tablero de Caja y Cocina en tiempo real — 8 SP · Must · ✅
 *Historia agregada: WEB-03, WEB-04 y US-03 asumen que este módulo existe.*
 
 **Como** personal del restaurante (cajero/cocinero), **quiero** ver los pedidos confirmados en tiempo real **para** cobrarlos y prepararlos.
@@ -746,7 +749,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### WEB-04 (HU-04) · Notificación de Orden Lista para Entrega — 5 SP · Must · ⬜
+### WEB-04 (HU-04) · Notificación de Orden Lista para Entrega — 5 SP · Must · ✅
 
 **Como** personal del restaurante (cajero/cocinero), **quiero** marcar una orden como completada **para** que el sistema avise automáticamente al cliente por WhatsApp.
 
@@ -770,7 +773,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### WEB-06 · Cancelación de Pedidos — 3 SP · Must · ⬜
+### WEB-06 · Cancelación de Pedidos — 3 SP · Must · ✅
 *Historia agregada por P-32.*
 
 **Como** cajero, **quiero** cancelar un pedido que aún no está listo, **para** resolver errores o pedidos que el cliente ya no quiere, avisándole por WhatsApp.
@@ -797,7 +800,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ## E4 · Impresión de Tickets
 
-### HT-PRN · Cola de impresión y registro de dispositivos — 5 SP · Must · ⬜
+### HT-PRN · Cola de impresión y registro de dispositivos — 5 SP · Must · ✅
 *Habilitador técnico. Necesario para RN2.1 y RN3.2 y para evitar doble impresión.*
 
 - [ ] Entidad `PrintJob` (`Pendiente → Enviado → Impreso` / `Fallido`) con `OrderId`, dispositivo destino, intentos y payload.
@@ -810,7 +813,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### PRN-01 (US-01) · Generación del Formato de Ticket (Layout) — 5 SP · Must · ⬜
+### PRN-01 (US-01) · Generación del Formato de Ticket (Layout) — 5 SP · Must · ✅
 
 **Como** sistema, **quiero** generar un ticket estructurado (58 mm y 80 mm) en cuanto un pedido se guarda, **para** que sea legible y útil en cocina y mostrador.
 
@@ -869,7 +872,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### PRN-03a (US-03) · App Android: impresora Bluetooth e impresión — 8 SP · Must · ⬜
+### PRN-03a (US-03) · App Android: impresora Bluetooth e impresión — 8 SP · Must · ✅
 *Sube de Should a **Must**: es el único medio de impresión (P-47).*
 
 **Como** operador móvil, **quiero** que la app en mi celular detecte los pedidos entrantes y los mande a imprimir por Bluetooth a mi impresora portátil, **para** operar sin depender de una computadora.
@@ -886,7 +889,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### PRN-03b (US-03) · App Android: segundo plano, retención y alertas — 8 SP · Must · ⬜
+### PRN-03b (US-03) · App Android: segundo plano, retención y alertas — 8 SP · Must · ✅
 *Sube de Should a **Must** (P-47). Absorbe las reglas de recuperación que antes tenía el agente de PC (RN2.1).*
 
 **Reglas de negocio**
@@ -907,7 +910,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ---
 
-### PRN-04 · Reimpresión de tickets — 2 SP · Should · ⬜
+### PRN-04 · Reimpresión de tickets — 2 SP · Should · ✅
 *Historia agregada por P-22.*
 
 **Como** cajero o cocinero, **quiero** reimprimir el ticket de un pedido, **para** reponerlo si se perdió, se manchó o falló la impresión.
