@@ -94,10 +94,10 @@ public sealed partial class RegistroPedidoCodigoTests : IDisposable
 
     private static string CodigoDelTexto(string texto) => RegexCodigo().Match(texto).Groups[1].Value;
 
-    [GeneratedRegex(@" es (\d{4})\. ")]
+    [GeneratedRegex(@"^(\d{4}) es tu código")]
     private static partial Regex RegexCodigo();
 
-    [Fact(DisplayName = "016/RF-01: el 201 trae codigoEnviado y el enviador recibió el código")]
+    [Fact(DisplayName = "031/RF-01: el 201 trae codigoEnviado y el enviador recibió el código")]
     public async Task El_201_trae_codigo_enviado()
     {
         var (respuesta, _, json) = await RegistrarAsync();
@@ -108,7 +108,7 @@ public sealed partial class RegistroPedidoCodigoTests : IDisposable
         var (numeroSucursal, telefonoCliente, texto) = Assert.Single(_fabrica.WhatsApp.Mensajes);
         Assert.Equal(("+525511111111", Telefono), (numeroSucursal, telefonoCliente));
         Assert.Equal(
-            $"Tu código para confirmar el pedido #1 en Resto A es {CodigoDelTexto(texto)}. Vence en 10 minutos.", texto);
+            $"{CodigoDelTexto(texto)} es tu código de verificación. Este código caduca en 10 minutos.", texto);
         var verificacion = Assert.Single(_fabrica.Pedidos.Verificaciones);
         Assert.Equal(json.GetProperty("id").GetGuid(), verificacion.PedidoId);
     }

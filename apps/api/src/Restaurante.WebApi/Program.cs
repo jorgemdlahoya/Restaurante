@@ -37,7 +37,8 @@ builder.Services
         new OpcionesVerificacion(configuracion.ModoPruebasWhatsApp),
         new OpcionesWhatsApp(configuracion.UrlWebPublica))
     .AddInfrastructureServices(
-        configuracion.CadenaConexion, configuracion.ClaveJwt, configuracion.CarpetaAvisosPrivacidad)
+        configuracion.CadenaConexion, configuracion.ClaveJwt, configuracion.CarpetaAvisosPrivacidad,
+        configuracion.TokenAccesoWhatsApp)
     .AddWebApiServices(
         configuracion.ClaveJwt,
         configuracion.OrigenesCors,
@@ -59,6 +60,10 @@ if (string.IsNullOrWhiteSpace(configuracion.TokenVerificacionWhatsApp)
         ConfiguracionEntorno.VariableTokenVerificacionWhatsApp,
         ConfiguracionEntorno.VariableSecretoAppWhatsApp);
 }
+
+// 031/RF-10: deja constancia del modo de envío, sin el token.
+app.Logger.LogInformation(
+    "Envío de WhatsApp: {Modo}", configuracion.TokenAccesoWhatsApp is null ? "simulado" : "real (Cloud API)");
 
 if (configuracion.ModoPruebasWhatsApp)
 {

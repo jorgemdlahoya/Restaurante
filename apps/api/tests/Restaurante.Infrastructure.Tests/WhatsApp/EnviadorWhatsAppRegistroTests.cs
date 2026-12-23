@@ -1,7 +1,5 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
-using Restaurante.Application.Features.Pedidos.Verificacion;
-using Restaurante.Application.Features.Tablero.Cancelacion;
+using Restaurante.Application.Features.WhatsApp.Avisos;
 using Restaurante.Infrastructure.WhatsApp;
 
 namespace Restaurante.Infrastructure.Tests.WhatsApp;
@@ -11,28 +9,12 @@ public sealed class EnviadorWhatsAppRegistroTests
     private const string Sucursal = "+52 55 0000 1111";
     private const string Cliente = "+52 55 1234 4567";
 
-    private sealed record Entrada(LogLevel Nivel, string Mensaje, IReadOnlyList<KeyValuePair<string, object?>> Estado);
+    private static readonly OrigenWhatsApp Origen = new(Guid.NewGuid(), Sucursal, null);
 
-    private sealed class RegistroLogs<T> : ILogger<T>
-    {
-        public ConcurrentQueue<Entrada> Entradas { get; } = new();
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            var pares = state as IReadOnlyList<KeyValuePair<string, object?>> ?? [];
-            Entradas.Enqueue(new Entrada(logLevel, formatter(state, exception), pares));
-        }
-    }
-
-    private static async Task<Entrada> EnviarYObtenerEntradaAsync(string texto)
+    private static async Task<Entrada> EnviarYObtenerEntradaAsync(AvisoWhatsApp aviso)
     {
         var log = new RegistroLogs<EnviadorWhatsAppRegistro>();
-        await new EnviadorWhatsAppRegistro(log).EnviarAsync(Sucursal, Cliente, texto, CancellationToken.None);
+        await new EnviadorWhatsAppRegistro(log).EnviarAsync(Origen, Cliente, aviso, CancellationToken.None);
         return Assert.Single(log.Entradas);
     }
 
@@ -47,26 +29,26 @@ public sealed class EnviadorWhatsAppRegistroTests
     [Fact(DisplayName = "019/RF-01: registra una sola entrada Information con sucursal, teléfono enmascarado y longitud")]
     public async Task Registra_una_entrada_con_sucursal_telefono_enmascarado_y_longitud()
     {
-        const string texto = "Hola, tu código es 999";
+        var aviso = new AvisoWhatsApp.CodigoPedido("999");
 
-        var entrada = await EnviarYObtenerEntradaAsync(texto);
+        var entrada = await EnviarYObtenerEntradaAsync(aviso);
 
         Assert.Equal(LogLevel.Information, entrada.Nivel);
-        Assert.Equal($"WhatsApp desde {Sucursal} a •••4567 ({texto.Length} caracteres)", entrada.Mensaje);
+        Assert.Equal($"WhatsApp desde {Sucursal} a •••4567 ({aviso.TextoSimulado().Length} caracteres)", entrada.Mensaje);
     }
 
     [Fact(DisplayName = "019/RF-02: el log no contiene el teléfono ni el texto del código de confirmación")]
     public async Task El_log_no_contiene_telefono_ni_codigo()
     {
-        var entrada = await EnviarYObtenerEntradaAsync(MensajeCodigo.Texto(7, "La Fonda", "123456"));
+        var entrada = await EnviarYObtenerEntradaAsync(new AvisoWhatsApp.CodigoPedido("123456"));
 
-        NoContiene(entrada, "+52 55 1234 4567", "525512344567", "5512344567", "123456", "La Fonda");
+        NoContiene(entrada, "+52 55 1234 4567", "525512344567", "5512344567", "123456", "código de verificación");
     }
 
     [Fact(DisplayName = "019/RF-02: el log no contiene el motivo libre de la cancelación")]
     public async Task El_log_no_contiene_el_motivo_de_cancelacion()
     {
-        var entrada = await EnviarYObtenerEntradaAsync(TextosMotivoCancelacion.Mensaje(7, "Se fue la luz"));
+        var entrada = await EnviarYObtenerEntradaAsync(new AvisoWhatsApp.PedidoCancelado(7, "Se fue la luz"));
 
         NoContiene(entrada, "Se fue la luz", "Tu pedido");
     }
@@ -105,7 +87,8 @@ public sealed class EnviadorWhatsAppRegistroTests
     {
         var log = new RegistroLogs<EnviadorWhatsAppRegistro>();
 
-        var enviado = await new EnviadorWhatsAppRegistro(log).EnviarAsync(Sucursal, Cliente, "hola", CancellationToken.None);
+        var enviado = await new EnviadorWhatsAppRegistro(log).EnviarAsync(
+            Origen, Cliente, new AvisoWhatsApp.OrdenLista("Ana", 7), CancellationToken.None);
 
         Assert.True(enviado);
     }

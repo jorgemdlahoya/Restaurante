@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Restaurante.Application.Comun.Excepciones;
 using Restaurante.Application.Features.Pedidos.RegistrarPedidoWeb;
 using Restaurante.Application.Features.Pedidos.Verificacion;
+using Restaurante.Application.Features.WhatsApp.Avisos;
 using Restaurante.Application.Tests.Comun;
 using Restaurante.Application.Tests.Dobles;
 using Restaurante.Domain.Menu;
@@ -73,7 +74,7 @@ public partial class RegistrarPedidoWebCodigoTests
         new(_sucursales, _cierres, new ContextoSucursalFalso(_sucursal.Id), _reloj, _aviso,
             new ConstructorMenuOfrecido(_disponibilidad, _grupos, _opciones), _pedidos,
             new ConsentimientoRepositoryEnMemoria(_almacen), _bajas, _verificaciones,
-            new ServicioCodigoPedido(_whatsApp, _verificaciones, _sucursales, _restaurantes, _reloj, _log),
+            new ServicioCodigoPedido(_whatsApp, _verificaciones, _sucursales, _reloj, _log),
             new OpcionesVerificacion(modoPruebas));
 
     private RegistrarPedidoWebCommand Comando(Guid? clave = null, decimal precio = 30m) =>
@@ -85,7 +86,7 @@ public partial class RegistrarPedidoWebCodigoTests
 
     private static string CodigoDelTexto(string texto) => RegexCodigo().Match(texto).Groups[1].Value;
 
-    [GeneratedRegex(@" es (\d{4})\. ")]
+    [GeneratedRegex(@"^(\d{4}) es tu código")]
     private static partial Regex RegexCodigo();
 
     [GeneratedRegex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")]
@@ -100,7 +101,18 @@ public partial class RegistrarPedidoWebCodigoTests
         }
     }
 
-    [Fact(DisplayName = "016/RF-01: el registro envía el código desde el WhatsApp de la sucursal con el texto exacto")]
+    [Fact(DisplayName = "031/RF-01: el código se envía como aviso CodigoPedido con el origen de la sucursal del pedido")]
+    public async Task El_codigo_se_envia_como_aviso_tipado()
+    {
+        var resultado = await RegistrarAsync(modoPruebas: true);
+
+        var (origen, telefonoCliente, aviso) = Assert.Single(_whatsApp.Avisos);
+        Assert.Equal(new OrigenWhatsApp(_sucursal.Id, "+525511111111", null), origen);
+        Assert.Equal(Telefono, telefonoCliente);
+        Assert.Equal(new AvisoWhatsApp.CodigoPedido(resultado.Pedido.CodigoPrueba!), aviso);
+    }
+
+    [Fact(DisplayName = "031/RF-01: el registro envía el código desde el WhatsApp de la sucursal con el texto exacto")]
     public async Task Envia_el_codigo_con_el_texto_exacto()
     {
         var resultado = await RegistrarAsync();
@@ -110,7 +122,7 @@ public partial class RegistrarPedidoWebCodigoTests
         Assert.Equal(Telefono, telefonoCliente);
         var codigo = CodigoDelTexto(texto);
         Assert.Matches("^[0-9]{4}$", codigo);
-        Assert.Equal($"Tu código para confirmar el pedido #1 en Resto A es {codigo}. Vence en 10 minutos.", texto);
+        Assert.Equal($"{codigo} es tu código de verificación. Este código caduca en 10 minutos.", texto);
         Assert.True(resultado.Creado);
         Assert.True(resultado.Pedido.CodigoEnviado);
 
@@ -150,7 +162,7 @@ public partial class RegistrarPedidoWebCodigoTests
 
         var (_, telefonoCliente, texto) = Assert.Single(_whatsApp.Mensajes);
         Assert.Equal(Telefono, telefonoCliente);
-        Assert.Contains("Tu código para confirmar el pedido", texto);
+        Assert.Contains("es tu código de verificación", texto);
         Assert.True(resultado.Pedido.CodigoEnviado);
     }
 

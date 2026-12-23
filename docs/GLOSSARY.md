@@ -810,10 +810,12 @@ consentimiento en una transacción reejecutable. `PedidoCambiadoException` (`El 
 
 Código de confirmación (016/RF-01): código de 4 dígitos (`CodigoVerificacion.Generar`, criptográfico, `0000`–`9999`) que el cliente escribe
 para confirmar su pedido web; sólo se guarda su hash con sal en la `VerificacionPedido` del pedido, que vence a los 10 minutos (sin pasar de
-15 desde el registro). Se envía por WhatsApp desde el número de la sucursal (`Sucursal.WhatsApp`) con el texto exacto de `MensajeCodigo.Texto`:
-`Tu código para confirmar el pedido #{numero} en {Restaurante.Nombre} es {codigo}. Vence en 10 minutos.`. `IEnviadorWhatsApp`
-(`EnviarAsync(numeroSucursal, telefonoCliente, texto) → bool`, puede lanzar) es la abstracción del envío; `EnviadorWhatsAppRegistro`
-(Infrastructure) es el enviador provisional hasta HT-WA: deja en el log (`Information`) sólo la sucursal, el teléfono enmascarado (`•••` + 4 últimos dígitos) y la longitud del texto, nunca el texto ni el código (019, Art. 1.5), y devuelve `true`. Con `WHATSAPP_MODO_PRUEBAS` apagado el código no se puede leer en ningún sitio hasta HT-WA. `ServicioCodigoPedido`
+15 desde el registro). Se envía por WhatsApp desde el número de la sucursal (`Sucursal.WhatsApp`) como aviso `AvisoWhatsApp.CodigoPedido(codigo)`, cuyo texto simulado es
+`{codigo} es tu código de verificación. Este código caduca en 10 minutos.` (031). `IEnviadorWhatsApp`
+(`EnviarAsync(origen, telefonoCliente, aviso, ct) → bool`, puede lanzar) es la abstracción del envío: `origen` es `OrigenWhatsApp(SucursalId, NumeroVisible, PhoneNumberId)`
+(`OrigenWhatsApp.De(sucursal)`) y `aviso` es un `AvisoWhatsApp` (`CodigoPedido`, `OrdenLista(nombre, numero)` o `PedidoCancelado(numero, motivo)`, cada uno con `TextoSimulado()`;
+`Application/Features/WhatsApp/Avisos/`); `EnviadorWhatsAppRegistro`
+(Infrastructure) es el enviador simulado, sin `WHATSAPP_ACCESS_TOKEN` (031): deja en el log (`Information`) sólo la sucursal, el teléfono enmascarado (`•••` + 4 últimos dígitos) y la longitud del texto, nunca el texto ni el código (019, Art. 1.5), y devuelve `true`. Con `WHATSAPP_MODO_PRUEBAS` apagado y sin token el código no se puede leer en ningún sitio. `ServicioCodigoPedido`
 (`Application/Features/Pedidos/Verificacion/`): `EnviarAsync(pedido, codigo, verificacion)` envía, convierte una excepción en `false`, registra
 el fallo en el log sin el código, anota un `EnvioCodigo` y `VerificacionPedido.RegistrarEnvio(exito)` en un guardado aparte (un
 `ConflictoConcurrenciaException` ahí se registra y se ignora); `ComprobarLimiteAsync(telefono, ahora)` aplica el límite por teléfono.
@@ -982,6 +984,17 @@ Buzón simulado: tabla de mensajes salientes (`MensajeBuzonWhatsApp`, tipo `text
 guarda y se purgan a las 24 h. `GET /api/pruebas/whatsapp/mensajes?telefono=` (`PruebasWhatsAppController`) los devuelve como `[{ fecha, tipo,
 contenido }]` (`contenido` es un objeto JSON), por fecha ascendente; el teléfono debe ser `+52` + 10 dígitos (400) y el endpoint sólo existe con
 `WHATSAPP_MODO_PRUEBAS=true` (404).
+
+Cloud API de WhatsApp (031): `ClienteCloudApiWhatsApp` (Infrastructure/WhatsApp) hace `POST https://graph.facebook.com/{Version}/{phoneNumberId}/messages`
+(`Version` = `v23.0`) con `Authorization: Bearer {token}` y 10 s de espera máxima; no registra nada. Devuelve `ResultadoEnvioCloud(Exito, CodigoErrorMeta)`:
+éxito sólo con 2xx y `messages[0].id` no vacío; `CodigoErrorMeta` es el `error.code` numérico de una respuesta no 2xx.
+`EnviadorWhatsAppCloud` (031, `IEnviadorWhatsApp`): envía cada `AvisoWhatsApp` como plantilla de Meta en `es_MX` (`codigo_pedido`, `orden_lista`,
+`pedido_cancelado`); sin `PhoneNumberId` o si Meta falla devuelve `false` y registra sólo sucursal, teléfono enmascarado, plantilla y código de Meta.
+`SerializadorMensajeWhatsApp` (031): `Tipo(mensaje)` (`text` | `list` | `button`) y `Serializar(telefono, mensaje)` arman el JSON de `/messages` de
+las respuestas del bot. `MensajeroWhatsAppCloud` (031, `IMensajeroWhatsApp`): envía ese JSON por la Cloud API desde el `PhoneNumberId` de la
+sucursal, sin guardarlo en el buzón; un fallo no se propaga y registra sólo sucursal, teléfono enmascarado, tipo de mensaje y código de Meta.
+`ConfiguracionEntorno.VariableTokenAccesoWhatsApp` = `WHATSAPP_ACCESS_TOKEN` (031, secreto, opcional, recortado) → `ResultadoConfiguracion.TokenAccesoWhatsApp`
+(`null` si falta o está vacío). `AddInfrastructureServices(..., tokenWhatsApp)` registra con él las piezas reales y sin él las simuladas.
 
 Conversación: contexto vigente (< 30 min desde `UltimaActividad`) de un cliente con una sucursal (`ConversacionWhatsApp`). Baja de avisos
 (`BajaAvisosWhatsApp`): el cliente que escribe `BAJA` deja de recibir avisos de esa sucursal hasta que vuelva a hacer un pedido.

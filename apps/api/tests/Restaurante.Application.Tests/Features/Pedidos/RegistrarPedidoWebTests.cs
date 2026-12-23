@@ -85,14 +85,9 @@ public class RegistrarPedidoWebTests
 
     private VerificacionPedidoRepositoryEnMemoria Verificaciones() => new(_almacen, _restaurante);
 
-    private ServicioCodigoPedido Servicio()
-    {
-        var restaurantes = new RestauranteRepositoryEnMemoria();
-        restaurantes.Agregar(Resto);
-        return new ServicioCodigoPedido(
-            new EnviadorWhatsAppPrueba(), Verificaciones(), _sucursales, restaurantes, _reloj,
+    private ServicioCodigoPedido Servicio() =>
+        new(new EnviadorWhatsAppPrueba(), Verificaciones(), _sucursales, _reloj,
             NullLogger<ServicioCodigoPedido>.Instance);
-    }
 
     private LineaPedidoComando LineaTacosConQueso(int cantidad = 2, decimal precio = 135m) =>
         new(_tacos.Id, [_queso.Id], cantidad, precio);

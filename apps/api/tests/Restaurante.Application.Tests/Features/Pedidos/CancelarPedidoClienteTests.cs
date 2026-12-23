@@ -126,7 +126,7 @@ public sealed class CancelarPedidoClienteTests
                     _notificador, new NotificadorImpresionEspia(), new LoggerGrabador<AvisosPedidoConfirmado>()))
                 .Handle(new ConfirmarPedidoWebCommand(_pedido.Id, "4821"), CancellationToken.None));
         var servicio = new ServicioCodigoPedido(
-            _whatsApp, _verificaciones, _sucursales, _restaurantes, _reloj, new LoggerGrabador<ServicioCodigoPedido>());
+            _whatsApp, _verificaciones, _sucursales, _reloj, new LoggerGrabador<ServicioCodigoPedido>());
         var reenviar = await Assert.ThrowsAsync<ConflictoException>(() =>
             new ReenviarCodigoPedidoHandler(_pedidos, _verificaciones, servicio, _reloj, new OpcionesVerificacion(false))
                 .Handle(new ReenviarCodigoPedidoCommand(_pedido.Id), CancellationToken.None));

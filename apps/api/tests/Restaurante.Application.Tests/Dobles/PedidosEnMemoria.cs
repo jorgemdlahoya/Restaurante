@@ -1,5 +1,6 @@
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.WhatsApp.Avisos;
 using Restaurante.Domain.Pedidos;
 using Restaurante.Domain.Privacidad;
 
@@ -332,6 +333,9 @@ public sealed class EnviadorWhatsAppPrueba : IEnviadorWhatsApp
 {
     public List<(string NumeroSucursal, string TelefonoCliente, string Texto)> Mensajes { get; } = new();
 
+    /// <summary>Cada llamada recibida, también las que fallan o lanzan (031).</summary>
+    public List<(OrigenWhatsApp Origen, string TelefonoCliente, AvisoWhatsApp Aviso)> Avisos { get; } = new();
+
     public bool Fallar { get; set; }
 
     public bool Lanzar { get; set; }
@@ -339,10 +343,12 @@ public sealed class EnviadorWhatsAppPrueba : IEnviadorWhatsApp
     /// <summary>Lanza <see cref="TaskCanceledException"/>, como un <c>HttpClient</c> que agota su tiempo.</summary>
     public bool AgotarTiempo { get; set; }
 
-    public Task<bool> EnviarAsync(string numeroSucursal, string telefonoCliente, string texto, CancellationToken ct)
+    public Task<bool> EnviarAsync(OrigenWhatsApp origen, string telefonoCliente, AvisoWhatsApp aviso, CancellationToken ct)
     {
         // Como un cliente HTTP real: un token cancelado aborta el envío.
         ct.ThrowIfCancellationRequested();
+        Avisos.Add((origen, telefonoCliente, aviso));
+        var texto = aviso.TextoSimulado();
         if (Lanzar)
         {
             throw new InvalidOperationException("Fallo simulado al enviar: " + texto);
@@ -358,7 +364,7 @@ public sealed class EnviadorWhatsAppPrueba : IEnviadorWhatsApp
             return Task.FromResult(false);
         }
 
-        Mensajes.Add((numeroSucursal, telefonoCliente, texto));
+        Mensajes.Add((origen.NumeroVisible, telefonoCliente, texto));
         return Task.FromResult(true);
     }
 }

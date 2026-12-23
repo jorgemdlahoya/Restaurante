@@ -436,8 +436,8 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
   `ServicioCodigoPedido.EnviarAsync` tras guardar. La respuesta lleva `CodigoEnviado` y, con
   `OpcionesVerificacion.ModoPruebas`, `CodigoPrueba`; la repetida (y la carrera con `PedidoDuplicadoException`) lleva
   `CodigoEnviado = !UltimoEnvioFallido` (o `false` sin verificación) y nunca `CodigoPrueba`.
-- `ServicioCodigoPedido` (Application, scoped): lee sucursal (`WhatsApp`) y restaurante (`Nombre`), compone
-  `MensajeCodigo.Texto`, llama a `IEnviadorWhatsApp` (excepción → `false`, log de error con pedido, sucursal y tipo de
+- `ServicioCodigoPedido` (Application, scoped): lee la sucursal y llama a `IEnviadorWhatsApp` con
+  `OrigenWhatsApp.De(sucursal)` y `AvisoWhatsApp.CodigoPedido(codigo)` (`Features/WhatsApp/Avisos/`, 031; excepción → `false`, log de error con pedido, sucursal y tipo de
   excepción, sin el código), agrega `EnvioCodigo`, `RegistrarEnvio(exito)` y guarda con
   `IVerificacionPedidoRepository.GuardarCambiosAsync` (conflicto → log `Warning` y se ignora).
 - `IEnviadorWhatsApp` → `EnviadorWhatsAppRegistro` (Infrastructure/WhatsApp, singleton; log `Information` con sucursal, teléfono enmascarado `•••` + 4 últimos dígitos y longitud del texto; nunca el texto ni el código; 019).
@@ -724,7 +724,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - `Pedido.AvisoListaFallido` (Domain, `MarcarAvisoListaFallido()`) con la columna `aviso_lista_fallido` (migración `AgregarAvisoListaFallido`,
   falso por defecto).
 - `MarcarListaHandler` (`Application/Features/Tablero/Acciones`): tras `AccionTablero.AplicarAsync` y sólo si hubo cambio, envía por
-  `IEnviadorWhatsApp` el texto de `MensajeLista.Texto(nombre, numero)` desde el número de la sucursal; si devuelve `false`, lanza o no se encuentra la sucursal, registra
+  `IEnviadorWhatsApp` el aviso `AvisoWhatsApp.OrdenLista(nombre, numero)` (texto simulado: `MensajeLista.Texto`) desde `OrigenWhatsApp.De(sucursal)`; si devuelve `false`, lanza o no se encuentra la sucursal, registra
   sólo el id del pedido y llama a `AccionTablero.MarcarAsync`. La respuesta (`AccionTableroDto`) se toma antes y no cambia (017).
 - `AccionTablero.MarcarAsync(id, marca)`: marca sin cambiar estado ni pago, con un reintento por `xmin`, aviso `actualizado` y sin lanzar.
 - `ObtenerTableroCajaHandler` mapea `PedidoCajaDto.AvisoListaFallido` → JSON `avisoListaFallido` en `GET …/tablero/caja`.
@@ -938,3 +938,19 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   pantallas `ui/Principal` (avisos, alarma, retenidos) y `ui/Registro`; `ui/Sistema` reúne la exclusión de batería y el permiso de notificaciones.
 - El servicio lo arrancan `ui/Principal` (cada vez que vuelve al frente), `ui/Vincular` (tras vincular) y `ReceptorArranque`. `AppImpresion.despachador` es de un solo hilo y en él corre el motor.
 - Sin cambios en `apps/api` ni `apps/web`.
+
+## Envío real por la Cloud API de WhatsApp (feature 031)
+
+- `Infrastructure/WhatsApp/ClienteCloudApiWhatsApp` (excepción del Art. 8): único punto que llama a `graph.facebook.com`; `CrearHttpClient()` (10 s,
+  TLS por defecto, conexiones renovadas cada 5 min) y `EnviarAsync(phoneNumberId, cuerpoJson, ct) → ResultadoEnvioCloud`. Pruebas con `ManejadorHttpFalso`.
+- `Infrastructure/WhatsApp/EnviadorWhatsAppCloud`: `IEnviadorWhatsApp` real; arma las plantillas `codigo_pedido`, `orden_lista` y `pedido_cancelado`
+  y las manda con `ClienteCloudApiWhatsApp`; el fallo queda en el log (`Warning`) sin datos sensibles.
+- `Infrastructure/WhatsApp/SerializadorMensajeWhatsApp`: JSON de `/messages` de las respuestas del bot (`Tipo`, `Serializar`).
+- `Infrastructure/WhatsApp/MensajeroWhatsAppCloud`: `IMensajeroWhatsApp` real; lee la sucursal (`ISucursalRepository`), envía con el cliente y no
+  escribe en el buzón ni propaga errores (salvo cancelación pedida).
+- Selección (T-06): `ConfiguracionEntorno` lee `WHATSAPP_ACCESS_TOKEN` (recortado; vacío = ausente) → `ResultadoConfiguracion.TokenAccesoWhatsApp`
+  → `AddInfrastructureServices(..., tokenWhatsApp)`. Con token: `ClienteCloudApiWhatsApp` (singleton), `EnviadorWhatsAppCloud` y
+  `MensajeroWhatsAppCloud`; sin él: `EnviadorWhatsAppRegistro` y `MensajeroWhatsAppBuzon`. `Program.cs` registra al arrancar el modo (sin el token).
+- Con la Cloud API enviar no guarda nada: `AtenderMensajeWhatsAppHandler` confirma el estado en su guardado final (el buzón, en cada envío).
+- Configuración: `.env.example`, `docker-compose.yml` (`${WHATSAPP_ACCESS_TOKEN:-}`); trámite con Meta en `docs/guias/whatsapp-meta.md`.
+- Pruebas de la selección: `Restaurante.Infrastructure.Tests/WhatsApp/SeleccionEnviadorWhatsAppTests` y `ConfiguracionEntornoTests`.

@@ -68,7 +68,7 @@ public sealed partial class ReenviarCodigoTests : IDisposable
 
     private static string CodigoDelTexto(string texto) => RegexCodigo().Match(texto).Groups[1].Value;
 
-    [GeneratedRegex(@" es (\d{4})\. ")]
+    [GeneratedRegex(@"^(\d{4}) es tu código")]
     private static partial Regex RegexCodigo();
 
     [Fact(DisplayName = "016/RF-09: reenviar responde 200 con reenviosRestantes, venceEn y codigoEnviado")]

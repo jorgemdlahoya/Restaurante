@@ -1,5 +1,6 @@
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Comun.Excepciones;
+using Restaurante.Application.Features.WhatsApp.Avisos;
 using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.WebApi.Tests.Infraestructura;
@@ -254,12 +255,32 @@ public sealed class EnviadorWhatsAppPrueba : IEnviadorWhatsApp
         }
     }
 
+    private readonly List<(OrigenWhatsApp Origen, string TelefonoCliente, AvisoWhatsApp Aviso)> _avisos = new();
+
+    /// <summary>Cada llamada recibida, también las que fallan o lanzan (031).</summary>
+    public IReadOnlyList<(OrigenWhatsApp Origen, string TelefonoCliente, AvisoWhatsApp Aviso)> Avisos
+    {
+        get
+        {
+            lock (_cerrojo)
+            {
+                return [.. _avisos];
+            }
+        }
+    }
+
     public bool Fallar { get; set; }
 
     public bool Lanzar { get; set; }
 
-    public Task<bool> EnviarAsync(string numeroSucursal, string telefonoCliente, string texto, CancellationToken ct)
+    public Task<bool> EnviarAsync(OrigenWhatsApp origen, string telefonoCliente, AvisoWhatsApp aviso, CancellationToken ct)
     {
+        lock (_cerrojo)
+        {
+            _avisos.Add((origen, telefonoCliente, aviso));
+        }
+
+        var texto = aviso.TextoSimulado();
         if (Lanzar)
         {
             throw new InvalidOperationException("Fallo simulado al enviar: " + texto);
@@ -272,7 +293,7 @@ public sealed class EnviadorWhatsAppPrueba : IEnviadorWhatsApp
 
         lock (_cerrojo)
         {
-            _mensajes.Add((numeroSucursal, telefonoCliente, texto));
+            _mensajes.Add((origen.NumeroVisible, telefonoCliente, texto));
         }
 
         return Task.FromResult(true);

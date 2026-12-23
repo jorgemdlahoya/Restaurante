@@ -12,8 +12,10 @@ public sealed class ResultadoConfiguracion
         bool modoPruebasWhatsApp,
         string? tokenVerificacionWhatsApp,
         string? secretoAppWhatsApp,
-        string urlWebPublica)
+        string urlWebPublica,
+        string? tokenAccesoWhatsApp)
     {
+        TokenAccesoWhatsApp = tokenAccesoWhatsApp;
         CarpetaAvisosPrivacidad = carpetaAvisosPrivacidad;
         Errores = errores;
         CadenaConexion = cadenaConexion;
@@ -51,13 +53,19 @@ public sealed class ResultadoConfiguracion
     public string? SecretoAppWhatsApp { get; }
 
     /// <summary>
+    /// Token de acceso a la Cloud API de WhatsApp (WHATSAPP_ACCESS_TOKEN, opcional; 031/RF-10). Es un secreto: nunca se
+    /// registra ni se devuelve por el API.
+    /// </summary>
+    public string? TokenAccesoWhatsApp { get; }
+
+    /// <summary>
     /// URL pública de la web, sin <c>/</c> final (WEB_PUBLIC_URL, opcional; si falta, el primer origen de CORS) para el
     /// aviso de privacidad del bot de WhatsApp (023).
     /// </summary>
     public string UrlWebPublica { get; }
 
     public static ResultadoConfiguracion Invalida(IReadOnlyList<string> errores) =>
-        new(errores, string.Empty, string.Empty, [], false, string.Empty, false, null, null, string.Empty);
+        new(errores, string.Empty, string.Empty, [], false, string.Empty, false, null, null, string.Empty, null);
 
     public static ResultadoConfiguracion Valida(
         string cadenaConexion,
@@ -68,7 +76,8 @@ public sealed class ResultadoConfiguracion
         bool modoPruebasWhatsApp = false,
         string? tokenVerificacionWhatsApp = null,
         string? secretoAppWhatsApp = null,
-        string? urlWebPublica = null) =>
+        string? urlWebPublica = null,
+        string? tokenAccesoWhatsApp = null) =>
         new([], cadenaConexion, claveJwt, origenesCors, aplicarMigraciones, carpetaAvisosPrivacidad, modoPruebasWhatsApp,
-            tokenVerificacionWhatsApp, secretoAppWhatsApp, urlWebPublica ?? origenesCors[0]);
+            tokenVerificacionWhatsApp, secretoAppWhatsApp, urlWebPublica ?? origenesCors[0], tokenAccesoWhatsApp);
 }

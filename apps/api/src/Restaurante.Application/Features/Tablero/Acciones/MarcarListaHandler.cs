@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
+using Restaurante.Application.Features.WhatsApp.Avisos;
 using Restaurante.Domain.Pedidos;
 
 namespace Restaurante.Application.Features.Tablero.Acciones;
@@ -50,8 +51,8 @@ public sealed class MarcarListaHandler(
             }
 
             return await enviador.EnviarAsync(
-                sucursal.WhatsApp, pedido.TelefonoCliente,
-                MensajeLista.Texto(pedido.NombreCliente, pedido.Numero), CancellationToken.None);
+                OrigenWhatsApp.De(sucursal), pedido.TelefonoCliente,
+                new AvisoWhatsApp.OrdenLista(pedido.NombreCliente, pedido.Numero), CancellationToken.None);
         }
         catch (Exception)
         {

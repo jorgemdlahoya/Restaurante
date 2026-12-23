@@ -324,12 +324,24 @@ aviso 409 → límite por teléfono 429 (016) → `ValidadorPedido` 409 → tran
 `PedidoDuplicadoException` → pedido existente, como la repetición); `ConstructorMenuOfrecido` (lecturas fijas del
 menú público → `MenuOfrecido`); `PedidoCambiadoException(Cambios, Total)` → 409 `El pedido cambió` con `cambios` y `total`; `MensajesPedido`. `totalVisto` se ignora.
 
+## Envío real por WhatsApp (feature 031)
+`EnviadorWhatsAppCloud` (Infrastructure, `IEnviadorWhatsApp`): plantillas de Meta `es_MX` `codigo_pedido` (código en `body` y botón `url` 0),
+`orden_lista` (nombre, número) y `pedido_cancelado` (número, motivo), con los textos limpiados (`LimpiadorParametrosPlantilla`; un motivo vacío tras limpiarlo va como «Sin detalle»). Sin `PhoneNumberId`
+o con fallo → `false` y log `Warning` (sucursal, teléfono enmascarado, plantilla, código de Meta).
+`MensajeroWhatsAppCloud` (Infrastructure, `IMensajeroWhatsApp`): respuestas del bot por la Cloud API con el JSON de
+`SerializadorMensajeWhatsApp`, sin buzón; no propaga errores (salvo cancelación pedida) y el log `Warning` lleva sucursal, teléfono
+enmascarado, tipo (`text`/`list`/`button`) y código de Meta.
+**`WHATSAPP_ACCESS_TOKEN`** (secreto, opcional): token de acceso de la Cloud API. Con valor se registran el enviador y el mensajero reales;
+sin él o vacío, los simulados (`EnviadorWhatsAppRegistro`, `MensajeroWhatsAppBuzon`). Se elige al arrancar. Guía: `docs/guias/whatsapp-meta.md`.
+**`PhoneNumberId`**: identificador que Meta asigna al número de WhatsApp de una sucursal; se captura al editarla y sin él no se envía nada.
+
 ## Código de confirmación / Modo de pruebas
 016. Código de confirmación (RF-01): 4 dígitos criptográficos (`CodigoVerificacion`); sólo su hash con sal vive en `VerificacionPedido` (vence a los
 10 min, nunca después de `Pedido.LimiteConfirmacion`). Se crea en la transacción del registro y se envía después, desde `Sucursal.WhatsApp`, con
-`MensajeCodigo.Texto(numero, restaurante, codigo)` = `Tu código para confirmar el pedido #{numero} en {Restaurante.Nombre} es {codigo}. Vence en 10 minutos.`
-`IEnviadorWhatsApp.EnviarAsync(numeroSucursal, telefonoCliente, texto) → bool` (Application; puede lanzar); `EnviadorWhatsAppRegistro` (Infrastructure,
-provisional hasta HT-WA): log `Information` con sucursal, teléfono enmascarado (`•••` + 4 últimos dígitos) y longitud del texto, nunca el texto ni el código (019), devuelve `true`; con `WHATSAPP_MODO_PRUEBAS` apagado el código no se puede leer en ningún sitio hasta HT-WA. `ServicioCodigoPedido` (`Features/Pedidos/Verificacion/`):
+el aviso `AvisoWhatsApp.CodigoPedido(codigo)`; texto simulado: `{codigo} es tu código de verificación. Este código caduca en 10 minutos.` (031).
+`IEnviadorWhatsApp.EnviarAsync(origen, telefonoCliente, aviso, ct) → bool` (Application; puede lanzar), con `OrigenWhatsApp(SucursalId, NumeroVisible, PhoneNumberId)` (`De(sucursal)`)
+y `AvisoWhatsApp` = `CodigoPedido` | `OrdenLista(nombre, numero)` | `PedidoCancelado(numero, motivo)` (`Features/WhatsApp/Avisos/`); `EnviadorWhatsAppRegistro` (Infrastructure,
+simulado, sin `WHATSAPP_ACCESS_TOKEN`): log `Information` con sucursal, teléfono enmascarado (`•••` + 4 últimos dígitos) y longitud del texto, nunca el texto ni el código (019), devuelve `true`; con `WHATSAPP_MODO_PRUEBAS` apagado y sin token el código no se puede leer en ningún sitio (con token llega al WhatsApp del cliente). `ServicioCodigoPedido` (`Features/Pedidos/Verificacion/`):
 `EnviarAsync(pedido, codigo, verificacion)` (excepción → `false`; log de error sin el código; anota `EnvioCodigo` y `RegistrarEnvio(exito)` en un
 guardado aparte; `ConflictoConcurrenciaException` → log y se ignora) y `ComprobarLimiteAsync(telefono, ahora)` (RF-11: `LimiteEnvios` = 5 envíos con
 éxito por teléfono y restaurante en `Ventana` = 60 min → `DemasiadasSolicitudesException` → 429 `Demasiadas solicitudes`,
@@ -408,7 +420,7 @@ fallo de una vuelta se registra y no lo detiene).
   exige `X-Hub-Signature-256` (HMAC-SHA256 con `WHATSAPP_APP_SECRET` sobre los bytes exactos, máx. 1 MB), guarda en la bandeja y responde 200 sin procesar.
   Sin las dos variables responde 404.
 - **Bandeja de entrada** (WhatsApp, 023): mensajes recibidos por el webhook (`Pendiente`/`Procesado`/`Fallido`), atendidos cada 2 s en orden por conversación.
-- **Buzón simulado** (WhatsApp, 023): mensajes salientes del bot guardados con el JSON de la Cloud API (24 h). Se consulta con
+- **Buzón simulado** (WhatsApp, 023): mensajes salientes del bot guardados con el JSON de la Cloud API (24 h); sólo sin `WHATSAPP_ACCESS_TOKEN` (031). Se consulta con
   `GET /api/pruebas/whatsapp/mensajes?telefono=` sólo con `WHATSAPP_MODO_PRUEBAS=true`.
 - **Conversación** (WhatsApp, 023): contexto de un cliente con una sucursal, vigente < 30 min desde su última actividad.
 - **Baja de avisos** (WhatsApp, 023): el cliente que escribe `BAJA` deja de recibir avisos de la sucursal hasta que haga otro pedido.

@@ -25,6 +25,8 @@ public sealed class SaludConPostgresTests(PostgresFixture postgres)
             ["APPLY_MIGRATIONS"] = "true",
             ["ADMIN_USERNAME"] = "admin",
             ["ADMIN_PASSWORD"] = "Contrasena-de-prueba-1",
+            // Explícita (031/RNF-04): un token exportado en la máquina nunca debe encender el envío real en las pruebas.
+            ["WHATSAPP_ACCESS_TOKEN"] = null,
         };
 
         protected override IHost CreateHost(IHostBuilder builder)

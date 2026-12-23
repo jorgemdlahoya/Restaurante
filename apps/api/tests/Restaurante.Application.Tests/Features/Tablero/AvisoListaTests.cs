@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Restaurante.Application.Abstracciones;
 using Restaurante.Application.Features.Tablero.Acciones;
+using Restaurante.Application.Features.WhatsApp.Avisos;
 using Restaurante.Application.Tests.Comun;
 using Restaurante.Application.Tests.Dobles;
 using Restaurante.Domain.Pedidos;
@@ -67,6 +68,44 @@ public sealed class AvisoListaTests
         var mensaje = Assert.Single(_enviador.Mensajes);
         Assert.Equal((WhatsAppSucursal, TelefonoCliente, TextoEsperado), mensaje);
         Assert.False(pedido.AvisoListaFallido);
+    }
+
+    [Fact(DisplayName = "031/RF-02: el aviso de orden lista es OrdenLista(nombre, número) con el origen de la sucursal")]
+    public async Task Marcar_lista_envia_el_aviso_tipado()
+    {
+        var pedido = Sembrar(EstadoPedido.EnPreparacion);
+
+        await Lista(pedido.Id);
+
+        var (origen, telefono, aviso) = Assert.Single(_enviador.Avisos);
+        Assert.Equal(new OrigenWhatsApp(_sucursalId, WhatsAppSucursal, null), origen);
+        Assert.Equal(TelefonoCliente, telefono);
+        Assert.Equal(new AvisoWhatsApp.OrdenLista("Ana", 7), aviso);
+    }
+
+    [Fact(DisplayName = "031/RF-02: el origen lleva el PhoneNumberId de la sucursal")]
+    public async Task El_origen_lleva_el_phone_number_id_de_la_sucursal()
+    {
+        var sucursal = SucursalesDePrueba.Crear(
+            _restauranteId, "norte", "Norte", "NOR", "+525588880000", "109876543210987");
+        _sucursales.Sucursales.Add(sucursal);
+        var pedido = Sembrar(EstadoPedido.EnPreparacion, sucursalId: sucursal.Id);
+
+        await Lista(pedido.Id);
+
+        var (origen, _, _) = Assert.Single(_enviador.Avisos);
+        Assert.Equal(new OrigenWhatsApp(sucursal.Id, "+525588880000", "109876543210987"), origen);
+    }
+
+    [Fact(DisplayName = "031/RF-07: con baja de avisos, marcar lista no llama al enviador")]
+    public async Task Con_baja_de_avisos_no_se_llama_al_enviador()
+    {
+        var pedido = Sembrar(EstadoPedido.EnPreparacion);
+        await _bajas.DarDeBajaAsync(_restauranteId, _sucursalId, TelefonoCliente, Creado, CancellationToken.None);
+
+        await Lista(pedido.Id);
+
+        Assert.Empty(_enviador.Avisos);
     }
 
     [Fact(DisplayName = "020/RF-02: un pedido ya ListaParaEntrega no envía nada")]
@@ -385,7 +424,7 @@ public sealed class AvisoListaTests
 
         public int AvisosAlEnviar { get; private set; }
 
-        public Task<bool> EnviarAsync(string numeroSucursal, string telefonoCliente, string texto, CancellationToken ct)
+        public Task<bool> EnviarAsync(OrigenWhatsApp origen, string telefonoCliente, AvisoWhatsApp aviso, CancellationToken ct)
         {
             Llamado = true;
             GuardadosAlEnviar = repo.Guardados;

@@ -60,7 +60,7 @@ public partial class ReenviarCodigoPedidoTests
 
     private ReenviarCodigoPedidoHandler Handler(bool modoPruebas = false) =>
         new(_pedidos, _verificaciones,
-            new ServicioCodigoPedido(_whatsApp, _verificaciones, _sucursales, _restaurantes, _reloj, _log),
+            new ServicioCodigoPedido(_whatsApp, _verificaciones, _sucursales, _reloj, _log),
             _reloj, new OpcionesVerificacion(modoPruebas));
 
     private Task<CodigoReenviadoDto> ReenviarAsync(bool modoPruebas = false, Guid? pedidoId = null) =>
@@ -74,7 +74,7 @@ public partial class ReenviarCodigoPedidoTests
 
     private string UltimoCodigoEnviado() => RegexCodigo().Match(_whatsApp.Mensajes[^1].Texto).Groups[1].Value;
 
-    [GeneratedRegex(@" es (\d{4})\. ")]
+    [GeneratedRegex(@"^(\d{4}) es tu código")]
     private static partial Regex RegexCodigo();
 
     private static void ForzarEstado(Pedido pedido, EstadoPedido estado) =>
@@ -98,7 +98,7 @@ public partial class ReenviarCodigoPedidoTests
         var mensaje = Assert.Single(_whatsApp.Mensajes);
         Assert.Equal(("+525511111111", Telefono), (mensaje.NumeroSucursal, mensaje.TelefonoCliente));
         var nuevo = UltimoCodigoEnviado();
-        Assert.Equal($"Tu código para confirmar el pedido #7 en Resto A es {nuevo}. Vence en 10 minutos.", mensaje.Texto);
+        Assert.Equal($"{nuevo} es tu código de verificación. Este código caduca en 10 minutos.", mensaje.Texto);
         var envio = Assert.Single(_almacen.Envios);
         Assert.True(envio.Exito);
 

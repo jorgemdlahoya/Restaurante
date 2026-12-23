@@ -1,6 +1,6 @@
 # Backlog — Plataforma de Menú y Pedidos
 
-> **Última actualización:** 2026-12-22
+> **Última actualización:** 2026-12-24
 > **Estimación:** Story Points (Fibonacci: 1, 2, 3, 5, 8, 13)
 > **Priorización:** MoSCoW (Must / Should / Could / Won't)
 > **Estados:** ⬜ Pendiente · 🔄 En progreso · 👀 En revisión · ✅ Hecho · ⛔ Bloqueado
@@ -50,7 +50,7 @@
 | WEB-00 | Directorio de Sucursales Activas | E3 | Must | 3 | SUC-01 | 2 | ✅ | 008 |
 | HU-4 | Grupos de Modificadores reutilizables | E1 | Must | 8 | HU-2, HU-3 | 3 | ✅ | 009 |
 | HU-6 | Marcar Platillo/Variante como Agotado por sucursal | E1 | Must | 3 | HU-2, HU-3, AUTH-01 | 3 | ✅ | 010 |
-| HT-WA | Integración base WhatsApp Business | E2 | Must | 8 | SUC-01 | 3 | 🔄 | 023 (recepción: webhook, firma, ruteo, sesión); 016/019 (enviador simulado). **Falta:** envío real por la Cloud API, números por sucursal y plantillas aprobadas por Meta |
+| HT-WA | Integración base WhatsApp Business | E2 | Must | 8 | SUC-01 | 3 | ✅ | 023 (recepción), 031 (envío real por la Cloud API, se enciende con `WHATSAPP_ACCESS_TOKEN`). **Pendiente operativo:** trámite con Meta, números por sucursal, plantillas aprobadas y prueba real (`docs/guias/whatsapp-meta.md`) |
 | HU-5 | Opciones de Modificadores y Costos Extra | E1 | Must | 5 | HU-4 | 4 | ✅ | 011 |
 | US-01 | Consultar el Menú por WhatsApp | E2 | Must | 8 | HT-WA, HU-3, HU-6 | 4 | ✅ | 023 |
 | WEB-05 | Tablero de Caja y Cocina en tiempo real | E3 | Must | 8 | AUTH-01 | 4 | ✅ | 017 |
@@ -62,8 +62,8 @@
 | WEB-01b | Variantes y modificadores en la web | E3 | Must | 8 | WEB-01, HU-5 | 6 | ✅ | 013 |
 | PRN-01 | Generación del Formato de Ticket | E4 | Must | 5 | HT-PRN | 6 | ✅ | 022 |
 | WEB-02 | Captura de Datos, Consentimiento y Registro | E3 | Must | 8 | WEB-01b | 7 | ✅ | 014 (aviso de privacidad), 015 |
-| WEB-03 | Validación de Código por WhatsApp | E3 | Must | 8 | WEB-02, HT-WA, WEB-05 | 7 | ✅ | 016 (envío simulado hasta HT-WA) |
-| WEB-04 | Notificación de Orden Lista para Entrega | E3 | Must | 5 | WEB-05, HT-WA | 7 | ✅ | 019, 020 (envío simulado hasta HT-WA) |
+| WEB-03 | Validación de Código por WhatsApp | E3 | Must | 8 | WEB-02, HT-WA, WEB-05 | 7 | ✅ | 016 (envío real desde 031) |
+| WEB-04 | Notificación de Orden Lista para Entrega | E3 | Must | 5 | WEB-05, HT-WA | 7 | ✅ | 019, 020 (envío real desde 031) |
 | WEB-06 | Cancelación de Pedidos | E3 | Must | 3 | WEB-05, HT-WA | 8 | ✅ | 018 |
 | PRN-03a | App Android: impresora Bluetooth e impresión | E4 | Must | 8 | PRN-01 | 8 | ✅ | 028 |
 | PRN-03b | App Android: segundo plano, retención y alertas | E4 | Must | 8 | PRN-03a | 8 | ✅ | 029 |
@@ -399,7 +399,7 @@ El sistema es **multi-sucursal**: toda la información operativa se diferencia p
 
 ## E2 · Pedidos por Chatbot de WhatsApp
 
-### HT-WA · Integración base WhatsApp Business — 8 SP · Must · 🔄 (falta el envío real por la Cloud API)
+### HT-WA · Integración base WhatsApp Business — 8 SP · Must · ✅
 *Habilitador técnico, compartido con E3.*
 
 - [ ] **Una sola cuenta de WhatsApp Business (WABA)** en la Cloud API para todo el negocio (P-40 ✅), con **un número por sucursal** (registro, verificación y nombre visible aprobado por Meta para cada uno) y un número de pruebas.
