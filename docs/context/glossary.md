@@ -77,6 +77,9 @@
   terminó. Vuelve a iniciar sesión." hasta el siguiente inicio (004/RF-23).
 - **MENSAJE_SIN_SUCURSALES** (frontend): "No tienes sucursales activas. Habla con tu administrador." en el login (403
   `Sin sucursales activas`, 004/RF-24) y en el inicio si `mi-sesion` no trae sucursales (004/RF-27).
+- **Menú lateral** (frontend, feature 032): panel izquierdo del portal del restaurante (`MenuLateral`) que se abre con el botón
+  «Abrir menú» del encabezado y lista «Inicio» y las secciones que permite el rol (`seccionesRestaurante.ts`: `seccionesVisibles`,
+  `seccionActual`). Sustituye a los botones de secciones del inicio.
 - **MENSAJE_SIN_PERMISO** (frontend): "No tienes permiso para esta acción." ante un 403 en la gestión de usuarios; un
   409 al cambiar el estado muestra el detalle de la API.
 - **ROLES_GESTION_USUARIOS / NOMBRES_ROL** (frontend): roles que abren `/r/{slug}/usuarios` (los dos administradores;

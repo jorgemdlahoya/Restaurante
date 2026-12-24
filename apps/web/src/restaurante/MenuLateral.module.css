@@ -46,7 +46,8 @@
 
 @keyframes entrar {
   from {
-    transform: translateX(-100%);
+    /* Un recorte, no un desplazamiento: el panel entra sin cambiar de sitio. */
+    clip-path: inset(0 100% 0 0);
   }
 }
 

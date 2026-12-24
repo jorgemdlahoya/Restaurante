@@ -113,6 +113,23 @@ describe('MenuLateral', () => {
     expect(screen.getByRole('button', { name: 'Cerrar menú' })).toHaveFocus();
   });
 
+  it('032/RF-07: Tab en la última opción vuelve a «Cerrar menú» y Mayús+Tab en «Cerrar menú» va a la última', () => {
+    montar();
+    const panel = abrir();
+    const cerrarMenu = within(panel).getByRole('button', { name: 'Cerrar menú' });
+    const caja = within(panel).getByRole('link', { name: 'Caja' });
+
+    fireEvent.keyDown(cerrarMenu, { key: 'Tab', shiftKey: true });
+    expect(caja).toHaveFocus();
+    fireEvent.keyDown(caja, { key: 'Tab' });
+    expect(cerrarMenu).toHaveFocus();
+  });
+
+  it('032/RF-02: el panel se monta en el cuerpo del documento, fuera del encabezado que contiene el botón', () => {
+    montar();
+    expect(dialogo().parentElement).toBe(document.body);
+  });
+
   it('032/RF-05: al cambiar de ruta con el panel abierto (Atrás), el panel queda cerrado', async () => {
     const enrutador = montar();
     await act(() => enrutador.navigate('/r/la-esquina/tablero/caja'));

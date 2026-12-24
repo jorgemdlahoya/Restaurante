@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router';
 import type { Rol } from '../api/auth';
 import estilos from './MenuLateral.module.css';
@@ -32,6 +33,22 @@ export function MenuLateral({ slug, nombreRestaurante, rol }: Props) {
     abrirRef.current?.focus();
   }
 
+  // RF-07: `showModal()` deja salir el foco hacia el navegador al final del panel; Tab da la vuelta dentro.
+  function atraparFoco(e: KeyboardEvent<HTMLDialogElement>) {
+    if (e.key !== 'Tab') return;
+    const enfocables = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('a[href], button'));
+    const primero = enfocables[0];
+    const ultimo = enfocables[enfocables.length - 1];
+    if (!primero || !ultimo) return;
+    if (e.shiftKey && document.activeElement === primero) {
+      e.preventDefault();
+      ultimo.focus();
+    } else if (!e.shiftKey && document.activeElement === ultimo) {
+      e.preventDefault();
+      primero.focus();
+    }
+  }
+
   function enlace({ nombre, ruta }: SeccionRestaurante) {
     return (
       <Link
@@ -61,11 +78,14 @@ export function MenuLateral({ slug, nombreRestaurante, rol }: Props) {
           <path d="M3 6h18M3 12h18M3 18h18" />
         </svg>
       </button>
+      {/* Fuera del encabezado: el panel ocupa toda la altura y su nombre no se confunde con el de la marca. */}
+      {createPortal(
       <dialog
         ref={dialogoRef}
         className={estilos.panel}
         aria-label="Menú"
         onClose={alCerrarse}
+        onKeyDown={atraparFoco}
         onCancel={(e) => {
           e.preventDefault();
           cerrar();
@@ -88,7 +108,9 @@ export function MenuLateral({ slug, nombreRestaurante, rol }: Props) {
             {seccionesVisibles(rol).map(enlace)}
           </nav>
         </div>
-      </dialog>
+      </dialog>,
+        document.body,
+      )}
     </>
   );
 }

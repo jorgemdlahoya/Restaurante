@@ -516,7 +516,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   `FormularioCategoria` (alta/edición con errores por campo; un error sin campo conocido se muestra como aviso
   general), `VistaPreviaWhatsApp`, `api.ts` (`claveCategorias`, tamaño de página 20), `tituloWhatsApp.ts`
   (`LIMITE_TITULO_WHATSAPP`, espejo de `Domain.Menu.TituloWhatsApp`) y `mensajeError.ts` (403 → "No tienes permiso
-  para esta acción."). `InicioRestaurante` enlaza a la página con el enlace "Menú".
+  para esta acción."). El menú lateral (`MenuLateral`, feature 032) enlaza a la página con la opción "Menú".
   Platillos (feature 006): cada fila de categorías tiene la acción "Platillos", que abre `PlatillosPagina`
   (`/r/{slug}/menu/categorias/{categoriaId}/platillos`, sólo `administrador_general`; título "Platillos de
   {categoría}" con `obtenerCategoria`, aviso y "Nuevo platillo" deshabilitado si la categoría está inactiva, lista
@@ -528,7 +528,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   (`$1,234.50`), aviso si no hay variantes activas, "Platillo no encontrado" ante 404), `FormularioVariante`
   (contador N/24, precio validado con `leerPrecio`), `apiVariantes.ts` (`claveVariantes`) y `precio.ts`. El alta de
   platillo pide "Precio" para la variante "Regular".
-  Modificadores (feature 009): `InicioRestaurante` enlaza con "Modificadores" (sólo `administrador_general`) a
+  Modificadores (feature 009): el menú lateral enlaza con "Modificadores" (sólo `administrador_general`) a
   `GruposModificadoresPagina` (`/r/{slug}/menu/modificadores`; título "Grupos de modificadores", tabla con Nombre,
   Regla, Tipo, Platillos y Estado, aviso sin grupos, activar/desactivar y eliminar con confirmación; el 409 de un
   grupo en uso se muestra como aviso general), `FormularioGrupo` (contador N/24, mínimo y máximo validados en el
@@ -602,11 +602,11 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
   respuesta del PUT a la caché con `setQueryData`; un error se muestra como aviso y el estado no cambia) y
   `buscarPlatillos.ts` (`normalizar` sin mayúsculas ni acentos, `filtrarPorNombre` para "Buscar platillo", con el
   aviso "Ningún platillo coincide con la búsqueda.").
-  `InicioRestaurante` muestra "Agotados" a los cuatro roles de restaurante.
+  El menú lateral muestra "Agotados" a los cuatro roles de restaurante.
 - `src/rutas/`: `RutaProtegida.tsx` (exige rol y, en restaurante, el `slug`; si no, redirige al login).
 - `src/restaurante/`: `DisenoRestaurante` (layout de `/r/:slug`: carga la identidad con `api.ts`, aplica el
   tema con `ProveedorTema` y muestra `RestauranteNoDisponible` ante 404), `LoginRestaurante`,
-  `InicioRestaurante`, `EncabezadoMarca`.
+  `InicioRestaurante`, `EncabezadoMarca` (prop `menu`), `MarcoRestaurante`, `MenuLateral` y `seccionesRestaurante` (feature 032).
 - `src/plataforma/`: `LoginPlataforma`, `RestaurantesPagina` (lista, activar/desactivar con
   `DialogoConfirmacion`), `FormularioRestaurante` (alta/edición con logo), `VistaPreviaPaleta` y `api.ts`.
 - `src/componentes/`: piezas compartidas (`FormularioLogin`, `PaginaNoEncontrada`).
@@ -683,7 +683,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 ## Pantallas de Cocina y Caja (feature 017, T-08 y T-09)
 
 - Rutas `/r/{slug}/tablero/cocina` (`TableroCocinaPagina`, `ROLES_COCINA`: administradores y cocinero) y `/r/{slug}/tablero/caja`
-  (`TableroCajaPagina`, `ROLES_CAJA`: administradores y cajero); `InicioRestaurante` enlaza "Cocina" y "Caja" según esos roles (RF-23).
+  (`TableroCajaPagina`, `ROLES_CAJA`: administradores y cajero); el menú lateral enlaza "Cocina" y "Caja" según esos roles (RF-23).
 - `VistaTablero`: parte común de las dos vistas. `useSucursalTablero` elige la sucursal (el general, todas las activas; el resto, las de
   `mi-sesion`) y la recuerda en `sessionStorage` `tablero.sucursal.{slug}`; `SelectorSucursalTablero` sólo aparece con más de una. La vista de
   la sucursal se monta con `key` = sucursal, así que cambiarla cierra la conexión anterior. Abre `useTiempoRealTablero` y `useAlertaSonora`
@@ -814,7 +814,7 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 ## Pantalla de impresoras (feature 021, T-08)
 
 - Ruta `/r/{slug}/impresoras` (`apps/web/src/App.tsx`) → `apps/web/src/impresoras/ImpresorasPagina` bajo `RutaProtegida` con `ROLES_IMPRESORAS`
-  (`administrador_general` y `administrador_sucursal`); `InicioRestaurante` enlaza "Impresoras" según esos roles.
+  (`administrador_general` y `administrador_sucursal`); el menú lateral enlaza "Impresoras" según esos roles.
 - `ImpresorasPagina`: lista de la sucursal elegida (ancho y estaciones), alta/edición con `FormularioImpresora` (58/80 mm; Mostrador y Cocina marcadas;
   409 junto al nombre y 400 por campo) y confirmaciones de `Regenerar código` y `Dar de baja` (`textoRegenerar`, `textoBaja`). `DialogoCodigo` muestra el
   código una sola vez con `AVISO_CODIGO` y `Copiar`; al cerrarlo se limpia el estado local y se reinician las mutaciones para que el código no quede en la
@@ -954,3 +954,17 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 - Con la Cloud API enviar no guarda nada: `AtenderMensajeWhatsAppHandler` confirma el estado en su guardado final (el buzón, en cada envío).
 - Configuración: `.env.example`, `docker-compose.yml` (`${WHATSAPP_ACCESS_TOKEN:-}`); trámite con Meta en `docs/guias/whatsapp-meta.md`.
 - Pruebas de la selección: `Restaurante.Infrastructure.Tests/WhatsApp/SeleccionEnviadorWhatsAppTests` y `ConfiguracionEntornoTests`.
+
+## Menú lateral del portal del restaurante (feature 032)
+
+- `apps/web/src/restaurante/seccionesRestaurante.ts`: lista única y ordenada de secciones (Sucursales, Menú, Modificadores, Agotados,
+  Cocina, Caja, Impresoras, Usuarios) con su ruta, sus roles (`ROLES_COCINA`, `ROLES_CAJA`, `ROLES_IMPRESORAS`, leídos al llamar) y sus
+  patrones de ruta; `seccionesVisibles(rol)`, `seccionActual(rutaRelativa)` y `rutaRelativa(pathname)`.
+- `apps/web/src/restaurante/MenuLateral.tsx`: botón «Abrir menú» y `<dialog aria-label="Menú">` abierto con `showModal()` (el navegador
+  atrapa el foco); «Cerrar menú», Esc, el clic en el fondo, elegir una opción o cambiar de ruta lo cierran y el foco vuelve al botón. La
+  sección actual lleva `aria-current="page"`.
+- `MarcoRestaurante` lo pasa, con sesión, a `EncabezadoMarca` (prop `menu`, antes del logo), así que aparece en todas las pantallas con
+  sesión. `InicioRestaurante` ya no tiene botones de secciones: muestra «Abre el menú para ver las secciones.».
+- Pruebas: Vitest en `seccionesRestaurante.test.ts`, `MenuLateral.test.tsx`, `MarcoRestaurante.test.tsx` e `InicioRestaurante.test.tsx`
+  (`src/pruebas/setup.ts` suple `showModal`/`close` en jsdom); Playwright en `e2e/menuLateral.spec.ts`, con `e2e/navegacion.ts`
+  (`abrirMenu`, `abrirSeccion`) para navegar en las demás suites.

@@ -9,12 +9,15 @@ type Props = {
   onCerrarSesion(): void;
   /** Contenido opcional junto al usuario (p. ej. el selector de sucursal). */
   extra?: ReactNode;
+  /** Botón del menú lateral (032), a la izquierda del logo. */
+  menu?: ReactNode;
 };
 
-export function EncabezadoMarca({ identidad, nombreUsuario, onCerrarSesion, extra }: Props) {
+export function EncabezadoMarca({ identidad, nombreUsuario, onCerrarSesion, extra, menu }: Props) {
   return (
     <header className={estilos.encabezado}>
       <div className={estilos.marca}>
+        {menu}
         {identidad.logoUrl && (
           <img className={estilos.logo} src={urlApi(identidad.logoUrl)} alt={`Logo de ${identidad.nombre}`} />
         )}
