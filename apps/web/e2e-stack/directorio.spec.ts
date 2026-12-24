@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 
 async function crearSucursal(page: Page, nombre: string, slugSucursal: string, whatsApp: string, prefijo: string) {
   await page.getByRole('button', { name: 'Nueva sucursal' }).click();
@@ -52,7 +53,7 @@ test('008/RF-05: la portada pública muestra sólo las sucursales activas', asyn
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/inicio$`));
 
-  await page.getByRole('link', { name: 'Sucursales' }).first().click();
+  await abrirSeccion(page, 'Sucursales');
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/sucursales$`));
 
   // Crea Centro y Norte y desactiva Norte.

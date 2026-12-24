@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 
 // Flujo real de la feature 010 contra el sistema levantado con `docker compose up`:
 // el administrador general agota un platillo en Centro y un cocinero asignado sólo a Norte,
@@ -57,7 +58,7 @@ test('010/RF-02: agotar un platillo en una sucursal no lo agota en otra', async 
     await page.getByLabel('Contraseña', { exact: true }).fill(admin.clave);
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
     await expect(page).toHaveURL(new RegExp(`/r/${slug}/inicio$`));
-    await page.getByRole('link', { name: 'Sucursales' }).first().click();
+    await abrirSeccion(page, 'Sucursales');
     await expect(page).toHaveURL(new RegExp(`/r/${slug}/sucursales$`));
     const sucursales = [
       { nombre: 'Centro', slug: 'centro', whatsApp: whatsAppCentro, prefijo: 'A' },
@@ -106,7 +107,7 @@ test('010/RF-02: agotar un platillo en una sucursal no lo agota en otra', async 
 
     // En Agotados, con Centro, el administrador pulsa Agotado en el platillo.
     await page.goto(`/r/${slug}/inicio`);
-    await page.getByRole('link', { name: 'Agotados' }).first().click();
+    await abrirSeccion(page, 'Agotados');
     await expect(page).toHaveURL(new RegExp(`/r/${slug}/disponibilidad$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Agotados' })).toBeVisible();
     await page.getByLabel('Sucursal').selectOption({ label: 'Centro' });
@@ -125,7 +126,7 @@ test('010/RF-02: agotar un platillo en una sucursal no lo agota en otra', async 
     await paginaCocinero.getByLabel('Contraseña', { exact: true }).fill(cocinero.clave);
     await paginaCocinero.getByRole('button', { name: 'Iniciar sesión' }).click();
     await expect(paginaCocinero).toHaveURL(new RegExp(`/r/${slug}/inicio$`));
-    await paginaCocinero.getByRole('link', { name: 'Agotados' }).first().click();
+    await abrirSeccion(paginaCocinero, 'Agotados');
     await expect(paginaCocinero).toHaveURL(new RegExp(`/r/${slug}/disponibilidad$`));
     await expect(paginaCocinero.getByRole('heading', { level: 1, name: 'Agotados' })).toBeVisible();
     await expect(paginaCocinero.getByText('Sucursal: Norte')).toBeVisible();

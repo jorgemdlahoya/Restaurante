@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 
 // Flujo real de la feature 011 contra el sistema levantado con `docker compose up`:
 // el administrador general crea un grupo de modificadores sin opciones (incompleto), le agrega
@@ -44,7 +45,7 @@ test('011/RF-14: un grupo pasa de incompleto a completo al agregarle opciones', 
   await page.getByLabel('Contraseña').fill(clave);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/inicio$`));
-  await page.getByRole('link', { name: 'Modificadores' }).click();
+  await abrirSeccion(page, 'Modificadores');
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/menu/modificadores$`));
   await expect(page.getByRole('heading', { level: 1, name: 'Grupos de modificadores' })).toBeVisible();
 

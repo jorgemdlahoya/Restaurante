@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 
 // Arranque compartido por las pruebas de pedido web contra el sistema levantado (015, 016): la plataforma crea un
 // restaurante con su administrador, éste crea la sucursal `Centro` abierta y el cliente registra un pedido.
@@ -75,7 +76,7 @@ export async function crearRestauranteConSucursalAbierta(page: Page, prefijo: st
   await page.getByLabel('Contraseña', { exact: true }).fill(clave);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/inicio$`));
-  await page.getByRole('link', { name: 'Sucursales' }).first().click();
+  await abrirSeccion(page, 'Sucursales');
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/sucursales$`));
 
   await page.getByRole('button', { name: 'Nueva sucursal' }).click();
