@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { abrirMenu, abrirSeccion } from './navegacion';
 import { simularIdentidad, simularLoginRestaurante } from './apiSimulada';
 import { impresora, simularImpresoras } from './apiSimuladaImpresoras';
 import { simularSucursales, sucursal } from './apiSimuladaSucursales';
@@ -32,7 +33,7 @@ test('021/RF-09: el administrador agrega una impresora, ve el código una sola v
   });
   await entrar(page, 'administrador_sucursal', [{ slug: 'centro', nombre: 'Centro' }]);
 
-  await page.getByRole('link', { name: 'Impresoras' }).click();
+  await abrirSeccion(page, 'Impresoras');
 
   await expect(page).toHaveURL(/\/r\/la-esquina\/impresoras$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Impresoras' })).toBeVisible();
@@ -142,6 +143,7 @@ test('021/RF-09: dar de baja pide confirmación y la quita de la lista', async (
 test('021/RF-09: el cajero no ve el enlace "Impresoras" en Inicio', async ({ page }) => {
   await entrar(page, 'cajero', [{ slug: 'centro', nombre: 'Centro' }]);
 
-  await expect(page.getByRole('link', { name: 'Agotados' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Impresoras' })).toHaveCount(0);
+  const menu = await abrirMenu(page);
+  await expect(menu.getByRole('link', { name: 'Agotados' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Impresoras' })).toHaveCount(0);
 });

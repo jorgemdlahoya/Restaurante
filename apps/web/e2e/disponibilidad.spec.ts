@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 import { simularIdentidad, simularLoginRestaurante } from './apiSimulada';
 import {
   platilloDisponible,
@@ -68,7 +69,7 @@ test('010/RF-09: el inicio enlaza a Agotados y el general elige entre todas las 
   await simularDisponibilidad(page, 'la-esquina', { centro: menuCentro(), norte: menuNorte() });
   await entrar(page, 'administrador_general');
 
-  await page.getByRole('link', { name: 'Agotados' }).click();
+  await abrirSeccion(page, 'Agotados');
 
   await expect(page).toHaveURL(/\/r\/la-esquina\/disponibilidad$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Agotados' })).toBeVisible();
@@ -85,7 +86,7 @@ test('010/RF-09: con una sola sucursal se muestra su nombre sin selector', async
   await simularDisponibilidad(page, 'la-esquina', { centro: menuCentro() });
   await entrar(page, 'cocinero', [{ slug: 'centro', nombre: 'Centro' }]);
 
-  await page.getByRole('link', { name: 'Agotados' }).click();
+  await abrirSeccion(page, 'Agotados');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Agotados' })).toBeVisible();
   await expect(page.getByLabel('Sucursal')).toHaveCount(0);
@@ -124,7 +125,7 @@ test('010/RF-13: el cajero ve los estados sin botones y el aviso', async ({ page
   await simularDisponibilidad(page, 'la-esquina', { centro: menuCentro() });
   await entrar(page, 'cajero', [{ slug: 'centro', nombre: 'Centro' }]);
 
-  await page.getByRole('link', { name: 'Agotados' }).click();
+  await abrirSeccion(page, 'Agotados');
 
   await expect(page.getByText('Sólo el administrador o la cocina pueden cambiar la disponibilidad.')).toBeVisible();
   await expect(fila(page, 'Pozole verde')).toContainText('Agotado');

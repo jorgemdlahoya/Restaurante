@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { abrirMenu, abrirSeccion } from './navegacion';
 import { simularIdentidad, simularLoginRestaurante } from './apiSimulada';
 import {
   CENTRO_ASIGNADA,
@@ -44,7 +45,7 @@ test('004/RF-18: el administrador general crea un cajero con dos sucursales y lo
   const api = await simularUsuarios(page, 'la-esquina', [JEFA, MARIA], CATALOGO);
   await entrar(page, 'administrador_general');
 
-  await page.getByRole('link', { name: 'Usuarios' }).click();
+  await abrirSeccion(page, 'Usuarios');
   await expect(page).toHaveURL(/\/r\/la-esquina\/usuarios$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Usuarios' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Sucursales' })).toBeVisible();
@@ -146,11 +147,12 @@ test('004/RF-22: el inicio muestra Usuarios a los administradores y un cajero qu
 }) => {
   await simularUsuarios(page, 'la-esquina', [MARIA], CATALOGO);
   await entrar(page, 'administrador_sucursal', [CENTRO_ASIGNADA]);
-  await expect(page.getByRole('link', { name: 'Usuarios' })).toBeVisible();
+  await expect((await abrirMenu(page)).getByRole('link', { name: 'Usuarios', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
 
   await entrar(page, 'cajero', [CENTRO_ASIGNADA]);
-  await expect(page.getByRole('link', { name: 'Usuarios' })).toHaveCount(0);
+  await expect((await abrirMenu(page)).getByRole('link', { name: 'Usuarios' })).toHaveCount(0);
   await page.goto('/r/la-esquina/usuarios');
   await expect(page).toHaveURL(/\/r\/la-esquina\/inicio$/);
 });

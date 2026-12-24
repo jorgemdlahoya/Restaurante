@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { abrirMenu, abrirSeccion } from './navegacion';
 import { simularIdentidad, simularLoginRestaurante } from './apiSimulada';
 import { categoria, simularCategorias, variasCategorias } from './apiSimuladaCategorias';
 import { simularSucursales, sucursal } from './apiSimuladaSucursales';
@@ -175,7 +176,7 @@ test('005/RF-14: el administrador general ve el enlace Menú en el inicio', asyn
   await simularCategorias(page, 'la-esquina', [BEBIDAS]);
   await entrar(page);
 
-  await page.getByRole('link', { name: 'Menú' }).click();
+  await abrirSeccion(page, 'Menú');
 
   await expect(page).toHaveURL(/\/r\/la-esquina\/menu\/categorias$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Categorías' })).toBeVisible();
@@ -185,7 +186,7 @@ test('005/RF-14: otro rol que abre las categorías vuelve al inicio', async ({ p
   const api = await simularCategorias(page, 'la-esquina', [BEBIDAS]);
   await entrar(page, 'cajero');
 
-  await expect(page.getByRole('link', { name: 'Menú' })).toHaveCount(0);
+  await expect((await abrirMenu(page)).getByRole('link', { name: 'Menú' })).toHaveCount(0);
   await page.goto('/r/la-esquina/menu/categorias');
 
   await expect(page).toHaveURL(/\/r\/la-esquina\/inicio$/);

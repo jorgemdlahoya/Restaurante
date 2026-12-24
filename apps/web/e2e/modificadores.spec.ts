@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 import { simularIdentidad, simularLoginRestaurante } from './apiSimulada';
 import { categoria, simularCategorias } from './apiSimuladaCategorias';
 import {
@@ -53,7 +54,7 @@ test('009/RF-19: el inicio enlaza a Modificadores y la tabla muestra regla, tipo
   await simularGrupos(page, 'la-esquina', [PICOSO, GUISOS]);
   await entrar(page);
 
-  await page.getByRole('link', { name: 'Modificadores' }).click();
+  await abrirSeccion(page, 'Modificadores');
 
   await expect(page).toHaveURL(/\/r\/la-esquina\/menu\/modificadores$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Grupos de modificadores' })).toBeVisible();
