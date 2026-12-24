@@ -2,6 +2,8 @@ import type { Rol } from '../api/auth';
 import { ROLES_IMPRESORAS } from '../impresoras/ImpresorasPagina';
 import { ROLES_CAJA } from '../tablero/TableroCajaPagina';
 import { ROLES_COCINA } from '../tablero/TableroCocinaPagina';
+import { ROLES_GESTION_USUARIOS } from '../usuarios/UsuariosPagina';
+import { ROLES_RESTAURANTE } from './InicioRestaurante';
 
 export type SeccionRestaurante = { nombre: string; ruta: string };
 
@@ -38,7 +40,7 @@ const SECCIONES: Entrada[] = [
   {
     nombre: 'Agotados',
     ruta: 'disponibilidad',
-    roles: () => ['administrador_general', 'administrador_sucursal', 'cajero', 'cocinero'],
+    roles: () => ROLES_RESTAURANTE,
     patrones: [/^disponibilidad$/],
   },
   { nombre: 'Cocina', ruta: 'tablero/cocina', roles: () => ROLES_COCINA, patrones: [/^tablero\/cocina$/] },
@@ -47,7 +49,7 @@ const SECCIONES: Entrada[] = [
   {
     nombre: 'Usuarios',
     ruta: 'usuarios',
-    roles: () => ['administrador_general', 'administrador_sucursal'],
+    roles: () => ROLES_GESTION_USUARIOS,
     patrones: [/^usuarios$/],
   },
 ];
@@ -57,7 +59,8 @@ export function seccionesVisibles(rol: Rol): SeccionRestaurante[] {
 }
 
 export function seccionActual(rutaRelativa: string): string | null {
-  const ruta = rutaRelativa.replace(/\/+$/, '');
+  // React Router empareja sin distinguir mayúsculas; la sección marcada tiene que coincidir.
+  const ruta = rutaRelativa.replace(/\/+$/, '').toLowerCase();
   if (ruta === SECCION_INICIO.ruta) return SECCION_INICIO.nombre;
   return SECCIONES.find((s) => s.patrones.some((patron) => patron.test(ruta)))?.nombre ?? null;
 }

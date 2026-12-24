@@ -230,6 +230,15 @@ ante el 403 `Sin sucursales activas` (004/RF-24) y el inicio cuando `mi-sesion` 
 `NOMBRES_ROL` (`usuarios/api.ts`): nombre visible de cada rol de restaurante ("Administrador general",
 "Administrador de sucursal", "Cajero", "Cocinero").
 
+## seccionesRestaurante / SECCION_INICIO (frontend)
+
+`restaurante/seccionesRestaurante.ts`: secciones del menú lateral del portal (032). `SeccionRestaurante` es
+`{ nombre, ruta }`, con la ruta relativa a `/r/{slug}`; `SECCION_INICIO` es "Inicio" (`inicio`), visible para todo rol.
+`seccionesVisibles(rol)` devuelve, en orden, las que ese rol puede abrir: Sucursales, Menú y Modificadores
+(`administrador_general`), Agotados (`ROLES_RESTAURANTE`), Cocina (`ROLES_COCINA`), Caja (`ROLES_CAJA`), Impresoras
+(`ROLES_IMPRESORAS`) y Usuarios (`ROLES_GESTION_USUARIOS`). `seccionActual(rutaRelativa)` devuelve el nombre de la
+sección de la ruta, sin distinguir mayúsculas, o `null`; `rutaRelativa(pathname)` quita `/r/{slug}` y la barra final.
+
 ## LIMITE_TITULO_WHATSAPP (frontend)
 
 `LIMITE_TITULO_WHATSAPP` (`menu/tituloWhatsApp.ts`) = 24: largo máximo del título de una categoría en WhatsApp; espejo de

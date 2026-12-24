@@ -958,10 +958,10 @@ React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, l
 ## Menú lateral del portal del restaurante (feature 032)
 
 - `apps/web/src/restaurante/seccionesRestaurante.ts`: lista única y ordenada de secciones (Sucursales, Menú, Modificadores, Agotados,
-  Cocina, Caja, Impresoras, Usuarios) con su ruta, sus roles (`ROLES_COCINA`, `ROLES_CAJA`, `ROLES_IMPRESORAS`, leídos al llamar) y sus
+  Cocina, Caja, Impresoras, Usuarios) con su ruta, sus roles (`ROLES_RESTAURANTE`, `ROLES_COCINA`, `ROLES_CAJA`, `ROLES_IMPRESORAS`, `ROLES_GESTION_USUARIOS`, leídos al llamar) y sus
   patrones de ruta; `seccionesVisibles(rol)`, `seccionActual(rutaRelativa)` y `rutaRelativa(pathname)`.
-- `apps/web/src/restaurante/MenuLateral.tsx`: botón «Abrir menú» y `<dialog aria-label="Menú">` abierto con `showModal()` (el navegador
-  atrapa el foco); «Cerrar menú», Esc, el clic en el fondo, elegir una opción o cambiar de ruta lo cierran y el foco vuelve al botón. La
+- `apps/web/src/restaurante/MenuLateral.tsx`: botón «Abrir menú» y `<dialog aria-label="Menú">` abierto con `showModal()`, que deja inerte
+  el resto de la página; `atraparFoco` hace que Tab y Mayús+Tab den la vuelta dentro del panel. «Cerrar menú», Esc, el clic en el fondo, elegir una opción o cambiar de ruta lo cierran y el foco vuelve al botón. La
   sección actual lleva `aria-current="page"`.
 - `MarcoRestaurante` lo pasa, con sesión, a `EncabezadoMarca` (prop `menu`, antes del logo), así que aparece en todas las pantallas con
   sesión. `InicioRestaurante` ya no tiene botones de secciones: muestra «Abre el menú para ver las secciones.».

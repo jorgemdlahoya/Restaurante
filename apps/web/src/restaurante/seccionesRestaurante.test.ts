@@ -76,6 +76,13 @@ describe('secciones del portal', () => {
     },
   );
 
+  it('032/RF-04: seccionActual no distingue mayúsculas en la ruta', () => {
+    expect(seccionActual('Usuarios')).toBe('Usuarios');
+    expect(seccionActual('Menu/Platillos/abc/Variantes')).toBe('Menú');
+    expect(seccionActual('INICIO')).toBe('Inicio');
+    expect(seccionActual(rutaRelativa('/r/La-Esquina/Usuarios/'))).toBe('Usuarios');
+  });
+
   it.each([
     ['/r/La-Esquina/usuarios/', 'usuarios'],
     ['/R/la-esquina/menu/modificadores', 'menu/modificadores'],
