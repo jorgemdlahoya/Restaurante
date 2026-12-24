@@ -21,5 +21,9 @@
       "commit": "dfe4fd98d0efabfc7309f5c9dd45b25514a8b038"
     }
   },
-  "aceptadas": {}
+  "aceptadas": {
+    "HU-02": {
+      "fecha": "2026-12-24T22:07:23"
+    }
+  }
 }
