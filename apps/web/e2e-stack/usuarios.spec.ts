@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 
 // Flujo real de la feature 004 contra el sistema levantado con `docker compose up`:
 // el administrador general crea un cajero con dos sucursales (RF-01), el cajero entra y elige
@@ -74,7 +75,7 @@ async function prepararRestaurante(browser: Browser) {
   // El administrador general da de alta las sucursales Centro y Norte.
   await iniciarSesionRestaurante(page, admin.usuario, admin.clave);
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/inicio$`));
-  await page.getByRole('link', { name: 'Sucursales' }).first().click();
+  await abrirSeccion(page, 'Sucursales');
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/sucursales$`));
   await crearSucursal(page, 'Centro', 'centro', whatsAppCentro, 'A');
   await crearSucursal(page, 'Norte', 'norte', whatsAppNorte, 'B');

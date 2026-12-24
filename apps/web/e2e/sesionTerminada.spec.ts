@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 import { simularIdentidad, simularLoginRestaurante } from './apiSimulada';
 import { CENTRO_ASIGNADA, simularMiSesion, usuario } from './apiSimuladaUsuarios';
 
@@ -33,7 +34,7 @@ test('004/RF-23: una petición con 401 Sesión no válida lleva al login con el 
   await page.route('**/api/r/la-esquina/usuarios', sesionNoValida);
   await entrarComoGeneral(page);
 
-  await page.getByRole('link', { name: 'Usuarios' }).click();
+  await abrirSeccion(page, 'Usuarios');
 
   await expect(page).toHaveURL(/\/r\/la-esquina\/login$/);
   await expect(page.getByText(AVISO)).toBeVisible();

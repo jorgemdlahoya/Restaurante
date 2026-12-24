@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { abrirMenu, abrirSeccion } from './navegacion';
 import { simularIdentidad, simularLoginRestaurante } from './apiSimulada';
 import { pedidoCocina, simularTableroCocina, type PedidoTableroSimulado } from './apiSimuladaTablero';
 import { simularHub } from './hubSimulado';
@@ -215,13 +216,13 @@ test('017/RF-23: el inicio muestra Cocina al cocinero y no al cajero', async ({ 
   await simularHub(page, 'la-esquina', 'centro');
   await entrar(page, 'cocinero');
 
-  await page.getByRole('link', { name: 'Cocina', exact: true }).click();
+  await abrirSeccion(page, 'Cocina');
   await expect(page).toHaveURL(/\/r\/la-esquina\/tablero\/cocina$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Cocina' })).toBeVisible();
 
   const otra = await context.newPage();
   await entrar(otra, 'cajero');
-  await expect(otra.getByRole('link', { name: 'Cocina', exact: true })).toHaveCount(0);
+  await expect((await abrirMenu(otra)).getByRole('link', { name: 'Cocina', exact: true })).toHaveCount(0);
 });
 
 test('017/RNF-04: a 768 px las tarjetas y los botones caben sin desplazamiento horizontal y miden al menos 44 px', async ({ page }) => {

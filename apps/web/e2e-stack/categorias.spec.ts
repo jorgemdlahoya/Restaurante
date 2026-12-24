@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 
 // Flujo real de la feature 005 contra el sistema levantado con `docker compose up`:
 // el administrador general crea, reordena y elimina categorías y reutiliza el nombre eliminado.
@@ -52,7 +53,7 @@ test('005/RF-07: el administrador general crea, reordena y elimina categorías y
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/inicio$`));
 
-  await page.getByRole('link', { name: 'Menú' }).first().click();
+  await abrirSeccion(page, 'Menú');
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/menu/categorias$`));
 
   // Alta de Bebidas (orden 1) y Pozoles (orden 2).

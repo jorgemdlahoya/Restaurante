@@ -1,0 +1,14 @@
+{
+  "requerimiento.md": {
+    "sha256": "14f3fda910c044379e63998a750a89ad16af22cd30ab1bd94f44584971db0c84",
+    "fecha": "2026-12-24T20:08:04"
+  },
+  "diseno.md": {
+    "sha256": "6a733d3da96ef2fc793364a91aa2045f9f3cfddff5d7628917a450fb705ec743",
+    "fecha": "2026-12-24T20:08:04"
+  },
+  "tareas.md": {
+    "sha256": "03dabe099690940b4c54cbe8ceb964f01c9b0eb98617b78e7763ba9ff3f29279",
+    "fecha": "2026-12-24T20:11:17"
+  }
+}

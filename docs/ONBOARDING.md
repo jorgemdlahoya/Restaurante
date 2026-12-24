@@ -199,7 +199,7 @@ Las pruebas de Playwright (`npx playwright test`) arrancan solas el servidor de 
    horario abierto, categorías y platillos.
 3. Abre en dos pestañas `http://localhost:5173/r/<slug>/tablero/cocina` y `.../tablero/caja` (con una sola
    sucursal entran directo; con varias aparece el selector `Sucursal`). Cada pestaña mantiene su propia sesión
-   (`sessionStorage`): inicia sesión en ambas. También hay enlaces `Cocina` y `Caja` en el inicio.
+   (`sessionStorage`): inicia sesión en ambas. También están `Cocina` y `Caja` en el menú lateral (botón «Abrir menú» del encabezado).
 4. En una ventana sin sesión abre `http://localhost:5173/r/<slug>/s/<sucursal>`, arma un pedido, envíalo y
    confírmalo con el código que muestra la página. El pedido aparece solo en ambas pestañas.
 5. En Cocina pulsa `Iniciar preparación` y `Lista`; en Caja cobra con `Pagado` → `Sí, cobrado` y entrega con
@@ -232,7 +232,7 @@ Peticiones de ejemplo en `docs/context/http/tablero.http` y `docs/context/http/p
 Con el mismo entorno que el tablero (API con `WHATSAPP_MODO_PRUEBAS=true` y `npm run dev`); la app de impresión
 real vive aparte, así que el teléfono se simula con `docs/context/http/impresion.http`:
 
-1. Como administrador, abre `http://localhost:5173/r/<slug>/impresoras` (enlace `Impresoras` en el inicio),
+1. Como administrador, abre `http://localhost:5173/r/<slug>/impresoras` (opción `Impresoras` del menú lateral),
    pulsa `Agregar impresora`, escribe el nombre, elige `58 mm` u `80 mm` y las estaciones (`Mostrador` y `Cocina`
    vienen marcadas) y `Guardar`. El diálogo `Código de vinculación` muestra el código **una sola vez**: cópialo
    (`Copiar`) antes de `Listo`; si lo pierdes, usa `Regenerar código`.

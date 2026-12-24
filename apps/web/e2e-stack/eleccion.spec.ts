@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 
 // Flujo real de la feature 013 contra el sistema levantado con `docker compose up`:
 // el administrador arma un platillo con variantes y modificadores y el cliente lo configura
@@ -119,7 +120,7 @@ test('013/RF-10: el cliente configura un platillo y lo ve en Tu pedido', async (
   await page.getByLabel('Contraseña', { exact: true }).fill(clave);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/inicio$`));
-  await page.getByRole('link', { name: 'Sucursales' }).first().click();
+  await abrirSeccion(page, 'Sucursales');
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/sucursales$`));
 
   await page.getByRole('button', { name: 'Nueva sucursal' }).click();

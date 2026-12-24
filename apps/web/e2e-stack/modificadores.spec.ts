@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 
 // Flujo real de la feature 009 contra el sistema levantado con `docker compose up`:
 // el administrador general crea un grupo de modificadores, lo vincula a un platillo,
@@ -44,7 +45,7 @@ test('009/RF-10: un grupo vinculado a un platillo se ve en el platillo y bloquea
   await page.getByLabel('Contraseña').fill(clave);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/inicio$`));
-  await page.getByRole('link', { name: 'Menú' }).first().click();
+  await abrirSeccion(page, 'Menú');
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/menu/categorias$`));
 
   // Crea la categoría Pozoles y su platillo con precio.
@@ -67,7 +68,7 @@ test('009/RF-10: un grupo vinculado a un platillo se ve en el platillo y bloquea
 
   // Crea el grupo Picoso (mínimo 0, máximo 1) desde Modificadores, en el inicio.
   await page.goto(`/r/${slug}/inicio`);
-  await page.getByRole('link', { name: 'Modificadores' }).click();
+  await abrirSeccion(page, 'Modificadores');
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/menu/modificadores$`));
   await expect(page.getByRole('heading', { level: 1, name: 'Grupos de modificadores' })).toBeVisible();
   await page.getByRole('button', { name: 'Nuevo grupo' }).click();

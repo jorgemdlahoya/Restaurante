@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 
 // Flujo real de la feature 012 contra el sistema levantado con `docker compose up`:
 // el cliente abre el menú público de una sucursal abierta, arma un pedido y ve su cotización.
@@ -75,7 +76,7 @@ test('012/RF-12: el cliente arma un pedido desde el menú público', async ({ pa
   await page.getByLabel('Contraseña', { exact: true }).fill(clave);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/inicio$`));
-  await page.getByRole('link', { name: 'Sucursales' }).first().click();
+  await abrirSeccion(page, 'Sucursales');
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/sucursales$`));
 
   await page.getByRole('button', { name: 'Nueva sucursal' }).click();

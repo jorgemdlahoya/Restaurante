@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { abrirMenu, abrirSeccion } from './navegacion';
 import { simularIdentidad, simularLoginRestaurante } from './apiSimulada';
 import { simularSucursales, sucursal } from './apiSimuladaSucursales';
 
@@ -33,7 +34,7 @@ test('003/RF-17: el administrador general ve la lista de sucursales con su estad
   await simularSucursales(page, 'la-esquina', [CENTRO, NORTE]);
   await entrar(page);
 
-  await page.getByRole('link', { name: 'Sucursales' }).click();
+  await abrirSeccion(page, 'Sucursales');
 
   await expect(page).toHaveURL(/\/r\/la-esquina\/sucursales$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Sucursales' })).toBeVisible();
@@ -129,7 +130,7 @@ test('003/RF-20: el inicio muestra Sucursales sólo al administrador general', a
   await simularSucursales(page, 'la-esquina', [CENTRO]);
   await entrar(page, 'cajero');
 
-  await expect(page.getByRole('link', { name: 'Sucursales' })).toHaveCount(0);
+  await expect((await abrirMenu(page)).getByRole('link', { name: 'Sucursales' })).toHaveCount(0);
 
   await page.goto('/r/la-esquina/sucursales');
   await expect(page).toHaveURL(/\/r\/la-esquina\/inicio$/);

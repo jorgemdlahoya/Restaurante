@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 
 const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
@@ -40,7 +41,7 @@ test('003/RF-01: el administrador general da de alta una sucursal y su estado p�
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/inicio$`));
 
-  await page.getByRole('link', { name: 'Sucursales' }).first().click();
+  await abrirSeccion(page, 'Sucursales');
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/sucursales$`));
 
   // Alta de la sucursal Centro.

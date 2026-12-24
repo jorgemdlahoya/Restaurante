@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { abrirSeccion } from './navegacion';
 
 // Flujo real de la feature 006 contra el sistema levantado con `docker compose up`:
 // el administrador general crea un platillo con ingredientes, no puede eliminar su categoría
@@ -45,7 +46,7 @@ test('006/RF-12: el administrador general crea un platillo, no puede eliminar su
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/inicio$`));
 
-  await page.getByRole('link', { name: 'Menú' }).first().click();
+  await abrirSeccion(page, 'Menú');
   await expect(page).toHaveURL(new RegExp(`/r/${slug}/menu/categorias$`));
 
   // Crea la categoría Pozoles.

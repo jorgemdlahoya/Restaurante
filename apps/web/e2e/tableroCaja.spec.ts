@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { abrirMenu } from './navegacion';
 import { simularIdentidad, simularLoginRestaurante } from './apiSimulada';
 import { pedidoCaja, simularTableroCaja, type PedidoTableroSimulado } from './apiSimuladaTablero';
 import { simularHub } from './hubSimulado';
@@ -202,20 +203,23 @@ test('017/RF-23: el inicio muestra Caja al cajero y no al cocinero; el administr
   await simularHub(page, 'la-esquina', 'centro');
   await entrar(page, 'cajero');
 
-  await expect(page.getByRole('link', { name: 'Cocina', exact: true })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Caja', exact: true }).click();
+  const menu = await abrirMenu(page);
+  await expect(menu.getByRole('link', { name: 'Cocina', exact: true })).toHaveCount(0);
+  await menu.getByRole('link', { name: 'Caja', exact: true }).click();
   await expect(page).toHaveURL(/\/r\/la-esquina\/tablero\/caja$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Caja' })).toBeVisible();
 
   const cocinero = await context.newPage();
   await entrar(cocinero, 'cocinero');
-  await expect(cocinero.getByRole('link', { name: 'Cocina', exact: true })).toBeVisible();
-  await expect(cocinero.getByRole('link', { name: 'Caja', exact: true })).toHaveCount(0);
+  const menuCocinero = await abrirMenu(cocinero);
+  await expect(menuCocinero.getByRole('link', { name: 'Cocina', exact: true })).toBeVisible();
+  await expect(menuCocinero.getByRole('link', { name: 'Caja', exact: true })).toHaveCount(0);
 
   const admin = await context.newPage();
   await entrar(admin, 'administrador_general');
-  await expect(admin.getByRole('link', { name: 'Cocina', exact: true })).toBeVisible();
-  await expect(admin.getByRole('link', { name: 'Caja', exact: true })).toBeVisible();
+  const menuAdmin = await abrirMenu(admin);
+  await expect(menuAdmin.getByRole('link', { name: 'Cocina', exact: true })).toBeVisible();
+  await expect(menuAdmin.getByRole('link', { name: 'Caja', exact: true })).toBeVisible();
 });
 
 test('017/RNF-04: a 768 px la vista Caja cabe sin desplazamiento horizontal', async ({ page }) => {
