@@ -16,6 +16,7 @@
     "src",
     "e2e",
     "e2e-stack",
+    "pruebas-stack",
     "vite.config.ts",
     "vitest.config.ts",
     "playwright.config.ts",

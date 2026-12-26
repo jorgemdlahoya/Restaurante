@@ -3,6 +3,9 @@
 -- Sólo toca restaurantes cuyo slug empieza por "e2e-". Nunca toca "rinconsitocdmx" ni ningún otro restaurante.
 -- Corre dentro de una transacción. Por defecto sólo muestra qué borraría y deshace todo (ROLLBACK).
 --
+-- Opcional: -v patron=… estrecha la selección (p. ej. -v patron='e2e-limp-%'); por defecto 'e2e-%'.
+-- El patrón nunca la amplía fuera del prefijo "e2e-".
+--
 -- Vista previa (no borra nada):
 --   docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < scripts/limpiar_datos_prueba.sql
 -- Borrar de verdad:
@@ -13,10 +16,15 @@
   \set accion ROLLBACK
 \endif
 
+\if :{?patron}
+\else
+  \set patron 'e2e-%'
+\endif
+
 BEGIN;
 
 CREATE TEMP TABLE r_prueba ON COMMIT DROP AS
-  SELECT id FROM restaurantes WHERE slug LIKE 'e2e-%' AND slug <> 'rinconsitocdmx';
+  SELECT id FROM restaurantes WHERE slug LIKE 'e2e-%' AND slug LIKE :'patron' AND slug <> 'rinconsitocdmx';
 
 CREATE TEMP TABLE s_prueba ON COMMIT DROP AS
   SELECT id FROM sucursales WHERE restaurante_id IN (SELECT id FROM r_prueba);
