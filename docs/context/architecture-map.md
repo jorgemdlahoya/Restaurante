@@ -486,6 +486,8 @@ Persistencia en `Restaurante.Infrastructure/Persistencia` (migración `Variantes
 
 React 19 + TypeScript + Vite 7, pruebas con Vitest 3 (jsdom, `globals: false`, limpieza en
 `src/pruebas/setup.ts`) y Playwright (proyectos `escritorio` 1440x900 y `movil` 390x844).
+`apps/web/pruebas-stack/` contiene la limpieza de datos `e2e-` de la suite completa (034, `globalSetup` y
+`globalTeardown` de `playwright.stack.config.ts`) y sus pruebas Vitest.
 
 - `src/main.tsx`: monta `QueryClientProvider` (TanStack Query), `ProveedorSesion` (dentro del primero) y `App`.
   Las consultas no se reintentan ante un `ErrorApi` con estado < 500 (un 403 se muestra en seguida); el resto,
