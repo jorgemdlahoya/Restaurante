@@ -288,6 +288,28 @@ Prueba automática contra el sistema real: `apps/web/e2e-stack/impresion.spec.ts
   `E2E_BASE_URL` (por defecto `http://localhost:8080`) apunta a la interfaz y `E2E_API_URL`
   (por defecto `http://localhost:5000`) a la API.
 
+  **Limpieza de los datos de prueba (034).** La suite completa borra los restaurantes cuyo slug empieza por
+  `e2e-` al empezar y al terminar, con `scripts/limpiar_datos_prueba.sql` dentro del servicio `db`; nunca toca
+  los demás, ni `rinconsitocdmx`, ni el administrador de plataforma. Necesita `docker compose` levantado desde la
+  raíz del repositorio. Si la limpieza falla, la suite falla con
+  `La limpieza de los datos de prueba falló: <motivo>`. Para omitirla (por ejemplo, para inspeccionar los datos o
+  si el sistema no corre con ese `docker compose`), exporta `E2E_LIMPIEZA=no`.
+
+  También puedes correr el script a mano desde la raíz del repositorio. Sin `accion` es una vista previa que no
+  borra nada; con `-v accion=COMMIT` borra:
+
+  ```bash
+  # Vista previa
+  docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+    < scripts/limpiar_datos_prueba.sql
+  # Borrado
+  docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -v accion=COMMIT -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+    < scripts/limpiar_datos_prueba.sql
+  ```
+
+  Toda tabla nueva con datos de un restaurante debe añadirse a `scripts/limpiar_datos_prueba.sql`, la única
+  definición de qué se borra.
+
   Qué cubre la suite completa (`apps/web/e2e-stack/`):
   - `salud.spec.ts`: `/health` responde 200 en el sistema levantado.
   - `restaurante.spec.ts` (002): la plataforma da de alta un restaurante y su administrador entra en `/r/<slug>/login`.
