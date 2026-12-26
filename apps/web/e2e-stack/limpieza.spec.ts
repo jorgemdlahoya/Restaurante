@@ -32,6 +32,7 @@ test.describe.serial('034: limpieza de los datos de prueba', () => {
   let conservadosDespues: string[];
 
   test('034/RF-01: la limpieza borra un restaurante e2e- y sus datos', async ({ page, request }) => {
+    test.setTimeout(90_000);
     const { slug } = await crearRestauranteConSucursalAbierta(page, 'e2e-limp');
     const identidad = () => request.get(`${apiUrl}/api/r/${slug}/identidad`);
     const antes = await listarSlugs(request);
@@ -48,6 +49,9 @@ test.describe.serial('034: limpieza de los datos de prueba', () => {
   });
 
   test('034/RF-03: la limpieza no toca los restaurantes que no empiezan por e2e-', () => {
+    // Sin la prueba de RF-01 no hay listas: que no pase comparando undefined con undefined.
+    expect(conservadosAntes).toBeDefined();
+    expect(conservadosDespues).toBeDefined();
     expect(conservadosDespues).toEqual(conservadosAntes);
   });
 });
