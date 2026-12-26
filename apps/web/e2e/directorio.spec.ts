@@ -123,3 +123,33 @@ test('008/RF-11: una sucursal inexistente o inactiva vuelve al directorio con av
   await expect(page.getByText('Esa sucursal no está disponible.')).toBeVisible();
   await expect(tarjeta(page, 'Centro')).toBeVisible();
 });
+
+// 033: con una paleta distinta de la de por defecto, "Pedir en línea" debe verse como el botón "Acento" de la vista previa.
+const LA_ESQUINA_VERDE = {
+  ...LA_ESQUINA,
+  paleta: { acento: '#00B04F', fondo: '#FFFFFF', oscuro: '#111111' },
+};
+
+test('033/RF-01: Pedir en línea de la sucursal abierta usa el acento de fondo y el color de fondo en el texto, en negrita', async ({
+  page,
+}) => {
+  await simularIdentidad(page, LA_ESQUINA_VERDE);
+  await simularDirectorio(page, 'la-esquina', [CENTRO, NORTE]);
+  await page.goto('/r/la-esquina');
+
+  const pedir = tarjeta(page, 'Centro').getByRole('link', { name: 'Pedir en línea' });
+  await expect(pedir).toHaveCSS('background-color', 'rgb(0, 176, 79)');
+  await expect(pedir).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(pedir).toHaveCSS('font-weight', '700');
+});
+
+test('033/RF-02: Pedir en línea de la sucursal cerrada está deshabilitado con los mismos colores', async ({ page }) => {
+  await simularIdentidad(page, LA_ESQUINA_VERDE);
+  await simularDirectorio(page, 'la-esquina', [CENTRO, NORTE]);
+  await page.goto('/r/la-esquina');
+
+  const pedir = tarjeta(page, 'Norte').getByRole('button', { name: 'Pedir en línea' });
+  await expect(pedir).toBeDisabled();
+  await expect(pedir).toHaveCSS('background-color', 'rgb(0, 176, 79)');
+  await expect(pedir).toHaveCSS('color', 'rgb(255, 255, 255)');
+});
